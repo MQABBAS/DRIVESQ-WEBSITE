@@ -1,0 +1,28 @@
+// Builds apps/portal/www: the app's start page + the two portals, copied from the website files in the repository root.
+// The live website is never changed: everything is copied and adjusted here for the app only.
+import { cpSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url)), app = resolve(here, ".."), root = resolve(app, "../.."), www = join(app, "www");
+rmSync(www, { recursive: true, force: true }); mkdirSync(www, { recursive: true });
+
+// 1. the start page (animated role screen + sound)
+for (const f of ["index.html", "portal.css", "sfx.js", "portal-ui.js"]) cpSync(join(app, "src", f), join(www, f));
+
+// 2. the two portals, adjusted for running inside the app
+const portals = { "dashboard.html": "dashboard.html", "student.html": "student.html" };
+const need = new Set(["icon-192.png", "student-privacy-policy.html", "instructor-privacy-policy.html", "instructor-delete-account.html", "terms.html"]);
+for (const [src, dst] of Object.entries(portals)) {
+  let h = readFileSync(join(root, src), "utf8");
+  h = h.replace(/<script[^>]*src="\/dsq-analytics\.js[^"]*"[^>]*><\/script>/g, "")      // no website analytics inside the app
+       .replace(/<script[^>]*src="\/dsq-install\.js[^"]*"[^>]*><\/script>/g, "")         // the "install this web app" prompt makes no sense inside an app
+       .replace(/<link[^>]*rel="manifest"[^>]*>/g, "")
+       .replace(/if\('serviceWorker' in navigator\)\{(\s*)navigator\.serviceWorker\.register\('\/(student|dashboard)-sw\.js'\)/g, "if(false&&'serviceWorker' in navigator){$1navigator.serviceWorker.register('/$2-sw.js')");   // service workers do not run in the app: it works from files inside the app
+  writeFileSync(join(www, dst), h);
+  for (const m of h.matchAll(/(?:src|href)="\/([A-Za-z0-9_.\-\/]+\.(?:js|css|png|jpg|jpeg|svg|webp|html|ico|json))(?:\?[^"]*)?"/g)) need.add(m[1]);
+}
+const missing = [];
+for (const f of need) { const s = join(root, f); if (existsSync(s)) { mkdirSync(dirname(join(www, f)), { recursive: true }); cpSync(s, join(www, f)); } else missing.push(f); }
+for (const f of ["email/review-qr.png"]) { const s = join(root, f); if (existsSync(s)) { mkdirSync(dirname(join(www, f)), { recursive: true }); cpSync(s, join(www, f)); } }
+console.log("www built:", need.size - missing.length + 4 + 2, "files" + (missing.length ? "; not found in the repository (skipped): " + missing.join(", ") : ""));
