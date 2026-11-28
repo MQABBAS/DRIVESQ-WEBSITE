@@ -41,7 +41,7 @@ console.log('after retry: badge hidden:',await p.evaluate(()=>getComputedStyle(d
 await p.evaluate(()=>DSQWA.openSettings('auto'));await p.waitForTimeout(2000);console.log('mount err:',await p.evaluate(async()=>{try{await DSQAA.mount();return 'none'}catch(e){return e.message}}));
 console.log('aa block:',await p.evaluate(()=>document.getElementById('aaHolder').innerText.replace(/\s+/g,' ').slice(0,260)));
 await p.evaluate(()=>{document.getElementById('aaOn').checked=true;document.getElementById('aaConf').value='12';document.getElementById('aaPhone').value='07700 900999';DSQAA.saveForm();});await p.waitForTimeout(1200);
-const row=DB.growth_settings.find(x=>x.key==='auto_assign_cfg');console.log('saved cfg:',JSON.stringify({enabled:row.value.enabled,confirm:row.value.confirmMiles,since:!!row.value.since,phone:row.value.adminPhone,mode:row.value.mode}));
+const row=DB.growth_settings.find(x=>x.key==='auto_assign_cfg');console.log('saved cfg:',JSON.stringify({enabled:row.value.enabled,confirm:row.value.confirmMiles,since:!!row.value.since,phone:row.value.adminPhone,mode:row.value.mode,dedup:row.value.waDedupWebsite,swipe:row.value.waSwipeReply,quiet:row.value.quietAlerts}));
 await p.evaluate(()=>DSQAA.preview());await p.waitForTimeout(1200);
 console.log('preview:',await p.evaluate(()=>document.getElementById('aaOut').innerText.replace(/\s+/g,' ').slice(0,360)));
 await p.evaluate(()=>{window.confirm=()=>true;DSQAA.runNow();});await p.waitForTimeout(1200);

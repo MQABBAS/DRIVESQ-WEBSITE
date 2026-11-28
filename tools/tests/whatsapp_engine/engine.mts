@@ -2,7 +2,7 @@ import "/tmp/claude-0/watest/fn2.ts";
 const h = globalThis.__h, mk = (body) => new Request("https://f/whatsapp", { method: "POST", headers: { "x-admin-key": "adm" }, body: JSON.stringify(body) });
 const call = async (b) => (await (await h(mk(b))).json());
 const sigf = async (b) => { const k = await crypto.subtle.importKey("raw", new TextEncoder().encode("sec"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]); return "sha256=" + Array.from(new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(b)))).map((x) => x.toString(16).padStart(2, "0")).join(""); };
-const hook = async (payload, text) => { const body = JSON.stringify({ entry: [{ changes: [{ value: { ...(payload.name ? { contacts: [{ wa_id: payload.from, profile: { name: payload.name } }] } : {}), messages: [{ id: "in" + Math.random(), from: payload.from, type: payload.p ? "button" : "text", ...(payload.p ? { button: { payload: payload.p, text: "x" } } : { text: { body: text } }) }] } }] }] }); return h(new Request("https://f/whatsapp", { method: "POST", headers: { "x-hub-signature-256": await sigf(body) }, body })); };
+const hook = async (payload, text) => { const body = JSON.stringify({ entry: [{ changes: [{ value: { ...(payload.name ? { contacts: [{ wa_id: payload.from, profile: { name: payload.name } }] } : {}), messages: [{ id: "in" + Math.random(), from: payload.from, ...(payload.ctx ? { context: { id: payload.ctx } } : {}), type: payload.p ? "button" : "text", ...(payload.p ? { button: { payload: payload.p, text: "x" } } : { text: { body: text } }) }] } }] }] }); return h(new Request("https://f/whatsapp", { method: "POST", headers: { "x-hub-signature-256": await sigf(body) }, body })); };
 const I = (id, name, area, phone, extra = {}) => ({ id, full_name: name, status: "approved", area, phone, car_type: "Both", instructor_model: "referral", coverage_postcodes: area.split(" ")[0], ...extra });
 DB.instructors = [I("i1", "Dawood Khan", "M13 0PG", "07700900001"), I("i2", "Sara Female", "M20 0AA", "07700900002"), I("i3", "Mo Sale", "M33 0AA", "07700900003", { instructor_model: "franchise" }), I("i4", "Far Frank", "BL1 0AA", "07700900004")];
 DB.growth_settings = [{ key: "instructor_traits", value: { i2: { female: true } } }, { key: "auto_assign_cfg", value: { enabled: true, sendTerms: true, directMiles: 0, franchiseMin: 0, replyMinutes: 60, anytime: false, fairnessMiles: 0, since: new Date(Date.now() - 2 * 864e5).toISOString(), adminPhone: "07700900999", mode: "assign", hours: [0, 24], autoMiles: 5, autoAssignAfterMinutes: 0 } }];
@@ -805,7 +805,9 @@ const readBookingTest = (w) => ({ addr: ((String(w.notes).match(/(?:^|\n)\s*Addr
   ok(/passed your details/.test(textsTo(STU)[0] || ""), "the student gets one fixed confirmation (no free-text promises)");
   CALLS.length = 0; await call({ action: "auto_assign", cron: true }); ok(DB.auto_assign_jobs.some((j) => String(j.waiting_id) === String(wl.id)), "auto-assign then picks the assistant's booking up");
   CALLS.length = 0; globalThis.CLAUDE_Q = [say("should not be sent")]; await hook({ from: STU }, "thanks!"); ok(!CALLS.some((c) => c.claude) && textsTo(STU).length === 0, "after the booking it stays quiet (no second answer)");
-  ok(DB.admin_attention.some((x) => x.kind === "ai_handoff" && /after their booking/.test(x.title) && /thanks!/.test(x.detail)), "...but you are told about their new message (nobody is ignored)");
+  ok(!DB.admin_attention.some((x) => x.kind === "ai_handoff" && /thanks!/.test(x.detail || "")), "...and a routine 'thanks!' after the booking raises NO alert (it stays in the Inbox)");
+  globalThis.CLASSIFY_Q = [{ content: [{ type: "tool_use", id: "c", name: "classify_message", input: { intent: "complaint", urgency: "normal", confidence: 0.95, summary: "unhappy with the service" } }] }]; await hook({ from: STU }, "I am really unhappy with how this was handled");
+  ok(DB.admin_attention.some((x) => x.kind === "ai_handoff" && /after their booking/.test(x.title) && /unhappy/.test(x.detail)), "...but a complaint after the booking DOES alert you");
   const S2 = "447922222222"; globalThis.CLAUDE_Q = [tool("create_booking", { name: "Joe Bloggs", postcode: "ZZ99 9ZZ", gearbox: "manual" })]; CALLS.length = 0; await hook({ from: S2 }, "Joe Bloggs ZZ99 9ZZ manual");
   ok(!DB.waiting_list.some((w) => /Joe/.test(w.student_name)) && /postcode/i.test(textsTo(S2)[0] || ""), "an unknown postcode is not saved: the student is asked again");
   globalThis.CLAUDE_Q = [tool("create_booking", { name: "Joe Bloggs", postcode: "M13 9AA", gearbox: "manual" })]; CALLS.length = 0; await hook({ from: S2 }, "sorry M13 9AA");
@@ -945,14 +947,18 @@ const readBookingTest = (w) => ({ addr: ((String(w.notes).match(/(?:^|\n)\s*Addr
       DB.activity = null; r = await RO(H, "Also I can do Tuesday mornings", ext({ name: "Tom Hill", postcode: "M13 9AA", gearbox: "manual", availability: "Tuesday mornings" })); const w4 = DB.waiting_list.find((w) => /Tom Hill/.test(w.student_name)); ok((w4.notes.match(/Availability/g) || []).length === 1, "saying the same thing twice does not repeat the line");
       // after assignment: you are told to pass it on
       DB.waiting_list.find((w) => /Tom Hill/.test(w.student_name)).status = "assigned"; DB.admin_attention = []; r = await RO(H, "actually Thursdays are better too", ext({ name: "Tom Hill", postcode: "M13 9AA", gearbox: "manual", availability: "Tuesday mornings and Thursdays" }));
-      ok(DB.admin_attention.some((x) => /more details after being assigned/.test(x.title)), "extra details after the student was given to an instructor: you are told to pass them on"); }
+      ok(!DB.admin_attention.some((x) => /more details after being assigned/.test(x.title)) && /Thursdays/.test(DB.waiting_list.find((w) => /Tom Hill/.test(w.student_name)).notes), "extra details after the student was given to an instructor: added to the booking as a note, no alert");
+      cfgOf().quietAlerts = false; DB.admin_attention = []; r = await RO(H, "also Fridays", ext({ name: "Tom Hill", postcode: "M13 9AA", gearbox: "manual", availability: "Tuesday mornings, Thursdays and Fridays" }));
+      ok(DB.admin_attention.some((x) => /more details after being assigned/.test(x.title)), "(quiet alerts switched OFF: the old 'pass it on' alert returns)"); cfgOf().quietAlerts = true; }
     cfgOf().aiSend = true; CALLS.length = 0; globalThis.CLASSIFY_Q = [{ content: [{ type: "tool_use", id: "c", name: "classify_message", input: { intent: "booking", urgency: "normal", confidence: 0.9, summary: "x" } }] }]; globalThis.CLAUDE_Q = [say("Hello! What is your full name?")]; await hook({ from: "447920000005" }, "hi");
     ok(textsTo("447920000005")[0] === "Hello! What is your full name?" && !CALLS.some((c) => c.extract), "switching 'Claude can send messages' ON: it replies again (and does not use the read-only extraction)");
     cfgOf().aiSend = true; cfgOf().aiTestOnly = prevTest; cfgOf().aiAssistant = prevOn; globalThis.EXTRACT_Q = []; globalThis.CLASSIFY_Q = []; globalThis.CLAUDE_Q = [];
   }
   { const F = "447900002000"; DB.admin_attention = []; CALLS.length = 0; await hook({ from: F }, "you are all useless idiots"); ok(textsTo(F).length === 0 && DB.admin_attention.some((x) => /Abusive/.test(x.title)), "abusive message: no reply, you are alerted"); }
   { const F = "447900003000"; DB.referrals = [{ id: "rk1", instructor_id: "i1", student_name: "Known Kate", student_phone: "07900003000", created_at: new Date().toISOString(), is_cancelled: false }]; DB.admin_attention = []; CALLS.length = 0; await hook({ from: F }, "I need to cancel my lesson");
-    ok(DB.admin_attention.some((x) => /student of Dawood Khan/.test(x.title)), "an existing student: the alert names their instructor (" + (DB.admin_attention[0] || {}).title + ")"); DB.referrals = []; }
+    ok(DB.admin_attention.length === 0 && textsTo(F).length === 0, "an existing student asking to cancel (normal urgency): no alert and no automatic reply, it stays in the Inbox");
+    DB.admin_attention = []; CALLS.length = 0; await hook({ from: F }, "this is a disgrace, your instructor never turned up and I want to complain");
+    ok(DB.admin_attention.some((x) => /student of Dawood Khan/.test(x.title)), "an existing student's COMPLAINT alerts you and names their instructor (" + (DB.admin_attention[0] || {}).title + ")"); DB.referrals = []; }
   { const F = "447900004000"; CALLS.length = 0; await hook({ from: F }, "STOP"); ok(/unsubscribed/i.test(textsTo(F)[0] || ""), "STOP: confirmed"); const r = await call({ action: "send_template", to: "07900004000", template: "dsq_student_checkin", lang: "en_GB", params: ["A"] }); ok(r.ok === false && /STOP/.test(r.error || ""), "...and no automatic message goes to them any more");
     CALLS.length = 0; await hook({ from: F }, "start"); const r2 = await call({ action: "send_template", to: "07900004000", template: "dsq_student_checkin", lang: "en_GB", params: ["A"] }); ok(r2.ok === true, "START: messages resume"); }
   { const F = "447900005000"; CALLS.length = 0; globalThis.CLAUDE_Q = [say("ok")]; await hook({ from: F }, "hi"); const sys = (CALLS.find((c) => c.claude) || { claude: { system: "" } }).claude.system; ok(/minimum booking is 2 hours/.test(sys) && /£35 for each hour/.test(sys), "built-in facts (2 hour minimum, cancellation, refunds) are given to Claude");
@@ -1109,7 +1115,7 @@ globalThis.GRAPH.wabas = [globalThis.GRAPH.wabas[0]]; dg = await call({ action: 
 delete globalThis.GRAPH;
 
 console.log("== 42. Version stamp ==");
-const stv = await call({ action: "status" }); ok(stv.ok && stv.version === "2026-11-28-fullhistory", "the status call reports the function version (" + stv.version + ")");
+const stv = await call({ action: "status" }); ok(stv.ok && stv.version === "2026-11-28-accuracy", "the status call reports the function version (" + stv.version + ")");
 
 console.log("== 43. Headers on the templates ==");
 globalThis.GRAPH = { wabas: [{ id: "W2", name: "DriveSQ", phones: [{ id: "123", display_phone_number: "+44 7352 932003", verified_name: "drivesq" }], templates: [] }] };
@@ -1126,3 +1132,50 @@ globalThis.REAL_LIMIT = false;
   ok(b2.ok && b2.messages.length === 250 && b2.hasMore === false && b2.messages[0].text === "msg 0", "history: full view returns all 250, oldest first");
   const sm = await call({ action: "inbox_thread", phone: "07844800001" }); ok(sm.hasMore === false, "history: a short chat has no 'more' button");
   globalThis.REAL_LIMIT = false; DB.wa_log = DB.wa_log.filter((x) => !String(x.id).startsWith("fh")); }
+/* ===== accuracy: a website booking + the same details on WhatsApp = ONE booking; swiped replies reach the right student ===== */
+{
+  const c = cfgOf(); c.aiAssistant = true; c.aiSend = false; c.aiTestOnly = false; c.aiClassifier = true; c.waDedupWebsite = true; c.waSwipeReply = true; c.quietAlerts = true;
+  const ext = (o) => ({ content: [{ type: "tool_use", id: "e", name: "save_details", input: o }] });
+  const RO = async (F, msg, extraction) => { DB.admin_attention = []; CALLS.length = 0; globalThis.EXTRACT_Q = extraction ? [extraction] : []; globalThis.CLASSIFY_Q = []; globalThis.CLAUDE_Q = []; await hook({ from: F }, msg); };
+  const cnt = (re) => DB.waiting_list.filter((w) => re.test(w.student_name)).length, ago = (h) => new Date(Date.now() - h * 3600e3).toISOString();
+  DB.waiting_list.push({ id: "dw1", student_name: "Dina Webb", student_phone: "07955200001", postcode: "M13 9AA", lesson_type: "Manual", status: "assigned", created_at: ago(2), notes: "[WEB] Homepage booking form\nPostcode: M13 9AA\nGearbox: Manual" });
+  DB.referrals.push({ id: "dr1", instructor_id: "i1", student_name: "Dina Webb", student_phone: "07955200001", created_at: ago(2), admin_notes: "", is_cancelled: false });
+  await RO("447955200001", "Dina Webb M13 9AA manual evenings", ext({ name: "Dina Webb", postcode: "m13 9aa", gearbox: "manual", availability: "weekday evenings" }));
+  ok(cnt(/Dina Webb/) === 1, "dedup: a website booking (already assigned) then the same details on WhatsApp = still ONE booking");
+  ok(/weekday evenings/.test(DB.waiting_list.find((w) => w.id === "dw1").notes), "dedup: the genuinely new detail (availability) is added to the booking as a note");
+  ok(/More details from the student/.test(DB.referrals.find((r) => r.id === "dr1").admin_notes), "dedup: ...and to the Referral");
+  ok(!DB.admin_attention.length, "dedup: nothing alerts you (" + DB.admin_attention.map((x) => x.title).join(" | ") + ")");
+  const n1 = DB.waiting_list.find((w) => w.id === "dw1").notes; await RO("447955200001", "Dina Webb M13 9AA manual evenings", ext({ name: "Dina Webb", postcode: "m13 9aa", gearbox: "manual", availability: "weekday evenings" }));
+  ok(DB.waiting_list.find((w) => w.id === "dw1").notes === n1 && cnt(/Dina Webb/) === 1, "dedup: the same details sent again change nothing");
+  DB.waiting_list.push({ id: "dw2", student_name: "Eli Stone", student_phone: "07955200099", postcode: "M13 9AA", lesson_type: "Automatic", status: "waiting", created_at: ago(5), notes: "[WEB] Homepage booking form\nPostcode: M13 9AA" });
+  await RO("447955200002", "Eli Stone M13 9AA automatic", ext({ name: "Eli Stone", postcode: "M13 9AA", gearbox: "automatic" }));
+  ok(cnt(/Eli Stone/) === 1, "dedup: the same name + postcode from a DIFFERENT phone is recognised, not booked twice");
+  await RO("447955200003", "Fay Nolan M13 9AA manual", ext({ name: "Fay Nolan", postcode: "m13 9aa", gearbox: "manual" }));
+  ok(cnt(/Fay Nolan/) === 1, "dedup: a genuinely new person is still saved");
+  DB.waiting_list.push({ id: "dw3", student_name: "Gil Rowe", student_phone: "07955200004", postcode: "M13 9AA", lesson_type: "Manual", status: "assigned", created_at: ago(1), notes: "[WEB] x" }); c.waDedupWebsite = false;
+  await RO("447955200004", "Gil Rowe M13 9AA manual", ext({ name: "Gil Rowe", postcode: "m13 9aa", gearbox: "manual" }));
+  ok(cnt(/Gil Rowe/) === 2, "(switch OFF: the old behaviour: the assigned website booking is not recognised)"); c.waDedupWebsite = true;
+  DB.waiting_list.push({ id: "dw4", student_name: "Old Olly", student_phone: "07955200005", postcode: "M13 9AA", lesson_type: "Manual", status: "assigned", created_at: ago(60), notes: "[WEB] x" });
+  await RO("447955200005", "Old Olly M13 9AA manual", ext({ name: "Old Olly", postcode: "m13 9aa", gearbox: "manual" }));
+  ok(cnt(/Old Olly/) === 2, "dedup: a booking from 2 days ago does not block a new one (only the last 30 hours count)");
+  // ---- an instructor SWIPES (replies to) the message about a student ----
+  const INS = "447700900001", ISO = new Date().toISOString();
+  DB.referrals.push({ id: "sw1", instructor_id: "i1", student_name: "Gus Hale", student_phone: "07955300001", created_at: ago(24 * 5), admin_notes: "", is_cancelled: false }, { id: "sw2", instructor_id: "i1", student_name: "Hana Lowe", student_phone: "07955300002", created_at: ago(24 * 4), admin_notes: "", is_cancelled: false });
+  DB.wa_log.push({ id: "lg1", direction: "out", wa_message_id: "wamid.SWIPE1", to_phone: INS, template: "dsq_student_details", referral_id: "sw1", status: "delivered", created_at: ISO, body: "details" }, { id: "lg2", direction: "out", wa_message_id: "wamid.OTHER", to_phone: "447988000000", template: "dsq_student_details", referral_id: "sw2", status: "delivered", created_at: ISO, body: "details" });
+  const upd = (o) => ({ content: [{ type: "tool_use", id: "u", name: "note_student_update", input: { referral_id: "", ask_again_days: 0, ...o } }] });
+  c.aiAssistant = true; c.aiTestOnly = false; globalThis.CLASSIFY_Q = [upd({ outcome: "will_book_later", confidence: 0.9, reason: "waiting until payday" })]; globalThis.EXTRACT_Q = []; globalThis.CLAUDE_Q = [];
+  await hook({ from: INS, ctx: "wamid.SWIPE1" }, "not booked yet, waiting for payday");
+  const g1 = DB.referrals.find((r) => r.id === "sw1"), g2 = DB.referrals.find((r) => r.id === "sw2");
+  ok(/payday/.test(g1.admin_notes) && !g2.admin_notes, "swipe-reply: the reply is written to exactly that student's Referral (not another of the instructor's students)");
+  ok(g1.flag_color === "purple" && g1.reply_status === "not_yet", "swipe-reply: 'not booked yet' marks that student (unsure)");
+  globalThis.CLASSIFY_Q = [upd({ outcome: "other", confidence: 0.9, reason: "says their car is in the garage so lessons are on hold" })];
+  await hook({ from: INS, ctx: "wamid.SWIPE1" }, "his car is in the garage so we're on hold");
+  ok(/garage/.test(DB.referrals.find((r) => r.id === "sw1").admin_notes), "swipe-reply: even a plain piece of information (no outcome) is saved on that student");
+  const before2 = g2.admin_notes; globalThis.CLASSIFY_Q = [upd({ outcome: "booked", confidence: 0.95, reason: "booked" })];
+  await hook({ from: INS, ctx: "wamid.OTHER" }, "booked for Friday");
+  ok(DB.referrals.find((r) => r.id === "sw2").admin_notes === before2, "swipe-reply: a reply to a message that was sent to someone ELSE is ignored (no spoofing)");
+  c.aiAssistant = false; await hook({ from: INS, ctx: "wamid.SWIPE1" }, "Gus has now moved to London");
+  ok(/moved to London/.test(DB.referrals.find((r) => r.id === "sw1").admin_notes), "swipe-reply: with Claude switched off the words are still saved, exactly as written");
+  c.aiAssistant = true; c.waSwipeReply = false; const b3 = DB.referrals.find((r) => r.id === "sw1").admin_notes; globalThis.CLASSIFY_Q = []; await hook({ from: INS, ctx: "wamid.SWIPE1" }, "totally new information here");
+  ok(DB.referrals.find((r) => r.id === "sw1").admin_notes === b3, "(switch OFF: swiped replies are not matched)"); c.waSwipeReply = true;
+}

@@ -199,3 +199,13 @@ Undo for step 4: `create policy "tmp_open_admins" on admins for all using (true)
 ## Full WhatsApp history
 
 The WhatsApp messages pop-up shows the latest 200 messages. When a chat has more, **⬆ Load the full history** appears at the top and loads up to 3,000 (oldest first). Needs the function version `2026-11-28-fullhistory`; before it is deployed the button simply does not appear.
+
+## WhatsApp accuracy (function 2026-11-28-accuracy)
+
+Three switches in Settings → WhatsApp reading (all ON by default, each can be switched off):
+
+- **Do not book the same student twice** (`waDedupWebsite`): before Claude saves a booking from WhatsApp it looks at every booking of the last 30 hours (website, WhatsApp or by hand, any status). Same phone, or same name + postcode, means it is the same student: no second booking, and only genuinely new details (availability, address, test date…) are added as a note to the booking and to the Referral.
+- **Match swiped replies to the right student** (`waSwipeReply`): when an instructor replies (swipes) to the message about a student, WhatsApp says which message it was, so the reply is written to that exact student's Referral. Claude marks the student when it is clear; with Claude off the words are saved as written. Only replies to a message we sent to that same number count.
+- **Fewer alerts** (`quietAlerts`): complaints, abuse, urgent, time-sensitive, payment and "wants a person" messages always alert you. Routine messages (thanks, a repeat of details, cancel / instructor / test questions from a student who is already assigned) stay in the Inbox with no alert and no automatic reply.
+
+Undo: switch the setting off, or redeploy the previous function file (2026-11-28-fullhistory / 2026-11-27-reasons).
