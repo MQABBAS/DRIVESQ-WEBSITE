@@ -209,3 +209,9 @@ Three switches in Settings → WhatsApp reading (all ON by default, each can be 
 - **Fewer alerts** (`quietAlerts`): complaints, abuse, urgent, time-sensitive, payment and "wants a person" messages always alert you. Routine messages (thanks, a repeat of details, cancel / instructor / test questions from a student who is already assigned) stay in the Inbox with no alert and no automatic reply.
 
 Undo: switch the setting off, or redeploy the previous function file (2026-11-28-fullhistory / 2026-11-27-reasons).
+
+## Referrals: totals, short notes, Full details of booking (admin page only)
+
+- Opening an instructor's referrals now starts with **Students given and booked**: Assigned, Booked, Not booked yet, Left / not going ahead and Booked %, for All time, This month and This week (Mon–Sun). "Booked" uses the same rule as auto-assign (✅ confirmed booked and not removed later). Cancelled and credit referrals are not counted (it says how many).
+- Under each student's name only what people said or decided is shown, in plain words (for example "Instructor: will book later: waiting until payday on the 5th"). How the system did its job (auto-assigned, welcome sent, terms sent, offered) is kept out of the short view. Nothing is deleted.
+- **Full details of booking** (per student): how the booking came in (website form / WhatsApp / by hand), every detail compared across the booking, the referral and the roster (with a ⚠️ where they disagree), the status, and a timeline of everything: the notes and the WhatsApp messages with the student and the instructor, plus buttons to open both chats.

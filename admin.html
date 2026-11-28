@@ -3156,6 +3156,7 @@ alter table lessons add column if not exists instructor_pay_settled boolean defa
       <button id="refDetailLogBtn" onclick="openInstrLog(document.getElementById('refDetailInstrId').value)" style="align-items:center;gap:6px;background:rgba(168,85,247,.1);border:1px solid rgba(168,85,247,.3);color:#a855f7;border-radius:8px;padding:6px 14px;font-size:.75rem;font-weight:600;cursor:pointer;white-space:nowrap" title="View all messages, actions and history for this instructor"><i class="bi bi-journal-text me-1"></i>Instructor Log</button>
     </div>
     <input type="hidden" id="refDetailInstrId" value=""/>
+    <div id="refDetailStats" style="margin-bottom:10px"></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px">
       <div style="background:rgba(248,113,113,.07);border:1px solid rgba(248,113,113,.2);border-radius:9px;padding:10px 14px">
         <div style="font-size:.65rem;color:var(--txt4);text-transform:uppercase;letter-spacing:.7px">Outstanding</div>
@@ -3171,6 +3172,16 @@ alter table lessons add column if not exists instructor_pay_settled boolean defa
       <div style="font-size:.68rem;color:var(--txt3)">This instructor has unfulfilled credits — when assigning a new student, consider them first. Click <strong>Mark Fulfilled</strong> below once a replacement is assigned.</div>
     </div>
     <div id="refDetailRows" style="overflow-y:auto;max-height:55vh"></div>
+  </div>
+</div>
+
+<!-- FULL DETAILS OF BOOKING (referral) -->
+<div class="dsq-overlay" id="refFullModal">
+  <div class="dsq-modal wide" style="max-width:640px">
+    <button class="modal-x" onclick="closeModal('refFullModal')"><i class="bi bi-x-lg"></i></button>
+    <div style="font-size:.62rem;color:var(--txt4);text-transform:uppercase;letter-spacing:.8px">Full details of booking</div>
+    <div id="refFullTitle" style="font-family:'Oswald',sans-serif;font-size:1.2rem;font-weight:700;color:var(--txt);margin-bottom:2px"></div>
+    <div id="refFullBody" style="overflow-y:auto;max-height:72vh"></div>
   </div>
 </div>
 
@@ -12012,11 +12023,100 @@ async function _instrRefCount(instrId){
   }catch(e){}
 }
 let _refDetailAll=false; // true when opened from an instructor's profile (all-time list)
+/* ================= Referrals: tidy notes, per-instructor totals, "Full details of booking" ================= */
+/* lines that are only how the system did its job (not what anyone said or decided) are kept out of the short view; they are all in Full details */
+const _NOTE_PROCESS=/🤖|Student welcomed|📄 Terms|Auto-assigned|Offered to|details sent (straight|directly)|booking acknowledgement sent|waiting for .* to accept|Terms & conditions link sent/i;
+function _noteSplit(l){const m=String(l).match(/^(\d{1,2} \w{3} \d{4}) · (.*)$/);return m?{d:m[1],t:m[2]}:{d:'',t:String(l)};}
+/* one note line -> {who,text,tone}: what was said, in plain words */
+function _plainNote(t){
+  const stu=t.indexOf('📱')>=0,ins=t.indexOf('👨‍🏫')>=0;let x=String(t);
+  if(x.indexOf('→')>=0){x=x.split('→').slice(1).join('→').trim();}
+  else if(stu||ins){x=x.replace(/^(?:📱|👨‍🏫)\s*/,'').replace(/^.*?(?:messaged|replied|wrote|on) (?:on )?WhatsApp[^:]*:\s*/i,'').replace(/^.*?replied about .*? on WhatsApp:\s*/i,'');}
+  x=x.replace(/\s*\((?:not applied[^)]*|note only)\)/g,'').replace(/[“”]/g,'"').trim();
+  const tone=/left|gone|not going ahead|can't|cannot|not interested/i.test(x)?'#f97316':/booked|confirmed/i.test(x)&&!/not booked/i.test(x)?'#22c55e':/not booked|not yet|later|waiting|unsure/i.test(x)?'#f59e0b':stu?'#2dd4bf':ins?'#38bdf8':'#c084fc';
+  return{who:stu?'Student':ins?'Instructor':'',text:x.slice(0,140),tone};
+}
+function _refNoteItems(r){
+  return String(r.admin_notes||'').split('\n').map(_noteSplit).filter(p=>p.t.trim()&&!_NOTE_PROCESS.test(p.t)).map(p=>({d:p.d,raw:p.t,..._plainNote(p.t)}));
+}
+function _refSummaryHtml(r,max){
+  const items=_refNoteItems(r);if(!items.length)return `<div style="font-size:.58rem;color:var(--txt4);margin-top:2px;cursor:pointer" onclick="editRefAdminNotes('${r.id}')" title="Add private admin note"><i class="bi bi-lock me-1"></i>Add private note…</div>`;
+  const show=items.slice(-(max||3));const more=items.length-show.length;
+  return `<div style="margin-top:3px;cursor:pointer" onclick="editRefAdminNotes('${r.id}')" title="Admin-only notes (click to edit). Press Full details for everything.">`+
+    show.map(i=>`<div style="font-size:.64rem;line-height:1.45;color:${i.tone}"><i class="bi bi-lock-fill me-1" style="font-size:.5rem;opacity:.6"></i>${i.who?`<b>${i.who}:</b> `:''}${esc(i.text)}${i.d?` <span style="color:var(--txt4);font-size:.56rem">${esc(i.d.replace(/ \d{4}$/,''))}</span>`:''}</div>`).join('')+
+    (more>0?`<div style="font-size:.56rem;color:var(--txt4)">+${more} earlier · press Full details</div>`:'')+`</div>`;
+}
+/* totals for one instructor, worked out from the referral marks with the same rule as auto-assign (booked = confirmed by admin, instructor or student and not removed later) */
+function _refGroupStats(list){
+  const LEFT=r=>r.flag_color==='red'||['left','not_interested','unreachable'].includes(r.reply_status);
+  const b=list.filter(_refAdminBooked).length,l=list.filter(r=>!_refAdminBooked(r)&&LEFT(r)).length;
+  return{a:list.length,b,l,o:list.length-b-l,rate:list.length?Math.round(b/list.length*100):0};
+}
+function _renderRefStats(instrId){
+  const el=document.getElementById('refDetailStats');if(!el)return;
+  const src=(typeof _refData!=='undefined'?_refData:[]).filter(r=>r.instructor_id===instrId);
+  const all=src.filter(r=>!r.is_cancelled&&!r.is_credit),skipped=src.length-all.length;
+  const mon=new Date();mon.setHours(0,0,0,0);mon.setDate(mon.getDate()-((mon.getDay()+6)%7));
+  const ms=new Date();ms.setDate(1);ms.setHours(0,0,0,0);
+  const rows=[['All time',_refGroupStats(all)],['This month',_refGroupStats(all.filter(r=>new Date(r.created_at)>=ms))],['This week (Mon–Sun)',_refGroupStats(all.filter(r=>new Date(r.created_at)>=mon))]];
+  const th='font-size:.58rem;color:var(--txt4);text-transform:uppercase;letter-spacing:.5px;font-weight:600;padding:3px 6px;text-align:center';
+  el.innerHTML=`<div style="border:1px solid var(--bdr);border-radius:10px;padding:8px 10px;background:var(--dk3,rgba(255,255,255,.03))">
+    <div style="font-size:.66rem;font-weight:700;color:var(--txt3);margin-bottom:4px">Students given and booked</div>
+    <table style="width:100%;border-collapse:collapse;font-size:.74rem"><thead><tr><th style="${th};text-align:left"></th><th style="${th}">Assigned</th><th style="${th}">Booked</th><th style="${th}">Not booked yet</th><th style="${th}">Left / not going ahead</th><th style="${th}">Booked %</th></tr></thead><tbody>`+
+    rows.map(([n,s],i)=>`<tr style="${i?'border-top:1px solid var(--bdr)':''}"><td style="padding:4px 6px;font-weight:600;color:var(--txt)">${n}</td><td style="text-align:center;font-weight:700">${s.a}</td><td style="text-align:center;font-weight:700;color:#4ade80">${s.b}</td><td style="text-align:center;color:#fbbf24">${s.o}</td><td style="text-align:center;color:#f97316">${s.l}</td><td style="text-align:center;color:var(--txt3)">${s.a?s.rate+'%':'–'}</td></tr>`).join('')+
+    `</tbody></table><div style="font-size:.56rem;color:var(--txt4);margin-top:4px">"Booked" = confirmed booked with a ✅ in Referrals (the same rule auto-assign uses).${skipped?` ${skipped} cancelled / credit referral${skipped===1?'':'s'} not counted.`:''}</div></div>`;
+}
+/* the website / WhatsApp booking, read the same way the auto-assign engine reads it */
+function _parseBooking(n){
+  const t=String(n||''),pick=re=>{const m=t.match(re);return m?m[1].trim():'';};
+  const tags=[/\[WEB\]/i.test(t)?'Website form':'',/\[WHATSAPP\]/i.test(t)?'WhatsApp':'',/Source: WhatsApp \(assistant\)/i.test(t)?'chat with Claude':/Source: WhatsApp.*Claude/i.test(t)?'read by Claude':''].filter(Boolean);
+  const known=/^(\[WEB\]|\[WHATSAPP\]|\[AUTO\]|Source:|Postcode:|Gearbox:|Transmission:|Service:|Availability:|Address:|Pick-?up street:|Email:|Ref:|Notes:|Experience:|Test date:|Test centre:|Provisional licence:|Lesson type:|AI-updated:|FEMALE|Prefers a male|Name taken from|✅ Student agreed)/i;
+  const other=t.split('\n').map(l=>l.trim()).filter(l=>l&&!known.test(l));
+  return{how:tags.join(' · ')||'Added by hand / unknown',postcode:pick(/(?:^|\n)\s*Postcode:\s*([^\n]+)/i),gear:pick(/(?:^|\n)\s*(?:Gearbox|Transmission):\s*([^\n]+)/i)||pick(/(?:^|\n)\s*Service:\s*([^\n]+)/i),avail:pick(/(?:^|\n)\s*Availability:\s*([^\n]+)/i),addr:pick(/(?:^|\n)\s*(?:Address|Pick-?up street):\s*([^\n]+)/i),email:pick(/(?:^|\n)\s*Email:\s*(\S+@\S+)/i),ref:pick(/(?:^|\n)\s*Ref:\s*([^\n]+)/i),extra:['Experience','Test date','Test centre','Provisional licence','Lesson type','Notes'].map(k=>{const v=pick(new RegExp('(?:^|\\n)\\s*'+k+':\\s*([^\\n]+)','i'));return v?[k,v]:null;}).filter(Boolean),female:/FEMALE INSTRUCTOR REQUESTED/i.test(t)?'Female instructor required':/FEMALE PREFERRED/i.test(t)?'Prefers a female instructor':/Prefers a male/i.test(t)?'Prefers a male instructor':'',other};
+}
+async function openRefFull(refId){
+  const r=(typeof _refData!=='undefined'?_refData:[]).find(x=>x.id===refId);if(!r)return;
+  const body=document.getElementById('refFullBody');document.getElementById('refFullTitle').textContent=r.student_name||'Student';body.innerHTML='<div style="color:var(--txt4);padding:20px;text-align:center">Loading everything we have…</div>';openModal('refFullModal');
+  const k10=String(r.student_phone||'').replace(/\D/g,'').slice(-10),waNum=(typeof buildWaNum==='function'?buildWaNum(r.student_phone||''):''),t0=new Date(r.created_at).getTime();
+  const q=async p=>{try{const x=await p;return(x&&x.data)||[];}catch(e){return[];}};
+  const [wls,profs,logA,logB]=await Promise.all([
+    q(sb.from('waiting_list').select('*').gte('created_at',new Date(t0-6*864e5).toISOString()).lte('created_at',new Date(t0+864e5).toISOString())),
+    q(sb.from('student_profiles').select('*').eq('instructor_id',r.instructor_id)),
+    q(sb.from('wa_log').select('id,created_at,direction,template,body,status,to_phone,referral_id').eq('referral_id',String(r.id)).order('created_at',{ascending:true}).limit(150)),
+    waNum?q(sb.from('wa_log').select('id,created_at,direction,template,body,status,to_phone,referral_id').eq('to_phone',waNum).gte('created_at',new Date(t0-2*864e5).toISOString()).order('created_at',{ascending:true}).limit(150)):Promise.resolve([])]);
+  const w=wls.filter(x=>k10&&String(x.student_phone||'').replace(/\D/g,'').slice(-10)===k10).sort((a,b)=>Math.abs(new Date(a.created_at)-t0)-Math.abs(new Date(b.created_at)-t0))[0]||null;
+  const prof=profs.filter(x=>k10&&String(x.phone||'').replace(/\D/g,'').slice(-10)===k10).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)))[0]||null;
+  const bk=_parseBooking(w?w.notes:''),rn=_parseBooking(r.notes),pn=_parseBooking(prof?prof.notes:'');
+  const instr=(typeof allInstrs!=='undefined'?allInstrs:[]).find(i=>i.id===r.instructor_id)||{full_name:'Unknown instructor'};
+  const norm=v=>String(v||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const field=(label,cands)=>{const have=cands.filter(c=>c[1]);if(!have.length)return `<tr><td style="padding:4px 8px;color:var(--txt4);width:110px">${label}</td><td style="padding:4px 8px;color:var(--txt4)">Not recorded</td></tr>`;const sameV=(x,y)=>{const u=norm(x),v=norm(y);return u===v||(u.length>3&&v.length>3&&(u.includes(v)||v.includes(u)));};const diff=have.some(c=>!sameV(c[1],have[0][1]));return `<tr><td style="padding:4px 8px;color:var(--txt4);width:110px;vertical-align:top">${label}</td><td style="padding:4px 8px;color:var(--txt)">${esc(have[0][1])} <span style="color:var(--txt4);font-size:.6rem">(${have[0][0]})</span>${diff?`<div style="color:#f59e0b;font-size:.64rem;margin-top:2px">⚠️ Different elsewhere: ${have.slice(1).filter(c=>!sameV(c[1],have[0][1])).map(c=>esc(c[1])+' ('+c[0]+')').join('; ')}</div>`:''}</td></tr>`;};
+  const gearW=w&&(w.lesson_type||'')?w.lesson_type:'';
+  const details=[field('Name',[['referral',r.student_name],['booking',w&&w.student_name],['roster',prof&&prof.name]]),field('Phone',[['referral',r.student_phone],['booking',w&&w.student_phone],['roster',prof&&prof.phone]]),
+    field('Postcode',[['booking',(w&&w.postcode)||bk.postcode],['referral',rn.postcode],['roster',pn.postcode]]),field('Lessons / gearbox',[['booking',bk.gear||gearW],['referral',rn.gear],['roster',(prof&&prof.lesson_type)||pn.gear]]),
+    field('Availability',[['booking',bk.avail],['referral',rn.avail],['roster',(prof&&prof.availability)||pn.avail]]),field('Address / pick-up',[['booking',bk.addr],['referral',rn.addr],['roster',(prof&&prof.address)||pn.addr]]),field('Email',[['booking',bk.email]]),
+    bk.female?field('Instructor wish',[['booking',bk.female]]):'',...bk.extra.map(e=>field(e[0],[['booking',e[1]]]))].join('');
+  const fmt=d=>d?new Date(d).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+  const timeline=[];String(r.admin_notes||'').split('\n').filter(l=>l.trim()).forEach(l=>{const p=_noteSplit(l);timeline.push({sort:Date.parse(p.d)||t0,kind:'note',text:p.t,d:p.d,process:_NOTE_PROCESS.test(p.t)});});
+  const seen=new Set();[...logA,...logB].forEach(m=>{if(seen.has(m.id))return;seen.add(m.id);timeline.push({sort:new Date(m.created_at).getTime(),kind:'msg',dir:m.direction,text:(m.direction==='out'&&m.template&&/^dsq_/.test(m.template)?'['+String(m.template).replace(/^dsq_/,'').replace(/_/g,' ')+'] ':'')+String(m.body||'').slice(0,300),d:fmt(m.created_at),status:m.status,to:m.to_phone});});
+  timeline.sort((a,b)=>a.sort-b.sort);
+  const flagTxt=_refAdminBooked(r)?'✅ Booked (confirmed)':r.flag_color==='red'?'🚩 Not booked / left':r.flag_color==='purple'?'🟣 Unsure':'No mark yet';
+  const dist=(String(r.admin_notes||'').match(/\(([\d.]+) miles\)/)||[])[1];
+  const sec=(t,h)=>`<div style="margin-top:14px"><div style="font-size:.66rem;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--txt3);margin-bottom:5px">${t}</div>${h}</div>`;
+  body.innerHTML=
+    `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px">${waNum?`<button type="button" onclick="openWaChat('${waNum}','${jsEsc(r.student_name||'')}')" style="background:rgba(37,211,102,.1);border:1px solid rgba(37,211,102,.4);color:#4ade80;border-radius:8px;padding:5px 12px;font-size:.72rem;cursor:pointer;font-weight:700">💬 Student's WhatsApp</button>`:''}${instr.phone?`<button type="button" onclick="openWaChat('${jsEsc(instr.phone)}','${jsEsc(instr.full_name||'')}')" style="background:rgba(37,211,102,.1);border:1px solid rgba(37,211,102,.4);color:#4ade80;border-radius:8px;padding:5px 12px;font-size:.72rem;cursor:pointer;font-weight:700">💬 ${esc((instr.full_name||'Instructor').split(' ')[0])}'s WhatsApp</button>`:''}</div>`+
+    sec('How the booking came in',`<div style="font-size:.8rem;color:var(--txt)">${esc(w?bk.how:'No matching booking found (assigned by hand, or an older booking)')}${w?` <span style="color:var(--txt4);font-size:.66rem">· ${fmt(w.created_at)}</span>`:''}</div>`)+
+    sec('Student details (every source compared)',`<table style="width:100%;border-collapse:collapse;font-size:.78rem">${details}</table>`+((bk.other.length)?`<div style="font-size:.7rem;color:var(--txt3);margin-top:6px">Also on the booking: ${bk.other.map(esc).join(' · ')}</div>`:''))+
+    sec('Referral',`<div style="font-size:.78rem;color:var(--txt);line-height:1.7">Instructor: <b>${esc(instr.full_name)}</b>${instr.phone?' · '+esc(instr.phone):''}<br>Given on: ${fmt(r.created_at)}${dist?' · '+dist+' miles':''}<br>Status: ${flagTxt}${r.reply_status?' · reply: '+esc(r.reply_status):''}${r.is_paid?' · fee paid':''}${r.is_cancelled?' · cancelled':''}${r.is_credit?' · credit':''}${String(r.admin_notes||'').includes('ℹ️ Been informed')&&String(r.admin_notes).lastIndexOf('ℹ️ Been informed')>String(r.admin_notes).lastIndexOf('↩️ Informed mark removed')?'<br>ℹ️ Marked as informed: no check-in messages go out':''}</div>`)+
+    sec('Everything that happened (oldest first)',timeline.length?`<div style="border:1px solid var(--bdr);border-radius:9px;padding:6px 10px;max-height:38vh;overflow:auto">`+timeline.map(i=>i.kind==='msg'?`<div style="font-size:.7rem;margin:4px 0;color:${i.dir==='in'?'#2dd4bf':'var(--txt3)'}"><span style="color:var(--txt4)">${esc(i.d)}</span> ${i.dir==='in'?'⬅️':'➡️'} ${esc(i.text)}${i.status==='failed'?' <b style="color:#f87171">(failed)</b>':''}</div>`:`<div style="font-size:.7rem;margin:4px 0;color:${i.process?'var(--txt4)':'var(--txt)'}"><span style="color:var(--txt4)">${esc(i.d)}</span> 📝 ${esc(i.text)}</div>`).join('')+`</div>`:'<div style="color:var(--txt4);font-size:.76rem">Nothing recorded yet.</div>')+
+    sec('Original referral notes',`<div style="font-size:.72rem;color:var(--txt3);white-space:pre-wrap">${esc(r.notes||'None')}</div>`);
+}
+
 async function openRefDetail(instrId,allTime){
   if(allTime!==undefined)_refDetailAll=!!allTime;
   _openRefInstrId=instrId;
   const instr=allInstrs.find(i=>i.id===instrId)||{full_name:'Unknown Instructor',area:''};
   document.getElementById('refDetailInstrName').textContent=instr.full_name;
+  try{_renderRefStats(instrId);}catch(e){console.warn('ref stats',e);}
   document.getElementById('refDetailSub').innerHTML=esc((instr.area||'')+(instr.phone?' · '+instr.phone:''))+
     (instr.phone?` · <button type="button" onclick="openWaChat('${jsEsc(instr.phone)}','${jsEsc(instr.full_name)}')" style="background:rgba(37,211,102,.1);border:1px solid rgba(37,211,102,.4);color:#4ade80;border-radius:6px;padding:1px 8px;font-size:.7rem;cursor:pointer;font-weight:700">💬 Instructor's WhatsApp</button>`:'')+
     ` · <span style="color:var(--gold);font-weight:700">${_refDetailAll?'All time':esc(_refRange().label)}</span>`+
@@ -12213,9 +12313,9 @@ async function openRefDetail(instrId,allTime){
             ${isCredit?`<div style="font-size:.62rem;color:#f59e0b;font-style:italic;margin-top:2px"><i class="bi bi-arrow-repeat me-1"></i>Credit — replacement student owed</div>`:''}
             ${r.notes?`<div style="font-size:.65rem;color:var(--txt3);font-style:italic;margin-top:3px;cursor:pointer" onclick="editRef('${r.id}')" title="Click to edit"><i class="bi bi-chat-left-text me-1" style="color:var(--txt4)"></i>${esc(r.notes)}</div>`
               :`<div style="font-size:.6rem;color:var(--txt4);margin-top:2px;cursor:pointer" onclick="editRef('${r.id}')" title="Add notes"><i class="bi bi-plus-circle me-1"></i>Add note…</div>`}
-            ${r.admin_notes?`<div style="font-size:.63rem;color:#c084fc;font-style:italic;margin-top:2px;cursor:pointer" onclick="editRefAdminNotes('${r.id}')" title="Admin-only note (click to edit)"><i class="bi bi-lock-fill me-1" style="font-size:.55rem"></i>${_adminNoteHtml(r.admin_notes)}${notesVisible?'':' <span style="font-size:.55rem;color:var(--txt4)">(hidden)</span>'}</div>`
-              :`<div style="font-size:.58rem;color:var(--txt4);margin-top:2px;cursor:pointer" onclick="editRefAdminNotes('${r.id}')" title="Add private admin note"><i class="bi bi-lock me-1"></i>Add private note…</div>`}
+            ${_refSummaryHtml(r,3)}
             <div style="display:flex;flex-wrap:wrap;gap:3px;margin-top:5px">
+              <button onclick="openRefFull('${r.id}')" style="background:rgba(99,102,241,.14);border:1px solid rgba(99,102,241,.4);color:#a5b4fc;border-radius:6px;padding:2px 8px;font-size:.58rem;cursor:pointer;font-weight:700;white-space:nowrap" title="Everything we captured about this booking: website, WhatsApp, notes, messages"><i class="bi bi-card-list me-1"></i>Full details of booking</button>
               <button onclick="refMsgOpen('${r.id}')" style="background:rgba(37,211,102,.12);border:1px solid rgba(37,211,102,.35);color:#25d366;border-radius:6px;padding:2px 8px;font-size:.58rem;cursor:pointer;font-weight:700;white-space:nowrap" title="Friendly message templates — logged in notes"><i class="bi bi-chat-dots-fill me-1"></i>Message</button>
               <button data-rfq onclick="refQuickNote('${r.id}',this)" style="background:rgba(245,197,24,.1);border:1px solid rgba(245,197,24,.35);color:var(--gold);border-radius:6px;padding:2px 8px;font-size:.58rem;cursor:pointer;font-weight:700;white-space:nowrap" title="Quick note shortcuts"><i class="bi bi-journal-plus me-1"></i>Note</button>
               <button onclick="toggleContacted('${r.id}')" style="background:${isContacted?'rgba(74,222,128,.12)':'rgba(100,116,139,.1)'};border:1px solid ${isContacted?'rgba(74,222,128,.3)':'rgba(100,116,139,.25)'};color:${isContacted?'#4ade80':'#94a3b8'};border-radius:6px;padding:2px 8px;font-size:.58rem;cursor:pointer;white-space:nowrap">
