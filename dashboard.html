@@ -2499,60 +2499,50 @@ button:focus:not(:focus-visible) { outline: none !important }
 </div>
 <!-- ── LOGIN OVERLAY (replaces portal.html) ── -->
 <div id="loginOverlay" style="display:block;position:fixed;inset:0;z-index:9999;background:#060608;overflow-y:auto;font-family:'Inter',sans-serif">
-  <div style="position:fixed;inset:0;background-image:radial-gradient(circle,rgba(209,10,17,.04) 1px,transparent 1px);background-size:32px 32px;pointer-events:none"></div>
-  <div style="position:fixed;top:0;left:0;right:0;height:600px;background:radial-gradient(ellipse 80% 40% at 50% -10%,rgba(209,10,17,.08),transparent);pointer-events:none"></div>
-  <nav style="background:rgba(6,6,8,.97);border-bottom:1px solid rgba(209,10,17,.3);padding:0;position:sticky;top:0;z-index:100;backdrop-filter:blur(16px)">
-    <div style="max-width:1100px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;justify-content:space-between">
-      <a href="https://www.drivesq.co.uk/index" style="display:flex;align-items:center;gap:10px;text-decoration:none">
-        <img src="/icon-192.png" style="width:40px;height:40px;border-radius:50%;border:2px solid #D10A11;object-fit:cover" alt="DriveSQ"/>
-        <div>
-          <div style="font-family:'Oswald',sans-serif;font-size:1.35rem;font-weight:700;color:#fff;letter-spacing:1px;line-height:1">Drive<span style="color:#D10A11">SQ</span></div>
-          <div style="font-size:.5rem;color:#333;letter-spacing:2px;text-transform:uppercase;margin-top:1px">Instructor Portal</div>
-        </div>
-      </a>
-    </div>
-  </nav>
-  <div style="text-align:center;padding:48px 20px 28px;position:relative;z-index:1">
-    <div style="display:inline-flex;align-items:center;gap:7px;background:rgba(209,10,17,.08);border:1px solid rgba(209,10,17,.2);color:rgba(240,128,128,.8);font-size:.63rem;font-weight:700;letter-spacing:2px;text-transform:uppercase;padding:5px 16px;border-radius:999px;margin-bottom:18px">🚗 Instructor-Only Platform</div>
-    <h1 style="font-family:'Barlow Condensed','Oswald',sans-serif;font-size:clamp(2.4rem,7vw,4rem);font-weight:800;color:#fff;line-height:.95;margin-bottom:12px;letter-spacing:-1px">DriveSQ<br><span style="color:#D10A11">Instructor</span> Portal</h1><div role="note" style="max-width:980px;margin:16px auto;padding:14px 18px;border-radius:12px;border:1px solid #f5c518;background:rgba(245,197,24,.12);color:inherit;font-size:.95rem"><strong>There is no DVSA car test centre in Ashton-under-Lyne.</strong> Tameside learners usually book Bredbury (Lingard Lane, SK6 2QT) or Chadderton (Broadway Business Park, OL9 9XA) — Hyde's centre closed in April 2022. Check <a href="https://www.gov.uk/find-driving-test-centre" target="_blank" rel="noopener">GOV.UK</a>. Road notes on this page describe Ashton's own roads.</div>
-    <p style="color:#444;font-size:.86rem;max-width:360px;margin:0 auto;line-height:1.75">Plan your week, manage your students, and track your lessons — all in one place.</p>
-    <p style="color:#7a7a85;font-size:.78rem;max-width:360px;margin:10px auto 0;line-height:1.6">📱 📲 💻 Works on mobile, tablet, iPad and laptop — sign in on any device.</p>
+  <div class="lo-bg" aria-hidden="true"><i class="lo-glow a"></i><i class="lo-glow b"></i><div class="lo-road"></div><div class="lo-streaks" id="lo-streaks"></div><div class="lo-vig"></div></div>
+  <header class="lo-top">
+    <a href="https://www.drivesq.co.uk/index" class="lo-brand">
+      <span class="lo-logo"><img src="/icon-192.png" alt="DriveSQ"/></span>
+      <span class="lo-bname">Drive<b>SQ</b><small>Instructor Portal</small></span>
+    </a>
+  </header>
+  <section class="lo-hero">
+    <span class="lo-pill"><i></i>Instructor-only platform</span>
+    <h1><span class="w1">Instructor</span> <span class="w2">Portal</span></h1>
+    <p class="lo-sub">Plan your week, manage your students and track your lessons, all in one place.</p>
+    <p class="lo-dev">Works on mobile, tablet and laptop. Sign in on any device.</p>
+  </section>
+  <div class="lo-seg" id="lo-seg" data-tab="login" role="tablist">
+    <i class="lo-thumb"></i>
+    <button id="lo-tabLogin" class="on" role="tab" onclick="loShowTab('login')">Sign In</button>
+    <button id="lo-tabReg" role="tab" onclick="loShowTab('register')">Register</button>
   </div>
-  <!-- TABS -->
-  <div style="display:flex;justify-content:center;margin:0 20px 24px;max-width:460px;margin-left:auto;margin-right:auto;background:#16161c;border-radius:11px;padding:4px;border:1px solid #252530;position:relative;z-index:1">
-    <button id="lo-tabLogin" onclick="loShowTab('login')" style="flex:1;background:#D10A11;border:none;color:#fff;font-family:'Oswald',sans-serif;font-size:.95rem;font-weight:600;padding:10px;border-radius:8px;cursor:pointer;letter-spacing:.4px;box-shadow:0 4px 18px rgba(209,10,17,.35)">🔑 Sign In</button>
-    <button id="lo-tabReg" onclick="loShowTab('register')" style="flex:1;background:transparent;border:none;color:#444;font-family:'Oswald',sans-serif;font-size:.95rem;font-weight:600;padding:10px;border-radius:8px;cursor:pointer;letter-spacing:.4px">📝 Register</button>
-  </div>
-  <div style="max-width:440px;margin:0 auto;padding:0 20px 60px;position:relative;z-index:1">
+  <div class="lo-wrap">
     <!-- LOGIN CARD -->
-    <div id="lo-loginCard" style="background:linear-gradient(160deg,#141420,#0e0e14);border:1px solid rgba(255,255,255,.06);border-radius:20px;padding:32px 28px;box-shadow:0 20px 60px rgba(0,0,0,.5)">
-      <div style="display:flex;align-items:center;gap:12px;margin-bottom:24px">
-        <div style="width:42px;height:42px;border-radius:11px;background:rgba(209,10,17,.1);border:1px solid rgba(209,10,17,.2);display:flex;align-items:center;justify-content:center;font-size:1.25rem;flex-shrink:0">🔑</div>
-        <div><div style="font-family:'Oswald',sans-serif;font-size:1.3rem;font-weight:700;color:#fff">Welcome Back</div><div style="font-size:.72rem;color:#333;margin-top:1px">Sign in with your badge number</div></div>
+    <div id="lo-loginCard" class="lo-card">
+      <span class="lo-edge"></span>
+      <div class="lo-head">
+        <div class="lo-ico"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.4 3.1 8.3 8 9 4.9-.7 8-4.6 8-9V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg></div>
+        <div><h2>Welcome back</h2><p>Sign in with your badge number</p></div>
       </div>
-      <div id="lo-loginMsg" style="display:none;padding:10px 14px;border-radius:9px;font-size:.82rem;margin-bottom:12px;line-height:1.5"></div>
+      <div id="lo-loginMsg" class="lo-msg" style="display:none"></div>
       <form onsubmit="loHandleLogin(event)">
-        <div style="margin-bottom:14px">
-          <label style="display:block;font-size:.72rem;color:#444;margin-bottom:5px;font-weight:500">ADI/PDI Badge Number <span style="color:#D10A11">*</span></label>
-          <input id="lo-badge" class="lo-inp" placeholder="e.g. A12345 or P67890" required autocomplete="off" style="text-transform:uppercase;width:100%;background:#13131a;border:1px solid #252530;color:#f0f0f0;border-radius:9px;padding:11px 14px;font-size:.88rem;font-family:'Inter',sans-serif;outline:none;transition:border-color .2s,box-shadow .2s"/>
-        </div>
-        <div style="margin-bottom:14px">
-          <label style="display:block;font-size:.72rem;color:#444;margin-bottom:5px;font-weight:500">Password <span style="color:#D10A11">*</span></label>
-          <div style="position:relative">
-            <input id="lo-pass" type="password" class="lo-inp" placeholder="Your password" required style="width:100%;background:#13131a;border:1px solid #252530;color:#f0f0f0;border-radius:9px;padding:11px 42px 11px 14px;font-size:.88rem;font-family:'Inter',sans-serif;outline:none;transition:border-color .2s,box-shadow .2s"/>
-            <button type="button" onclick="loTogglePw('lo-pass',this)" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:transparent;border:none;color:#333;cursor:pointer;padding:4px 6px;font-size:1rem"><i class="bi bi-eye"></i></button>
-          </div>
-        </div>
-        <button type="submit" id="lo-loginBtn" style="display:flex;align-items:center;justify-content:center;gap:8px;width:100%;background:linear-gradient(135deg,#D10A11,#b00007);color:#fff;border:none;border-radius:9px;font-family:'Oswald',sans-serif;font-size:1rem;font-weight:600;padding:.8rem;letter-spacing:.5px;cursor:pointer;box-shadow:0 4px 20px rgba(209,10,17,.3);margin-top:4px">Sign In to Portal →</button>
-        <a href="https://wa.me/447352932003?text=Hi%20DriveSQ!%20I%20need%20to%20reset%20my%20instructor%20portal%20password.%20My%20badge%20number%20is%3A%20" target="_blank" style="display:block;text-align:center;margin-top:10px;font-size:.72rem;color:#333;text-decoration:none">Forgot your password? WhatsApp DriveSQ →</a>
+        <label class="lo-field"><span class="lo-lab">ADI / PDI badge number <em>*</em></span>
+          <span class="lo-in"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="11" r="2"/><path d="M6.5 16c.6-1.6 1.7-2.3 2.5-2.3s1.9.7 2.5 2.3M14 10h4M14 13.5h3"/></svg>
+            <input id="lo-badge" class="lo-inp" placeholder="e.g. A12345 or P67890" required autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase"/></span></label>
+        <label class="lo-field"><span class="lo-lab">Password <em>*</em></span>
+          <span class="lo-in"><svg viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>
+            <input id="lo-pass" type="password" class="lo-inp" placeholder="Your password" required autocomplete="current-password"/>
+            <button type="button" class="lo-eye" onclick="loTogglePw('lo-pass',this)" aria-label="Show or hide password"><i class="bi bi-eye"></i></button></span></label>
+        <button type="submit" id="lo-loginBtn" class="lo-btn">Sign In to Portal →</button>
+        <a class="lo-forgot" href="https://wa.me/447352932003?text=Hi%20DriveSQ!%20I%20need%20to%20reset%20my%20instructor%20portal%20password.%20My%20badge%20number%20is%3A%20" target="_blank" rel="noopener">Forgot your password? <b>WhatsApp DriveSQ →</b></a>
       </form>
-      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 14px;margin-top:14px;padding:10px 0 4px;border-top:1px solid rgba(255,255,255,.05)">
-        <span style="font-size:.65rem;color:#333;display:flex;align-items:center;gap:4px"><em style="color:#2a7a4f;font-style:normal">🔐</em> 256-bit encrypted</span>
-        <span style="font-size:.65rem;color:#333;display:flex;align-items:center;gap:4px"><em style="color:#2a7a4f;font-style:normal">✅</em> DVSA-verified only</span>
-        <span style="font-size:.65rem;color:#333;display:flex;align-items:center;gap:4px"><em style="color:#2a7a4f;font-style:normal">🔒</em> SSL secured</span>
+      <div class="lo-trust">
+        <span><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>Secure connection</span>
+        <span><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.4 3.1 8.3 8 9 4.9-.7 8-4.6 8-9V6z"/></svg>Approved instructors only</span>
       </div>
-      <div style="display:flex;align-items:center;gap:8px;color:#222;font-size:.7rem;margin:14px 0;letter-spacing:.5px"><div style="flex:1;height:1px;background:#1e1e28"></div>new instructor?<div style="flex:1;height:1px;background:#1e1e28"></div></div>
-      <button onclick="loShowTab('register')" style="display:flex;align-items:center;justify-content:center;width:100%;background:transparent;border:1px solid #252530;color:#444;border-radius:9px;font-family:'Oswald',sans-serif;font-size:1rem;font-weight:600;padding:.8rem;cursor:pointer;transition:all .2s">Create an Account →</button>
+      <div class="lo-or"><span>new instructor?</span></div>
+      <button type="button" class="lo-ghost" onclick="loShowTab('register')">Create an Account →</button>
     </div>
     <!-- REGISTER CARD -->
     <div id="lo-regCard" style="display:none;background:linear-gradient(160deg,#141420,#0e0e14);border:1px solid rgba(255,255,255,.06);border-radius:20px;padding:32px 28px;box-shadow:0 20px 60px rgba(0,0,0,.5)">
@@ -2605,6 +2595,114 @@ button:focus:not(:focus-visible) { outline: none !important }
     </div>
   </div>
 </div>
+<style id="lo-pro-css">
+#loginOverlay{background:#050506;color:#f4f4f5;-webkit-font-smoothing:antialiased}
+#loginOverlay *{box-sizing:border-box}
+.lo-bg{position:fixed;inset:0;overflow:hidden;pointer-events:none;background:radial-gradient(120% 80% at 50% -10%,#1b0b0d 0%,#09090a 55%,#050506 100%)}
+.lo-glow{position:absolute;border-radius:50%;filter:blur(80px);will-change:transform}
+.lo-glow.a{width:62vmax;height:62vmax;left:-26vmax;top:-24vmax;background:radial-gradient(circle,rgba(209,10,17,.5),transparent 65%);animation:loDrift1 15s ease-in-out infinite alternate}
+.lo-glow.b{width:52vmax;height:52vmax;right:-22vmax;bottom:-20vmax;background:radial-gradient(circle,rgba(245,197,24,.16),transparent 65%);animation:loDrift2 18s ease-in-out infinite alternate}
+@keyframes loDrift1{to{transform:translate(12vmax,9vmax) scale(1.15)}}
+@keyframes loDrift2{to{transform:translate(-9vmax,-7vmax) scale(1.1)}}
+.lo-road{position:absolute;left:50%;bottom:-8%;width:170vw;height:58vh;transform:translateX(-50%) perspective(520px) rotateX(64deg);transform-origin:50% 100%;opacity:.4;background:linear-gradient(90deg,transparent 0 41%,rgba(255,255,255,.06) 41% 41.4%,transparent 41.4% 58.6%,rgba(255,255,255,.06) 58.6% 59%,transparent 59%)}
+.lo-road::before{content:"";position:absolute;left:49.2%;width:1.6%;top:0;bottom:0;background:repeating-linear-gradient(180deg,rgba(245,197,24,.7) 0 8%,transparent 8% 20%);animation:loRoad 1.2s linear infinite}
+@keyframes loRoad{to{background-position:0 20vh}}
+.lo-streaks{position:absolute;inset:0}
+.lo-streaks i{position:absolute;top:-22%;width:2px;border-radius:2px;background:linear-gradient(180deg,transparent,rgba(255,255,255,.5),transparent);opacity:0;animation:loStreak 3.6s linear infinite}
+.lo-streaks i.r{background:linear-gradient(180deg,transparent,rgba(255,42,51,.85),transparent)}
+.lo-streaks i.y{background:linear-gradient(180deg,transparent,rgba(245,197,24,.8),transparent)}
+@keyframes loStreak{0%{transform:translateY(0);opacity:0}12%{opacity:.85}100%{transform:translateY(150vh);opacity:0}}
+.lo-vig{position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,transparent 50%,rgba(0,0,0,.6))}
+.lo-top{position:sticky;top:0;z-index:20;padding:calc(env(safe-area-inset-top) + 10px) 20px 10px;background:linear-gradient(180deg,rgba(5,5,6,.92),rgba(5,5,6,0));backdrop-filter:blur(10px)}
+.lo-brand{display:inline-flex;align-items:center;gap:11px;text-decoration:none;animation:loFade .8s both}
+.lo-logo{position:relative;width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
+.lo-logo::before{content:"";position:absolute;inset:-3px;border-radius:50%;background:conic-gradient(from 0deg,#D10A11,transparent 35%,#F5C518,transparent 70%,#D10A11);animation:loSpin 3s linear infinite;-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px))}
+.lo-logo img{width:38px;height:38px;border-radius:50%;object-fit:cover;background:#fff}
+@keyframes loSpin{to{transform:rotate(360deg)}}
+.lo-bname{font-family:Oswald,Inter,sans-serif;font-size:1.4rem;font-weight:700;letter-spacing:1px;color:#fff;line-height:1}
+.lo-bname b{color:#ff2a33;font-weight:700}
+.lo-bname small{display:block;font-family:Inter,sans-serif;font-size:.55rem;font-weight:600;letter-spacing:2.4px;text-transform:uppercase;color:#8a8a94;margin-top:3px}
+.lo-hero{position:relative;z-index:2;text-align:center;padding:30px 20px 22px}
+.lo-pill{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:99px;font-size:.64rem;font-weight:700;letter-spacing:1.8px;text-transform:uppercase;color:#f3a0a4;background:rgba(209,10,17,.1);border:1px solid rgba(209,10,17,.28);animation:loUp .7s .1s both}
+.lo-pill i{width:7px;height:7px;border-radius:50%;background:#ff2a33;box-shadow:0 0 0 0 rgba(255,42,51,.6);animation:loPulse 1.8s ease-out infinite}
+@keyframes loPulse{to{box-shadow:0 0 0 9px rgba(255,42,51,0)}}
+.lo-hero h1{font-family:Oswald,'Barlow Condensed',sans-serif;font-size:clamp(2.6rem,9vw,4.2rem);font-weight:700;line-height:1;margin:16px 0 12px;letter-spacing:.5px}
+.lo-hero h1 span{display:inline-block;animation:loUp .8s both}
+.lo-hero h1 .w1{background:linear-gradient(100deg,#fff 20%,#ffd9db 50%,#fff 80%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:loUp .8s .2s both,loShine 5s 1.2s linear infinite}
+.lo-hero h1 .w2{background:linear-gradient(100deg,#ff2a33,#D10A11 45%,#ff5a60);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:loUp .8s .38s both,loShine 5s 1.6s linear infinite}
+@keyframes loShine{to{background-position:-220% 0}}
+.lo-sub{color:#a9a9b3;font-size:.92rem;max-width:380px;margin:0 auto;line-height:1.7;animation:loUp .8s .5s both}
+.lo-dev{color:#6f6f79;font-size:.74rem;max-width:380px;margin:10px auto 0;line-height:1.6;animation:loUp .8s .62s both}
+@keyframes loUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes loFade{from{opacity:0}to{opacity:1}}
+.lo-seg{position:relative;z-index:2;display:flex;max-width:440px;margin:6px 20px 20px;margin-left:auto;margin-right:auto;width:calc(100% - 40px);padding:4px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);backdrop-filter:blur(10px);animation:loUp .8s .72s both}
+.lo-thumb{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:10px;background:linear-gradient(135deg,#e01019,#a8070d);box-shadow:0 8px 22px -6px rgba(209,10,17,.7);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+.lo-seg[data-tab=register] .lo-thumb{transform:translateX(100%)}
+.lo-seg button{position:relative;z-index:1;flex:1;height:42px;border:0;background:none;color:#8a8a94;font-family:Oswald,Inter,sans-serif;font-size:.98rem;font-weight:600;letter-spacing:.8px;cursor:pointer;border-radius:10px;transition:color .3s}
+.lo-seg button.on{color:#fff}
+.lo-wrap{position:relative;z-index:2;max-width:440px;margin:0 auto;padding:0 20px calc(env(safe-area-inset-bottom) + 60px)}
+.lo-card,#lo-regCard{position:relative;border-radius:24px!important;padding:30px 26px!important;background:linear-gradient(160deg,rgba(26,26,36,.84),rgba(14,14,20,.88))!important;border:1px solid rgba(255,255,255,.08)!important;box-shadow:0 30px 80px -10px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.05)!important;backdrop-filter:blur(16px);animation:loCard .9s .85s cubic-bezier(.2,.8,.2,1) both}
+@keyframes loCard{from{opacity:0;transform:translateY(40px) scale(.97)}to{opacity:1;transform:none}}
+.lo-card.shake{animation:loShake .5s}
+@keyframes loShake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.lo-edge{position:absolute;inset:-1px;border-radius:25px;padding:1px;pointer-events:none;background:conic-gradient(from var(--a,0deg),transparent 0 60%,rgba(209,10,17,.9) 78%,rgba(245,197,24,.7) 88%,transparent 100%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:loEdge 6s linear infinite}
+@property --a{syntax:"<angle>";initial-value:0deg;inherits:false}
+@keyframes loEdge{to{--a:360deg}}
+.lo-head{display:flex;align-items:center;gap:14px;margin-bottom:24px}
+.lo-ico{flex:none;width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:rgba(209,10,17,.12);border:1px solid rgba(209,10,17,.3);animation:loBob 3.4s ease-in-out infinite}
+.lo-ico svg{width:26px;height:26px;stroke:#ff4a52;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@keyframes loBob{50%{transform:translateY(-4px)}}
+.lo-head h2{font-family:Oswald,Inter,sans-serif;font-size:1.45rem;font-weight:700;color:#fff;letter-spacing:.3px}
+.lo-head p{font-size:.78rem;color:#8a8a94;margin-top:2px}
+.lo-msg{padding:12px 15px;border-radius:12px;font-size:.84rem;margin-bottom:16px;line-height:1.5;animation:loUp .35s both}
+.lo-field{display:block;margin-bottom:16px}
+.lo-lab{display:block;font-size:.72rem;font-weight:600;letter-spacing:.4px;color:#a9a9b3;margin-bottom:7px}
+.lo-lab em{color:#ff2a33;font-style:normal}
+.lo-in{display:flex;align-items:center;gap:11px;padding:0 14px;height:52px;border-radius:14px;background:rgba(255,255,255,.04);border:1.5px solid rgba(255,255,255,.09);transition:border-color .25s,box-shadow .25s,background .25s}
+.lo-in svg{flex:none;width:20px;height:20px;stroke:#6f6f79;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;transition:stroke .25s,transform .35s cubic-bezier(.2,.8,.2,1)}
+.lo-in:focus-within{border-color:#D10A11;background:rgba(209,10,17,.05);box-shadow:0 0 0 4px rgba(209,10,17,.14)}
+.lo-in:focus-within svg{stroke:#ff4a52;transform:scale(1.12)}
+.lo-in input{flex:1;min-width:0;height:100%;background:none;border:0;outline:0;color:#f4f4f5;font-family:Inter,sans-serif;font-size:16px;letter-spacing:.2px;box-shadow:none!important}
+.lo-in input::placeholder{color:#55555e;text-transform:none!important}
+.lo-in input:-webkit-autofill{-webkit-text-fill-color:#f4f4f5;transition:background-color 9999s}
+.lo-eye{flex:none;width:34px;height:34px;border:0;border-radius:9px;background:none;color:#6f6f79;cursor:pointer;display:grid;place-items:center;font-size:1.05rem;transition:color .2s,background .2s}
+.lo-eye:hover{color:#fff;background:rgba(255,255,255,.07)}
+.lo-btn{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:9px;width:100%;height:54px;margin-top:6px;border:0;border-radius:14px;cursor:pointer;color:#fff;font-family:Oswald,Inter,sans-serif;font-size:1.08rem;font-weight:600;letter-spacing:1px;background:linear-gradient(135deg,#e5101a,#a8070d);box-shadow:0 14px 34px -10px rgba(209,10,17,.85);transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s,filter .25s}
+.lo-btn::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.35) 50%,transparent 65%);transform:translateX(-130%);animation:loSweep 4s 2s ease-in-out infinite}
+@keyframes loSweep{0%,60%{transform:translateX(-130%)}100%{transform:translateX(130%)}}
+.lo-btn:hover{transform:translateY(-2px);box-shadow:0 18px 40px -10px rgba(209,10,17,.95)}
+.lo-btn:active{transform:scale(.97)}
+.lo-btn:disabled{opacity:.75;cursor:wait;transform:none}
+.lo-btn .rip{position:absolute;border-radius:50%;background:rgba(255,255,255,.4);transform:scale(0);animation:loRip .6s ease-out forwards;pointer-events:none}
+@keyframes loRip{to{transform:scale(4);opacity:0}}
+.lo-forgot{display:block;text-align:center;margin-top:16px;font-size:.78rem;color:#7d7d87;text-decoration:none;transition:color .2s}
+.lo-forgot b{color:#ff4a52;font-weight:600}
+.lo-forgot:hover{color:#bdbdc6}
+.lo-trust{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 18px;margin-top:20px;padding-top:16px;border-top:1px solid rgba(255,255,255,.06)}
+.lo-trust span{display:inline-flex;align-items:center;gap:6px;font-size:.68rem;color:#6f6f79}
+.lo-trust svg{width:14px;height:14px;stroke:#3fbf7f;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.lo-or{display:flex;align-items:center;gap:12px;margin:18px 0 14px;font-size:.7rem;letter-spacing:.8px;color:#55555e;text-transform:uppercase}
+.lo-or::before,.lo-or::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.07)}
+.lo-ghost{width:100%;height:48px;border-radius:13px;cursor:pointer;background:transparent;border:1.5px solid rgba(255,255,255,.12);color:#c4c4cc;font-family:Oswald,Inter,sans-serif;font-size:.98rem;font-weight:600;letter-spacing:.8px;transition:border-color .25s,color .25s,box-shadow .25s,transform .2s}
+.lo-ghost:hover{border-color:#D10A11;color:#fff;box-shadow:0 0 28px -8px rgba(209,10,17,.8)}
+.lo-ghost:active{transform:scale(.98)}
+#lo-regCard .lo-inp,#lo-regCard input,#lo-regCard select,#lo-regCard textarea{border-radius:12px!important}
+@media (max-width:420px){.lo-card,#lo-regCard{padding:26px 20px!important}.lo-hero{padding-top:20px}}
+@media (prefers-reduced-motion:reduce){
+  .lo-glow,.lo-road::before,.lo-streaks i,.lo-logo::before,.lo-ico,.lo-edge,.lo-btn::after,.lo-pill i,.lo-hero h1 .w1,.lo-hero h1 .w2{animation:none!important}
+  .lo-brand,.lo-pill,.lo-hero h1 span,.lo-sub,.lo-dev,.lo-seg,.lo-card,#lo-regCard{animation-duration:.01s!important;animation-delay:0s!important}
+}
+</style>
+<style id="lo-pro-css2">
+.lo-in input.lo-inp:focus{box-shadow:none!important;border-color:transparent!important}
+</style>
+<script id="lo-pro-js">
+(function(){
+  var st=document.getElementById('lo-streaks');if(st){var cls=['','r','y','','r'];for(var i=0;i<14;i++){var d=document.createElement('i');if(cls[i%5])d.className=cls[i%5];d.style.left=(4+i*7)+'%';d.style.height=(16+(i%5)*7)+'vh';d.style.animationDelay=(-((i*0.9)%3.6))+'s';d.style.animationDuration=(2.6+(i%4)*0.6)+'s';st.appendChild(d);}}
+  var b=document.getElementById('lo-loginBtn');
+  if(b)b.addEventListener('pointerdown',function(e){var r=b.getBoundingClientRect(),s=document.createElement('span');s.className='rip';var z=Math.max(r.width,r.height)/2;s.style.width=s.style.height=z+'px';s.style.left=(e.clientX-r.left-z/2)+'px';s.style.top=(e.clientY-r.top-z/2)+'px';b.appendChild(s);setTimeout(function(){s.remove();},650);});
+})();
+</script>
 <style>
 .lo-inp:focus{border-color:#D10A11!important;box-shadow:0 0 0 3px rgba(209,10,17,.12)!important;}
 </style>
@@ -2680,10 +2778,9 @@ function loShowTab(t){
   const isLogin=t==='login';
   document.getElementById('lo-loginCard').style.display=isLogin?'block':'none';
   document.getElementById('lo-regCard').style.display=isLogin?'none':'block';
-  document.getElementById('lo-tabLogin').style.background=isLogin?'#D10A11':'transparent';
-  document.getElementById('lo-tabLogin').style.color=isLogin?'#fff':'#444';
-  document.getElementById('lo-tabReg').style.background=isLogin?'transparent':'#D10A11';
-  document.getElementById('lo-tabReg').style.color=isLogin?'#444':'#fff';
+  document.getElementById('lo-tabLogin').classList.toggle('on',isLogin);
+  document.getElementById('lo-tabReg').classList.toggle('on',!isLogin);
+  const seg=document.getElementById('lo-seg');if(seg)seg.setAttribute('data-tab',isLogin?'login':'register');
 }
 function loTogglePw(id,btn){
   const inp=document.getElementById(id);
@@ -2760,6 +2857,7 @@ async function loHandleLogin(e){
     msg.style.border=type==='error'?'1px solid rgba(209,10,17,.2)':type==='info'?'1px solid rgba(245,197,24,.18)':'1px solid rgba(37,211,102,.2)';
     msg.style.color=type==='error'?'#f87171':type==='info'?'#F5C518':'#4ade80';
     msg.textContent=text;
+    if(type==='error'){const c=document.getElementById('lo-loginCard');if(c){c.classList.remove('shake');void c.offsetWidth;c.classList.add('shake');}}
     btn.innerHTML='Sign In to Portal →';btn.disabled=false;
   }
 }
