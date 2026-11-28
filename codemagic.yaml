@@ -47,8 +47,12 @@ workflows:
           xcode-project build-ipa \
             --project ios/App/App.xcodeproj \
             --scheme App
+          echo "--- ipa files found ---"
+          find "$CM_BUILD_DIR" -name "*.ipa" -not -path "*/node_modules/*" -print
     artifacts:
       - apps/portal/build/ios/ipa/*.ipa
+      - build/ios/ipa/*.ipa
+      - $CM_BUILD_DIR/apps/portal/build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
     publishing:
       app_store_connect:
