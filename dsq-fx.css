@@ -1,0 +1,31 @@
+/* DriveSQ polish layer: smooth motion for the instructor portal and the student app. Works from the outside (no portal code changes).
+   Switch it all off on a device with:  localStorage.setItem('dsq_fx','off')   (phones set to "reduce motion" switch it off automatically) */
+:root{--fx-ease:cubic-bezier(.2,.8,.2,1)}
+@keyframes fxRise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes fxPanel{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes fxModal{from{opacity:0;transform:translateY(26px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes fxFade{from{opacity:0}to{opacity:1}}
+@keyframes fxNav{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:none}}
+@keyframes fxPop{0%{transform:scale(1)}40%{transform:scale(1.18)}100%{transform:scale(1)}}
+html:not(.fx-off) body{animation:fxFade .5s ease both}
+html:not(.fx-off) nav.s-nav,html:not(.fx-off) .dsq-topnav{animation:fxNav .6s var(--fx-ease) both}
+html:not(.fx-off) .fx-rise{animation:fxRise .55s var(--fx-ease) backwards;animation-delay:calc(var(--fx-i,0)*45ms)}
+html:not(.fx-off) [id^="panel-"].fx-in{animation:fxPanel .38s var(--fx-ease) both}
+html:not(.fx-off) .dsq-overlay.open{animation:fxFade .25s ease both}
+html:not(.fx-off) .dsq-overlay.open .dsq-modal{animation:fxModal .42s var(--fx-ease) both}
+/* pressing feels physical */
+html:not(.fx-off) .btn,html:not(.fx-off) .btn-p,html:not(.fx-off) .btn-s,html:not(.fx-off) .btn-g,html:not(.fx-off) .btn-r-sm,html:not(.fx-off) .btn-gold-sm,html:not(.fx-off) .btn-wa,html:not(.fx-off) .btn-wa-sm,html:not(.fx-off) .btn-blue,html:not(.fx-off) .nav-btn,html:not(.fx-off) .mob-nb,html:not(.fx-off) .desk-tab,html:not(.fx-off) .dsq-tab{transition:transform .2s var(--fx-ease),filter .2s,box-shadow .25s,background-color .25s,border-color .25s}
+html:not(.fx-off) .btn:active,html:not(.fx-off) .btn-p:active,html:not(.fx-off) .btn-s:active,html:not(.fx-off) .btn-g:active,html:not(.fx-off) .btn-r-sm:active,html:not(.fx-off) .btn-gold-sm:active,html:not(.fx-off) .btn-wa:active,html:not(.fx-off) .btn-wa-sm:active,html:not(.fx-off) .btn-blue:active,html:not(.fx-off) .nav-btn:active,html:not(.fx-off) .mob-nb:active,html:not(.fx-off) .desk-tab:active,html:not(.fx-off) .dsq-tab:active{transform:scale(.95);filter:brightness(1.12)}
+@media (hover:hover){
+  html:not(.fx-off) .btn-p:hover,html:not(.fx-off) .btn-g:hover,html:not(.fx-off) .btn-wa:hover{transform:translateY(-1px)}
+  html:not(.fx-off) .stat-card{transition:transform .3s var(--fx-ease),box-shadow .3s,border-color .3s}
+  html:not(.fx-off) .stat-card:hover{transform:translateY(-4px);box-shadow:0 14px 34px -12px rgba(0,0,0,.6)}
+}
+html:not(.fx-off) .mob-nb.active i,html:not(.fx-off) .desk-tab.active i,html:not(.fx-off) .dsq-tab.active i{animation:fxPop .45s var(--fx-ease)}
+html:not(.fx-off) .mob-nb-badge,html:not(.fx-off) .tab-badge{animation:fxPop .5s var(--fx-ease)}
+/* progress bars fill smoothly */
+html:not(.fx-off) .progress-bar,html:not(.fx-off) [class*="prog"] [class*="fill"],html:not(.fx-off) .bar-fill{transition:width .9s var(--fx-ease)}
+/* the sound button added to the top bar */
+#fxSoundBtn{display:inline-flex;align-items:center;justify-content:center;min-width:34px}
+#fxSoundBtn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#fxSoundBtn.off .waves{display:none}#fxSoundBtn:not(.off) .slash{display:none}

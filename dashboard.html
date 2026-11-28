@@ -1124,6 +1124,8 @@ button:focus:not(:focus-visible) { outline: none !important }
 </style>
 
 <style>@media (max-width:430px){.nav-btn[title="Reset Password"]{display:none!important}}.ref-card:hover{border-color:rgba(255,255,255,.18)!important}.ref-card:focus-visible{outline:2px solid var(--gold);outline-offset:2px}</style>
+<link rel="stylesheet" href="/dsq-fx.css?v=20261129"/>
+<link rel="stylesheet" href="/dsq-adi.css?v=20261129"/>
 </head>
 <body>
 <!-- NAV -->
@@ -1223,6 +1225,7 @@ button:focus:not(:focus-visible) { outline: none !important }
     <button class="dsq-tab" id="tab-referrals" onclick="switchTab('referrals');setMobActive('referrals')"><i class="bi bi-cash-coin"></i><span class="d-none d-sm-inline ms-1">Referrals</span><span class="tab-badge ms-1 hidden" id="refBadge">0</span></button>
     <button class="dsq-tab" id="tab-earnings" onclick="switchTab('earnings');setMobActive('earnings')"><i class="bi bi-bank2"></i><span class="d-none d-sm-inline ms-1">Earnings</span><span class="tab-badge ms-1 hidden" id="earningsBadge">!</span></button>
     <button class="dsq-tab" id="tab-blocks" onclick="switchTab('blocks');setMobActive('blocks')" title="Block bookings: hours your students have paid for, hours done and hours left"><i class="bi bi-wallet2"></i><span class="d-none d-sm-inline ms-1">Blocks</span><span id="blkLowBadge" style="display:none;margin-left:4px;background:#f59e0b;color:#000;border-radius:99px;font-size:.6rem;font-weight:800;padding:0 6px"></span></button>
+    <button class="dsq-tab" id="tab-adi" onclick="switchTab('adi');setMobActive('adi')" title="ADI Part 3 guide, practice tools and teaching knowledge"><i class="bi bi-mortarboard-fill"></i><span class="d-none d-sm-inline ms-1">ADI Part 3</span></button>
     <button class="dsq-tab" id="tab-profile" onclick="switchTab('profile');setMobActive('profile')" title="Manage your profile, availability, and notification preferences"><i class="bi bi-person-circle"></i><span class="d-none d-sm-inline ms-1">Profile</span></button>
   </div>
 
@@ -1950,6 +1953,8 @@ button:focus:not(:focus-visible) { outline: none !important }
   <div id="dqbTabBody"></div>
 </div>
 
+<div id="panel-adi" class="hidden pb-3"></div>
+
 <div id="panel-earnings" class="hidden pb-3">
 
   <!-- Header -->
@@ -2037,6 +2042,7 @@ button:focus:not(:focus-visible) { outline: none !important }
   <button class="mob-nb" id="mob-map" onclick="switchTab('map');setMobActive('map')"><i class="bi bi-map-fill"></i>Map</button>
   <button class="mob-nb" id="mob-referrals" onclick="switchTab('referrals');setMobActive('referrals')"><i class="bi bi-cash-coin"></i>Referrals<span class="mob-nb-badge hidden" id="mobRefBadge">0</span></button>
   <button class="mob-nb" id="mob-earnings" onclick="switchTab('earnings');setMobActive('earnings')"><i class="bi bi-bank2"></i>Earnings<span class="mob-nb-badge hidden" id="mobEarnBadge">!</span></button>
+  <button class="mob-nb" id="mob-adi" onclick="switchTab('adi');setMobActive('adi')"><i class="bi bi-mortarboard-fill"></i>ADI</button>
   <button class="mob-nb" id="mob-profile" onclick="switchTab('profile');setMobActive('profile')"><i class="bi bi-person-circle"></i>Profile</button>
 </div>
 
@@ -3053,7 +3059,7 @@ function updateNav(){
 }
 
 /* ── TABS ── */
-const TABS=['cal','students','requests','transfer','map','referrals','earnings','blocks','profile'];
+const TABS=['cal','students','requests','transfer','map','referrals','earnings','blocks','adi','profile'];
 function switchTab(t){
   TABS.forEach(id=>{document.getElementById('panel-'+id)?.classList.toggle('hidden',id!==t);document.getElementById('tab-'+id)?.classList.toggle('active',id===t);});
   if(t==='students')loadStudents();
@@ -3062,6 +3068,7 @@ function switchTab(t){
   if(t==='profile'){loadMyFeedback();loadAvailability();}
   if(t==='referrals')loadRefTab();
   if(t==='earnings')loadEarningsTab();
+  if(t==='adi'&&window.DSQAdi){try{DSQAdi.render();}catch(e){}}
   if(t==='blocks'){_blkInit();try{DSQBlock.renderTab();}catch(e){}}
   window.scrollTo({top:0,behavior:'instant'});
   // Push history state so back button works
@@ -5587,6 +5594,7 @@ let _dAudioCtx=null;
 function _dGetCtx(){if(!_dAudioCtx)try{_dAudioCtx=new(window.AudioContext||window.webkitAudioContext)();}catch(e){}return _dAudioCtx;}
 function _dsfx(type){
   try{
+    if(localStorage.getItem('dsq_sound')==='off')return; // the sound switch mutes these too
     const ctx=_dGetCtx();if(!ctx)return;
     const now=ctx.currentTime;
     const _o=(freq,wt,start,dur,vol,atk)=>{
@@ -8556,5 +8564,7 @@ async function loadMyFeedback(){
 })();
 </script>
 
+<script src="/dsq-fx.js?v=20261129" defer></script>
+<script src="/dsq-adi.js?v=20261129" defer></script>
 </body>
 </html>
