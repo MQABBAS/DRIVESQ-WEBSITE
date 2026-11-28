@@ -1,0 +1,55 @@
+# Codemagic build for the DriveSQ Portal iPhone app (bundle id uk.co.drivesq.portal).
+# The App Store Connect API key is added ONLY in the Codemagic website (Teams > Integrations).
+# Nothing secret is in this file. Change `integrations.app_store_connect` below to the exact
+# name you gave that integration in Codemagic.
+workflows:
+  ios-portal:
+    name: DriveSQ Portal (iOS)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: Codemagic
+    environment:
+      node: 22
+      xcode: latest
+      cocoapods: default
+      vars:
+        BUNDLE_ID: "uk.co.drivesq.portal"
+        APP_STORE_APP_ID: ""   # numeric Apple ID of the app, shown in App Store Connect > App Information
+    triggering:
+      events: []   # start builds by hand from the Codemagic website
+    working_directory: apps/portal
+    cache:
+      cache_paths:
+        - $HOME/.npm
+    scripts:
+      - name: Install packages
+        script: npm ci
+      - name: Build the app's web files and sync them into the iOS project
+        script: npm run sync
+      - name: Set up code signing (Codemagic creates and manages the certificate and profile)
+        script: |
+          keychain initialize
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_STORE --create
+          keychain add-certificates
+          xcode-project use-profiles --project ios/App/App.xcodeproj
+      - name: Set the build number (one higher than the latest on TestFlight)
+        script: |
+          cd ios/App
+          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APP_ID" 2>/dev/null || echo 0)
+          NEXT=$((LATEST + 1))
+          agvtool new-version -all "$NEXT"
+      - name: Build the signed .ipa
+        script: |
+          xcode-project build-ipa \
+            --project ios/App/App.xcodeproj \
+            --scheme App
+    artifacts:
+      - apps/portal/build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false

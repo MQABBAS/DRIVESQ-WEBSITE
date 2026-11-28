@@ -12,7 +12,7 @@ for (const f of ["index.html", "portal.css", "sfx.js", "portal-ui.js"]) cpSync(j
 
 // 2. the two portals, adjusted for running inside the app
 const portals = { "dashboard.html": "dashboard.html", "student.html": "student.html" };
-const need = new Set(["icon-192.png", "student-privacy-policy.html", "instructor-privacy-policy.html", "instructor-delete-account.html", "terms.html"]);
+const need = new Set(["icon-192.png", "student-privacy-policy.html", "instructor-privacy-policy.html", "instructor-delete-account.html", "student-delete-account.html", "terms.html"]);
 for (const [src, dst] of Object.entries(portals)) {
   let h = readFileSync(join(root, src), "utf8");
   h = h.replace(/<script[^>]*src="\/dsq-analytics\.js[^"]*"[^>]*><\/script>/g, "")      // no website analytics inside the app
