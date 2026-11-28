@@ -13,9 +13,8 @@ workflows:
       node: 22
       xcode: latest
       cocoapods: default
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: uk.co.drivesq.portal
+      groups:
+        - signing   # Codemagic > Environment variables > group "signing" holds CERTIFICATE_PRIVATE_KEY (secure)
       vars:
         BUNDLE_ID: "uk.co.drivesq.portal"
         APP_STORE_APP_ID: "6840467373"   # numeric Apple ID of the app, shown in App Store Connect > App Information
@@ -30,8 +29,12 @@ workflows:
         script: npm ci
       - name: Build the app's web files and sync them into the iOS project
         script: npm run sync
-      - name: Apply the signing certificate and profile (Codemagic creates and manages them)
+      - name: Create or fetch the Apple certificate and App Store profile, then apply them
         script: |
+          keychain initialize
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_STORE --create
+          keychain add-certificates
           xcode-project use-profiles --project ios/App/App.xcodeproj
       - name: Set the build number (one higher than the latest on TestFlight)
         script: |
