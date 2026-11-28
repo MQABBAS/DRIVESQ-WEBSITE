@@ -465,7 +465,7 @@ textarea.dsq-inp{resize:vertical;min-height:65px}
 /* RESPONSIVE */
 @media(max-width:767px){.main-pad{padding:12px 12px 0}}
 @media(min-width:768px){.desktop-cal-wrap{display:block}.mobile-cal-wrap{display:none}}
-@media(max-width:767px){.desktop-cal-wrap{display:none}.mobile-cal-wrap{display:block}}
+@media(max-width:767px){.desktop-cal-wrap{display:none}.mobile-cal-wrap{display:flex;flex-direction:column;gap:.5rem}}   /* (the old d-flex class forced this list to show on every screen and in every view) */
 
 /* ── MAP TAB ── */
 #panel-map{padding:12px}
@@ -1273,7 +1273,7 @@ button:focus:not(:focus-visible) { outline: none !important }
         <div class="cal-body-grid" id="calBody" style="min-width:700px"></div>
       </div></div>
     </div>
-    <div class="mobile-cal-wrap d-flex flex-column gap-2" id="mobCal"></div>
+    <div class="mobile-cal-wrap" id="mobCal"></div>
 
     <!-- DAY VIEW (desktop) -->
     <div id="dayViewWrap" class="hidden">
@@ -3860,6 +3860,7 @@ function setCalView(view){
   document.getElementById('desktopCal').classList.toggle('hidden',view!=='week');
   document.getElementById('dayViewWrap').classList.toggle('hidden',view!=='day');
   document.getElementById('monthViewWrap').classList.toggle('hidden',view!=='month');
+  document.getElementById('mobCal')?.classList.toggle('hidden',view!=='week');   // the phone's Monday-Sunday list belongs to the Week view only
   if(view==='week'){document.getElementById('desktopCal').classList.remove('hidden');renderCal();}
   else if(view==='day'){currentDayKey=todayKey();const _td=new Date();const _tdow=_td.getDay()===0?6:_td.getDay()-1;currentDayName=DAYS[_tdow];currentDayIdx=_tdow;loadDayView(currentDayKey);}
   else if(view==='month')loadMonthView();
@@ -4168,6 +4169,7 @@ function jumpToDayView(dk,dowIdx){
   document.getElementById('desktopCal').classList.add('hidden');
   document.getElementById('dayViewWrap').classList.remove('hidden');
   document.getElementById('monthViewWrap').classList.add('hidden');
+  document.getElementById('mobCal')?.classList.add('hidden');
   currentDayKey=dk;currentDayName=DAYS[dowIdx];currentDayIdx=dowIdx;
   loadDayView(dk);
 }
