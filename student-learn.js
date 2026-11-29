@@ -29,11 +29,11 @@
     }
     save(s);
   }
-  /* the instructor and admin screens read student_theory_mock_results; the table may use either column naming, so both are tried and any failure is ignored */
+  /* the instructor and admin screens read student_theory_mock_results; live columns: student_account_id, test_number, score, total_questions, passed, completed_at; a failure never reaches the student */
   function cloud(testNo, score, total, passed) {
     try {
       if (!currentStudent || !currentStudent.id || typeof sb === 'undefined') return;
-      var a = { student_account_id: currentStudent.id, test_number: testNo, score: score, total: total, passed: passed }, b = { student_account_id: currentStudent.id, score: score, total_questions: total, passed: passed, taken_at: new Date().toISOString() };
+      var a = { student_account_id: currentStudent.id, test_number: testNo, score: score, total_questions: total, passed: passed, completed_at: new Date().toISOString() }, b = { student_account_id: currentStudent.id, score: score, total_questions: total, passed: passed };
       sb.from('student_theory_mock_results').insert([a]).then(function (r) { if (r && r.error) return sb.from('student_theory_mock_results').insert([b]); }).then(function () { }, function () { });
     } catch (e) { }
   }

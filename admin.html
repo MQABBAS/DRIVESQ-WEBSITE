@@ -7765,7 +7765,7 @@ async function loadStudentProgress(s){
 
   // Theory mock results
   try{
-    const{data:mockResults}=await sb.from('student_theory_mock_results').select('score,total_questions,passed,taken_at').eq('student_account_id',acct.id).order('taken_at',{ascending:false}).limit(20);
+    const{data:mockResults}=await sb.from('student_theory_mock_results').select('score,total_questions,passed,completed_at').eq('student_account_id',acct.id).order('completed_at',{ascending:false}).limit(20);
     if(mockResults&&mockResults.length){
       theorySec.style.display='';
       const totalDone=mockResults.length;
@@ -7781,7 +7781,7 @@ async function loadStudentProgress(s){
           <span style="background:rgba(37,211,102,.08);border:1px solid rgba(37,211,102,.18);color:#4ade80;border-radius:6px;padding:3px 10px;font-size:.75rem;font-family:'Oswald',sans-serif;font-weight:700">✅ ${passed} Pass</span>
           ${failed?`<span style="background:rgba(209,10,17,.08);border:1px solid rgba(209,10,17,.18);color:#f87171;border-radius:6px;padding:3px 10px;font-size:.75rem;font-family:'Oswald',sans-serif;font-weight:700">❌ ${failed} Fail</span>`:''}
         </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px">${mockResults.slice(0,6).map(r=>`<div style="background:var(--dk3);border:1px solid ${r.passed?'rgba(37,211,102,.2)':'rgba(209,10,17,.2)'};border-radius:8px;padding:8px 10px;text-align:center"><div style="font-family:'Barlow Condensed',sans-serif;font-size:1.4rem;font-weight:900;color:${r.passed?'#4ade80':'#f87171'}">${r.score}/${r.total_questions||50}</div><div style="font-size:.62rem;color:var(--txt4)">${r.passed?'PASS':'FAIL'}</div><div style="font-size:.58rem;color:var(--txt5)">${r.taken_at?fmtD(r.taken_at):''}</div></div>`).join('')}</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px">${mockResults.slice(0,6).map(r=>`<div style="background:var(--dk3);border:1px solid ${r.passed?'rgba(37,211,102,.2)':'rgba(209,10,17,.2)'};border-radius:8px;padding:8px 10px;text-align:center"><div style="font-family:'Barlow Condensed',sans-serif;font-size:1.4rem;font-weight:900;color:${r.passed?'#4ade80':'#f87171'}">${r.score}/${r.total_questions||50}</div><div style="font-size:.62rem;color:var(--txt4)">${r.passed?'PASS':'FAIL'}</div><div style="font-size:.58rem;color:var(--txt5)">${r.completed_at?fmtD(r.completed_at):''}</div></div>`).join('')}</div>
         ${existing}`;
     }
   }catch(e){console.warn('student_theory_mock_results not available:',e.message);}

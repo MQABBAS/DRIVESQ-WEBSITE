@@ -2042,6 +2042,7 @@ const ACHIEVEMENTS=[
 ══════════════════════════════════════════ */
 let _audioCtx=null;
 function _getAudioCtx(){
+  try{if(localStorage.getItem('dsq_sound')==='off')return null;}catch(e){} // the sound switch mutes every student sound
   if(!_audioCtx)try{_audioCtx=new(window.AudioContext||window.webkitAudioContext)();}catch(e){}
   return _audioCtx;
 }
@@ -2076,7 +2077,7 @@ function sfxSend(){_playTone([880,1320,1760],0.10,'sine',0.13);}
 function sfxCopy(){_playTone([1046,1318],0.08,'sine',0.11);}
 function sfxSave(){_playTone([523,659,784,1046],0.15,'sine',0.13);}
 function sfxWa(){_playTone([523,659,784],0.09,'sine',0.09);}
-function sfxNotify(){_playTone([1100,1320,1100],0.07,'sine',0.08);}
+function sfxNotify(){_playTone([784,988,1319],0.16,'sine',0.12);if(navigator.vibrate)navigator.vibrate([10,40,10]);} // soft three-note rise, same family as the sign-in and success sounds
 function sfxRefresh(){_playTone([880,1100,1320],0.07,'triangle',0.08);}
 function sfxWarn(){
   const ctx=_getAudioCtx();if(!ctx)return;
@@ -3532,6 +3533,7 @@ async function checkPendingNotifs(){
   try{
     var{data}=await sb.from('pending_notifications').select('*').eq('student_account_id',currentStudent.id).eq('is_read',false).order('created_at',{ascending:false}).limit(5);
     if(!data||!data.length)return;
+    try{sfxNotify();}catch(e){}
     data.forEach(function(n){
       if('Notification' in window && Notification.permission==='granted'){
         // Use SW showNotification — new Notification() is unreliable in modern browsers

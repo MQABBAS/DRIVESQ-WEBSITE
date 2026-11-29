@@ -4443,7 +4443,9 @@ async function saveLesson(e){
     const _pay=parseFloat(document.getElementById('lPayment')?.value)||null;
     // Look up student_account_id so student can find this lesson in their app
     let _sAccId=null;
-    try{const{data:_sa}=await sb.from('student_accounts').select('id').eq('instructor_id',instr.id).ilike('full_name',studentName).maybeSingle();_sAccId=_sa?.id||null;}catch(e){}
+    try{const{data:_sa}=await sb.from('student_accounts').select('id').eq('instructor_id',instr.id).ilike('full_name',studentName).limit(2);_sAccId=(_sa&&_sa.length===1)?_sa[0].id:null;}catch(e){}
+    // names often differ a little ("Sam" / "Sam Student"), so fall back to the phone number the student signs in with
+    if(!_sAccId){try{const _p0=normalizePhone(document.getElementById('lPhone').value.trim()).replace(/\D/g,'');if(_p0.length>=10){const _p7=_p0.replace(/^44/,'0').replace(/^(?!0)/,'0'),_p4='44'+_p7.replace(/^0/,'');const{data:_sp}=await sb.from('student_accounts').select('id').eq('instructor_id',instr.id).in('phone',[_p7,_p4,'+'+_p4]).limit(2);if(_sp&&_sp.length===1)_sAccId=_sp[0].id;}}catch(e){}}
     const lessonPayload={instructor_id:instr.id,lesson_date:activeDate,start_time:document.getElementById('lTime').value,duration_hours:parseFloat(document.getElementById('lDur').value),student_name:studentName,student_phone:normalizePhone(document.getElementById('lPhone').value.trim()).replace(/\D/g,'')||null,pickup_address:document.getElementById('lAddr').value.trim(),lesson_type:document.getElementById('lType').value,notes:document.getElementById('lNotes').value.trim(),payment_received:_pay,student_account_id:_sAccId,created_at:new Date().toISOString()};
     let lessonSaved=false;
     const tryInsertLesson=async(payload)=>{
@@ -5124,21 +5126,28 @@ async function checkReminders(){
   await loadTodayTomorrow();
   const now=new Date();const tLessons=todayLessons;
   for(const l of tLessons){
-    if(shownReminders.has(l.id))continue;
     const[h,m]=l.start_time.split(':').map(Number);const lt=new Date();lt.setHours(h,m,0,0);const diff=(lt-now)/60000;
-    if(diff>0&&diff<=65){
-      shownReminders.add(l.id);
+    // two heads-ups: about 3 hours before (planning) and about 1 hour before (get ready), never for a lesson that has started
+    const _rt=(diff>0&&diff<=65)?'1hour':(diff>65&&diff<=190)?'3hour':null;
+    if(!_rt)continue;
+    const _rk=l.id+':'+_rt;
+    if(shownReminders.has(_rk))continue;
+    {
+      shownReminders.add(_rk);
       let existing=null;
-      try{const{data:ex}=await sb.from('lesson_reminders').select('id').eq('lesson_id',l.id).eq('reminder_type','1hour').maybeSingle();existing=ex;}catch(e){}
+      try{const{data:ex}=await sb.from('lesson_reminders').select('id').eq('lesson_id',l.id).eq('reminder_type',_rt).maybeSingle();existing=ex;}catch(e){}
       if(existing)continue;
-      await sb.from('lesson_reminders').insert([{lesson_id:l.id,instructor_id:instr.id,reminder_type:'1hour',sent_at:new Date().toISOString()}]).catch(()=>{});
+      await sb.from('lesson_reminders').insert([{lesson_id:l.id,instructor_id:instr.id,reminder_type:_rt,sent_at:new Date().toISOString()}]).catch(()=>{});
       const ra=document.getElementById('reminderArea');
+      const _old=document.getElementById('rem-'+l.id);if(_old)_old.remove();
       const banner=document.createElement('div');banner.className='reminder-banner';banner.id='rem-'+l.id;banner.style.animation='slideDown .4s ease';
+      try{_sfx.notify();}catch(e){}
+      try{localNotify('Lesson reminder',l.student_name+' at '+l.start_time.slice(0,5),'/dashboard.html');}catch(e){}
       const mapsUrl=l.pickup_address?`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(l.pickup_address)}`:'';
       const _remDate=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});const _remInstrName=instr?.name||instr?.full_name||'Your DriveSQ Instructor';const waRem=l.student_phone?waLink(l.student_phone,`Hi ${l.student_name.split(' ')[0]}! 👋\n\n📅 *Lesson Reminder*\n\nYou have a driving lesson booked:\n\n📆 Date: ${_remDate}\n⏰ Time: ${l.start_time}\n📍 Pickup: ${l.pickup_address||'as agreed'}\n🚗 Type: ${l.lesson_type||'Manual'}\n\nPlease be ready 5 minutes before your pickup time. Bring your provisional licence.\n\nAny questions? Message me on the app or reply here.\n\nSee you soon! 🚗\n— ${_remInstrName}, DriveSQ`):'';
       banner.innerHTML=`<div style="font-size:1.3rem;flex-shrink:0">⏰</div>
         <div class="flex-grow-1">
-          <div style="font-family:'Oswald',sans-serif;font-size:.95rem;color:var(--txt);margin-bottom:2px">Lesson in ~${Math.round(diff)} minutes!</div>
+          <div style="font-family:'Oswald',sans-serif;font-size:.95rem;color:var(--txt);margin-bottom:2px">${diff>90?'Lesson in about '+Math.round(diff/60)+' hours':'Lesson in ~'+Math.round(diff)+' minutes!'}</div>
           <div style="font-size:.78rem;color:var(--txt3)"><strong style="color:var(--txt)">${esc(l.student_name)}</strong> · ${l.start_time} · ${esc(l.lesson_type||'Manual')}<br>📍 ${esc(l.pickup_address||'No address')}</div>
           <div class="d-flex gap-2 mt-2 flex-wrap">
             ${mapsUrl?`<a href="${mapsUrl}" target="_blank" class="maps-btn" style="display:inline-flex;font-size:.72rem;padding:5px 10px"><i class="bi bi-map-fill me-1"></i>Maps</a>`:''}
@@ -5155,6 +5164,7 @@ async function checkReminders(){
 async function loadNotifications(){
   let data;try{const r=await sb.from('admin_messages').select('*').eq('instructor_id',instr.id).eq('dismissed',false).order('created_at',{ascending:false});data=r.data;}catch(e){console.warn('loadNotifications:',e);return;}
   const msgs=(data||[]).filter(m=>!REPORT_TYPES.includes(m.message_type));const unread=msgs.filter(m=>!m.is_read);
+  try{const _ids=unread.map(m=>m.id);if(window._nfSeenIds&&_ids.some(id=>!window._nfSeenIds.has(id)))_sfx.notify();window._nfSeenIds=new Set(_ids);}catch(e){}
   document.getElementById('notifDot').classList.toggle('hidden',unread.length===0);
   const bc=document.getElementById('msgBanners');
   // Keep reschedule banners, clear admin message banners
@@ -5581,6 +5591,11 @@ const _sfx=(()=>{
       try{const c=ac();[[523.25,0],[659.25,.13],[783.99,.26],[1046.5,.40]].forEach(([f,o],i)=>bell(f,.13,i===3?1.3:.75,c,o));}catch(e){}
       vibe([10,40,10]);
     },
+    // New notification: soft three-bell rise in the same key as the sign-in chime, brief and friendly
+    notify(){
+      try{const c=ac();bell(784,.11,0.5,c,0);bell(988,.11,0.5,c,0.12);bell(1319,.13,0.9,c,0.24);}catch(e){}
+      vibe([10,40,10]);
+    },
     // Descending two-bell delete — gentle, resolving
     del(){
       try{const c=ac();bell(880,.16,0.35,c,0);bell(659,.12,0.3,c,0.09);}catch(e){}
@@ -5886,7 +5901,7 @@ async function smLoadTheory(){
   container.innerHTML='<div style="text-align:center;color:var(--txt4);padding:20px;font-size:.8rem"><i class="bi bi-hourglass-split me-2"></i>Loading…</div>';
   try{
     const[mockRes,progRes]=await Promise.all([
-      sb.from('student_theory_mock_results').select('test_number,score,total,passed,created_at').eq('student_account_id',smCurrentAccId).order('created_at',{ascending:false}).limit(10),
+      sb.from('student_theory_mock_results').select('test_number,score,total_questions,passed,completed_at').eq('student_account_id',smCurrentAccId).order('completed_at',{ascending:false}).limit(10),
       sb.from('student_progress').select('total_hours_done,target_hours,test_readiness').eq('student_account_id',smCurrentAccId).maybeSingle()
     ]);
     const mocks=mockRes.data||[];
@@ -5922,9 +5937,9 @@ async function smLoadTheory(){
       mocks.slice(0,5).forEach(m=>{
         const passColor=m.passed?'#4ade80':'#f87171';
         html+=`<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--bdr)">
-          <span style="font-size:.78rem;color:var(--txt2)">Test #${m.test_number||'—'} — ${m.score||0}/${m.total||50}</span>
+          <span style="font-size:.78rem;color:var(--txt2)">Test #${m.test_number||'—'} — ${m.score||0}/${m.total_questions||50}</span>
           <span style="font-size:.7rem;font-weight:700;color:${passColor}">${m.passed?'PASS':'FAIL'}</span>
-          <span style="font-size:.63rem;color:var(--txt4)">${new Date(m.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</span>
+          <span style="font-size:.63rem;color:var(--txt4)">${(m.completed_at?new Date(m.completed_at).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):'')}</span>
         </div>`;
       });
     } else {

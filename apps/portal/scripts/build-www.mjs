@@ -19,6 +19,10 @@ for (const [src, dst] of Object.entries(portals)) {
        .replace(/<script[^>]*src="\/dsq-install\.js[^"]*"[^>]*><\/script>/g, "")         // the "install this web app" prompt makes no sense inside an app
        .replace(/<link[^>]*rel="manifest"[^>]*>/g, "")
        .replace(/if\('serviceWorker' in navigator\)\{(\s*)navigator\.serviceWorker\.register\('\/(student|dashboard)-sw\.js'\)/g, "if(false&&'serviceWorker' in navigator){$1navigator.serviceWorker.register('/$2-sw.js')");   // service workers do not run in the app: it works from files inside the app
+  // Inside the iPhone app there is no browser push: hide the website's "enable notifications" prompts (the website itself is not changed)
+  const appOnly = `<style id="app-only">#studentNotifBanner,#pushTopBanner,#pushEnableStrip{display:none!important}</style>`;
+  const appOnlyJs = `<script id="app-only-js">document.addEventListener("DOMContentLoaded",function(){["enableNotifsBtn","dashEnableNotifBtn"].forEach(function(id){var b=document.getElementById(id);if(!b)return;var sec=b.closest(".profile-section");(sec||b).style.display="none";});});</script>`;
+  h = h.replace("</head>", appOnly + "</head>").replace("</body>", appOnlyJs + "</body>");
   writeFileSync(join(www, dst), h);
   for (const m of h.matchAll(/(?:src|href)="\/([A-Za-z0-9_.\-\/]+\.(?:js|css|png|jpg|jpeg|svg|webp|html|ico|json))(?:\?[^"]*)?"/g)) need.add(m[1]);
   // files referenced WITHOUT a leading slash (for example theory-questions.js) must be copied too
