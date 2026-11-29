@@ -21,6 +21,8 @@ for (const [src, dst] of Object.entries(portals)) {
        .replace(/if\('serviceWorker' in navigator\)\{(\s*)navigator\.serviceWorker\.register\('\/(student|dashboard)-sw\.js'\)/g, "if(false&&'serviceWorker' in navigator){$1navigator.serviceWorker.register('/$2-sw.js')");   // service workers do not run in the app: it works from files inside the app
   writeFileSync(join(www, dst), h);
   for (const m of h.matchAll(/(?:src|href)="\/([A-Za-z0-9_.\-\/]+\.(?:js|css|png|jpg|jpeg|svg|webp|html|ico|json))(?:\?[^"]*)?"/g)) need.add(m[1]);
+  // files referenced WITHOUT a leading slash (for example theory-questions.js) must be copied too
+  for (const m of h.matchAll(/(?:src|href)="(?!https?:|\/\/|\/|data:|#|mailto:|tel:|javascript:)([A-Za-z0-9_.\-\/]+\.(?:js|css|png|jpg|jpeg|svg|webp|html|ico|json))(?:\?[^"]*)?"/g)) need.add(m[1]);
 }
 const missing = [];
 for (const f of need) { const s = join(root, f); if (existsSync(s)) { mkdirSync(dirname(join(www, f)), { recursive: true }); cpSync(s, join(www, f)); } else missing.push(f); }
