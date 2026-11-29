@@ -4486,10 +4486,13 @@ async function saveLesson(e){
     // Local notification confirming the lesson was booked
     localNotify('Lesson booked ✓',studentName+' · '+activeDate+' at '+document.getElementById('lTime').value,'/dashboard.html');
     if(_sAccId){
-      const _lTime=document.getElementById('lTime').value;
-      const _lType=document.getElementById('lType').value||'Manual';
-      const _lDur=document.getElementById('lDuration').value||'1';
-      notifyStudent(_sAccId,'📅 New Lesson Booked!','Your instructor has booked a lesson for you on '+activeDate+' at '+_lTime+' ('+_lDur+'h '+_lType+'). Open the app to confirm your attendance.');
+      // The lesson is already saved: a problem sending the student's message must never show "Could not save".
+      try{
+        const _lTime=lessonPayload.start_time||'';
+        const _lType=lessonPayload.lesson_type||'Manual';
+        const _lDur=lessonPayload.duration_hours||'1';
+        notifyStudent(_sAccId,'📅 New Lesson Booked!','Your instructor has booked a lesson for you on '+activeDate+' at '+_lTime+' ('+_lDur+'h '+_lType+'). Open the app to confirm your attendance.');
+      }catch(nErr){console.warn('Student notification (non-blocking):',nErr);}
     }
   }catch(err){console.error(err);_sfx.error();showToast('Could not save lesson. Please try again.');}
   finally{btn.innerHTML='<i class="bi bi-check-lg me-1"></i>Save Lesson';btn.disabled=false;}
