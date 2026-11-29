@@ -4466,34 +4466,33 @@ async function saveLesson(e){
       lErr=await tryInsertLesson(minimal);
     }
     if(lErr&&!lessonSaved)throw lErr;
-    if(lessonPayload.student_phone&&_sAccId){
-      sb.from('student_accounts').update({phone:lessonPayload.student_phone}).eq('id',_sAccId).then(()=>{},()=>{});
-    }
-    // Roster save is fire-and-forget — never blocks lesson success
-    try{
+    // From here the lesson IS saved. Nothing below may turn that into a "Could not save" message:
+    // each follow-up step is guarded on its own and only logs if it fails.
+    const _post=async(label,fn)=>{try{await fn();}catch(pe){console.warn('Lesson saved; follow-up step failed ('+label+'):',pe);}};
+    await _post('phone',async()=>{
+      if(lessonPayload.student_phone&&_sAccId){sb.from('student_accounts').update({phone:lessonPayload.student_phone}).eq('id',_sAccId).then(()=>{},()=>{});}
+    });
+    await _post('roster',async()=>{
       if(document.getElementById('saveToRoster').checked){
         await saveToRoster(studentName,lessonPayload.student_phone,lessonPayload.pickup_address,lessonPayload.lesson_type,lessonPayload.notes,window._pickedRosterId||null);
         await loadRoster();
       }
-    }catch(rEx){console.warn('Roster save (non-blocking):',rEx);}
-    closeModal('addModal');
-    if(calView==='week')await loadWeek();
-    else if(calView==='day')await loadDayView(activeDate);
-    else if(calView==='month')await loadMonthView();
-    await loadStudents();
-    renderStudents(allStudentsArr); // ensure list refreshes if on students tab
-    _sfx.success();showToast('Lesson saved ✓','success');
-    // Local notification confirming the lesson was booked
-    localNotify('Lesson booked ✓',studentName+' · '+activeDate+' at '+document.getElementById('lTime').value,'/dashboard.html');
-    if(_sAccId){
-      // The lesson is already saved: a problem sending the student's message must never show "Could not save".
-      try{
-        const _lTime=lessonPayload.start_time||'';
-        const _lType=lessonPayload.lesson_type||'Manual';
-        const _lDur=lessonPayload.duration_hours||'1';
-        notifyStudent(_sAccId,'📅 New Lesson Booked!','Your instructor has booked a lesson for you on '+activeDate+' at '+_lTime+' ('+_lDur+'h '+_lType+'). Open the app to confirm your attendance.');
-      }catch(nErr){console.warn('Student notification (non-blocking):',nErr);}
-    }
+    });
+    await _post('close',async()=>{closeModal('addModal');});
+    _post('sound',async()=>{_sfx.success();});
+    showToast('Lesson saved ✓','success');
+    await _post('refresh calendar',async()=>{
+      if(calView==='week')await loadWeek();
+      else if(calView==='day')await loadDayView(activeDate);
+      else if(calView==='month')await loadMonthView();
+    });
+    await _post('refresh students',async()=>{await loadStudents();renderStudents(allStudentsArr);});
+    await _post('notification',async()=>{localNotify('Lesson booked ✓',studentName+' · '+activeDate+' at '+lessonPayload.start_time,'/dashboard.html');});
+    await _post('student message',async()=>{
+      if(_sAccId){
+        notifyStudent(_sAccId,'📅 New Lesson Booked!','Your instructor has booked a lesson for you on '+activeDate+' at '+(lessonPayload.start_time||'')+' ('+(lessonPayload.duration_hours||1)+'h '+(lessonPayload.lesson_type||'Manual')+'). Open the app to confirm your attendance.');
+      }
+    });
   }catch(err){console.error(err);_sfx.error();showToast('Could not save lesson. Please try again.');}
   finally{btn.innerHTML='<i class="bi bi-check-lg me-1"></i>Save Lesson';btn.disabled=false;}
 }
