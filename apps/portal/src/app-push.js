@@ -5,7 +5,10 @@
    Signing out removes the token. Nothing here can break the page: every step is guarded. */
 (function () {
   'use strict';
+  /* The portal runs inside the app's shell page (an iframe). Capacitor's native bridge lives in the SHELL, so look there too. */
   var C = window.Capacitor;
+  if (!C) { try { C = window.parent && window.parent.Capacitor; } catch (e) { } }
+  if (!C) { try { C = window.top && window.top.Capacitor; } catch (e) { } }
   if (!C || !C.isNativePlatform || !C.isNativePlatform()) return;
   var PN = null;
   try { PN = (C.Plugins && C.Plugins.PushNotifications) || (C.registerPlugin ? C.registerPlugin('PushNotifications') : null); } catch (e) { PN = null; }   // the app has no bundler, so the plugin must be registered by name
