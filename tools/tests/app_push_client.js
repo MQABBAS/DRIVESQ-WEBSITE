@@ -31,6 +31,17 @@ ok(p._e.filter(e=>!/reading 'id'/.test(e)).length===0,'no page errors ('+JSON.st
 // 4. "Not now" is remembered
 p=await mk('student');await p.waitForTimeout(5500);await p.evaluate(()=>document.getElementById('apNo').click());await p.reload({waitUntil:'domcontentloaded'});await p.waitForTimeout(5500);
 ok(await p.evaluate(()=>!document.getElementById('apCard')&&!window.__pn.calls.includes('requestPermissions')),'"Not now" is remembered: no nagging on the next launch');await p.close();
+// 4b. "Not now" comes back after 7 days (not before)
+p=await mk('student');await p.waitForTimeout(5500);await p.evaluate(()=>document.getElementById('apNo').click());
+await p.evaluate(()=>localStorage.setItem('dsq_push_no_at',String(Date.now()-3*864e5)));await p.reload({waitUntil:'domcontentloaded'});await p.waitForTimeout(5500);
+ok(await p.evaluate(()=>!document.getElementById('apCard')),'3 days after "Not now" it does not ask again');
+await p.evaluate(()=>localStorage.setItem('dsq_push_no_at',String(Date.now()-8*864e5)));await p.reload({waitUntil:'domcontentloaded'});await p.waitForTimeout(5500);
+ok(await p.evaluate(()=>!!document.getElementById('apCard')),'8 days after "Not now" it asks once more, gently');await p.close();
+// 4c. someone who said "Not now" can still turn alerts on from Profile: the button asks iPhone for permission (no Settings detour)
+p=await mk('student');await p.waitForTimeout(5500);await p.evaluate(()=>document.getElementById('apNo').click());await p.waitForTimeout(300);
+await p.evaluate(()=>{switchTab('profile')});await p.waitForTimeout(2500);
+await p.evaluate(()=>document.getElementById('apTestBtn').click());await p.waitForTimeout(2500);
+ok(await p.evaluate(()=>window.__pn.calls.includes('requestPermissions')&&window.__pn.calls.includes('register')),'the Profile button asks iPhone for permission and registers (so "Not now" is never a dead end)');await p.close();
 // 5. already allowed: no card, registers by itself every launch
 p=await mk('instr',{perm:'granted'});await p.waitForTimeout(5000);
 ok(await p.evaluate(()=>!document.getElementById('apCard')&&window.__pn.calls.includes('register')),'an instructor who already allowed alerts is registered silently (no card)');

@@ -60,7 +60,7 @@
       '<div style="display:flex;gap:8px"><button id="apYes" style="flex:1;background:#F5C518;color:#000;border:0;border-radius:10px;padding:10px;font-weight:700">Turn on</button><button id="apNo" style="flex:0 0 auto;background:transparent;color:#bbb;border:1px solid #333;border-radius:10px;padding:10px 14px">Not now</button></div>';
     document.body.appendChild(d);
     d.querySelector('#apYes').onclick = function () { d.remove(); set('dsq_push_asked', '1'); ask(); };
-    d.querySelector('#apNo').onclick = function () { d.remove(); set('dsq_push_asked', 'no'); };
+    d.querySelector('#apNo').onclick = function () { d.remove(); set('dsq_push_asked', 'no'); set('dsq_push_no_at', String(Date.now())); };
   }
 
   function start() {
@@ -68,7 +68,11 @@
     PN.checkPermissions().then(function (p) {
       var st = p && p.receive;
       if (st === 'granted') { register(); }                                   // already allowed: refresh the token and owner every launch
-      else if (st === 'prompt' || st === 'prompt-with-rationale') { if (!ls('dsq_push_asked')) setTimeout(card, 2500); }
+      else if (st === 'prompt' || st === 'prompt-with-rationale') {
+        // first time: ask. "Not now" is respected, but we gently ask again after 7 days (alerts are how lessons are not missed)
+        var asked = ls('dsq_push_asked'), again = asked === 'no' && (Date.now() - (+ls('dsq_push_no_at') || 0)) > 7 * 864e5;
+        if (!asked || again) setTimeout(card, 2500);
+      }
     }, function () { });
     return true;
   }
@@ -78,7 +82,7 @@
     var panel = document.getElementById('panel-profile'); if (!panel || document.getElementById('apTest')) return;
     var d = document.createElement('div'); d.id = 'apTest'; d.className = 'profile-section';
     d.style.cssText = 'margin:14px 0;padding:14px;border:1px solid rgba(245,197,24,.3);border-radius:14px';
-    d.innerHTML = '<div style="font-weight:700;margin-bottom:4px">Notifications</div><div id="apTestMsg" style="font-size:.78rem;opacity:.8;margin-bottom:10px">Check that lesson alerts reach this phone.</div><button id="apTestBtn" type="button" style="width:100%;background:#F5C518;color:#000;border:0;border-radius:10px;padding:10px;font-weight:700">Send me a test alert</button>';
+    d.innerHTML = '<div style="font-weight:700;margin-bottom:4px">Notifications</div><div id="apTestMsg" style="font-size:.78rem;opacity:.8;margin-bottom:10px">Turn on alerts and check they reach this phone.</div><button id="apTestBtn" type="button" style="width:100%;background:#F5C518;color:#000;border:0;border-radius:10px;padding:10px;font-weight:700">Send me a test alert</button>';
     panel.insertBefore(d, panel.firstChild);
     d.querySelector('#apTestBtn').onclick = function () {
       var msg = d.querySelector('#apTestMsg'), id = who(), c = db(); if (!id || !c) return;
@@ -86,10 +90,18 @@
       var go = function () {
         fetch(c.supabaseUrl + '/functions/v1/send-push', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + c.supabaseKey }, body: JSON.stringify({ instructor_id: id, title: 'DriveSQ test alert', body: 'If you can see this and hear the DriveSQ sound, alerts are working on this phone.', url: isStudent ? '/student.html' : '/dashboard.html', tab: isStudent ? 'home' : 'cal', tag: 'drivesq-test', ttl: 300 }) })
           .then(function (r) { return r.json(); })
-          .then(function (o) { var n = o && o.ios ? o.ios.sent : 0; msg.textContent = n > 0 ? 'Sent. It should arrive on this phone in a few seconds.' : (o && o.message ? 'This phone is not registered for alerts yet. Allow notifications when asked, then try again.' : 'We could not reach this phone yet. Check Settings > Notifications > DriveSQ Portal, then try again.'); })
+          .then(function (o) { var n = o && o.ios ? o.ios.sent : 0; var why = o && o.ios && o.ios.failures && o.ios.failures[0] ? o.ios.failures[0] : null; if (why) { msg.textContent = 'Apple refused it (' + (why.reason || why.status) + '). Please tell DriveSQ support.'; return; } msg.textContent = n > 0 ? 'Sent. It should arrive on this phone in a few seconds.' : (o && o.message ? 'This phone is not registered for alerts yet. Allow notifications when asked, then try again.' : 'We could not reach this phone yet. Check Settings > Notifications > DriveSQ Portal, then try again.'); })
           .catch(function () { msg.textContent = 'Could not send. Check your connection and try again.'; });
       };
-      PN.checkPermissions().then(function (p) { if (p && p.receive === 'granted') { register(); setTimeout(go, 1500); } else { msg.textContent = 'Alerts are off for this app. Turn them on in iPhone Settings > Notifications > DriveSQ Portal.'; } }, go);
+      PN.checkPermissions().then(function (p) {
+        var st = p && p.receive;
+        if (st === 'granted') { register(); setTimeout(go, 1500); }
+        else if (st === 'prompt' || st === 'prompt-with-rationale') {
+          // never asked (or "Not now" on our card): ask now, so nobody has to dig through Settings
+          msg.textContent = 'Please tap Allow when iPhone asks...';
+          PN.requestPermissions().then(function (r) { if (r && r.receive === 'granted') { set('dsq_push_asked', '1'); register(); setTimeout(go, 2000); } else { msg.textContent = 'Alerts are off for this app. Turn them on in iPhone Settings > Notifications > DriveSQ Portal.'; } }, function () { msg.textContent = 'Could not ask for permission. Check iPhone Settings > Notifications > DriveSQ Portal.'; });
+        } else { msg.textContent = 'Alerts are off for this app. Turn them on in iPhone Settings > Notifications > DriveSQ Portal.'; }
+      }, go);
     };
   }
   setInterval(testCard, 2000);
