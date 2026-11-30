@@ -3705,6 +3705,7 @@ alter table lessons add column if not exists instructor_pay_settled boolean defa
     <div id="sdBody"></div>
     <div id="sdRecords"></div>
     <div id="sdCredit"></div>
+    <div class="mt-3" id="sdVoucher"></div>
     <div class="mt-3 d-flex gap-2 flex-wrap" id="sdActions"></div>
     <div class="mt-3" id="sdProgressSection" style="display:none">
       <div class="section-label"><i class="bi bi-graph-up me-2" style="color:var(--green)"></i>Progress &amp; Performance</div>
@@ -7177,6 +7178,18 @@ function waInstructorNewStudent(){
 }
 
 let _renderedStudents=[];
+/* gift vouchers from the student's profile: the student is already known, so it is just value / hours / from */
+function _mountStudentVoucher(s){
+  const host=document.getElementById('sdVoucher');if(!host)return;
+  try{
+    if(!s.acctId){host.innerHTML='<div class="section-label"><i class="bi bi-gift-fill me-2" style="color:var(--gold)"></i>Gift voucher</div><div style="font-size:.78rem;color:var(--txt3)">This student does not have a Student Portal account yet, so a voucher cannot be shown to them. Once they log in to the app, you can give them a voucher here.</div>';return;}
+    host.innerHTML='<button type="button" class="abtn" id="sdVoucherBtn" style="min-height:38px;padding:7px 14px;font-size:.84rem;background:rgba(245,197,24,.14);border:1px solid rgba(245,197,24,.45);color:var(--gold);font-weight:700"><i class="bi bi-gift-fill me-1"></i>Gift vouchers</button><div id="sdVoucherPanel" style="display:none;margin-top:10px"></div>';
+    document.getElementById('sdVoucherBtn').onclick=function(){
+      const pnl=document.getElementById('sdVoucherPanel');const open=pnl.style.display==='none';pnl.style.display=open?'block':'none';
+      if(open&&!pnl.dataset.on){pnl.dataset.on='1';DSQVouchers.admin(pnl,{sb:sb,toast:showToast,pushUrl:PUSH_EDGE_URL,key:SB_KEY,student:{id:s.acctId,name:s.name}});}
+    };
+  }catch(e){console.warn('student voucher',e);}
+}
 async function openStudentDetail(idx,_directData){
   const s=_directData||_renderedStudents[idx];if(!s)return;
   window._sdCurrentStudent=s;
@@ -7207,6 +7220,7 @@ async function openStudentDetail(idx,_directData){
       <div class="col-12 col-sm-3"><div class="det-item"><div class="det-lbl">Total Paid</div><div class="det-val" style="color:var(--green);font-family:'Barlow Condensed',sans-serif;font-size:1.3rem;font-weight:900">£${totalPaid.toFixed(0)}</div></div></div>
       <div class="col-12 col-sm-3"><div class="det-item"><div class="det-lbl">Progress</div><div class="det-val">${pct!=null?`<div style="display:flex;align-items:center;gap:6px"><div style="flex:1;background:var(--dk3);border-radius:3px;height:8px;overflow:hidden"><div style="height:100%;background:${pct>=80?'var(--green)':pct>=50?'var(--gold)':'var(--red)'};width:${pct}%;border-radius:3px"></div></div><span style="font-family:'Barlow Condensed',sans-serif;font-size:1.1rem;font-weight:900;color:var(--txt2)">${pct}%</span></div>`:'<span style="color:var(--txt4)">—</span>'}</div></div></div>
     </div>`;
+  _mountStudentVoucher(s);
   const waNum=buildWaNum(s.phone||'');
   document.getElementById('sdActions').innerHTML=`
     ${waNum?`<a class="btn-green" href="https://wa.me/${waNum}?text=${encodeURIComponent('Hi '+(s.name||'').split(' ')[0]+'! 👋 This is DriveSQ admin. Your student portal is at https://www.drivesq.co.uk/student.html — log in with your phone number '+s.phone+'. Let us know if you need anything! — DriveSQ Team 🚗')}" target="_blank" style="text-decoration:none;min-height:36px;padding:6px 12px;font-size:.82rem"><i class="bi bi-whatsapp me-1"></i>WhatsApp Student</a>`:''}

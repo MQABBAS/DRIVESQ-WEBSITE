@@ -109,15 +109,15 @@
   /* ---------------- admin ---------------- */
   function admin(host, o) {
     css(); if (!host || !o || !o.sb) return;
-    var sb = o.sb, toast = o.toast || function () { }, pick = null, timer = null, lastRows = [];
-    host.innerHTML = '<div class="gva"><div class="box"><h6>🎁 Give a gift voucher</h6><div style="font-size:.78rem;color:var(--txt3,#888)">The student sees it on their Profile, gets a notification, and can ask their instructor to add it to their lessons.</div>' +
-      '<div class="prev" id="gvPrev"></div><label>Student</label><input id="gvQ" placeholder="Search by name or phone…" autocomplete="off"><div id="gvHits"></div><div id="gvPick"></div>' +
+    var sb = o.sb, toast = o.toast || function () { }, pick = o.student ? { id: o.student.id, name: o.student.name || 'Student' } : null, timer = null, lastRows = [], fixed = !!o.student;
+    host.innerHTML = '<div class="gva"><div class="box"><h6>🎁 ' + (fixed ? 'Gift vouchers for ' + E(pick.name) : 'Give a gift voucher') + '</h6><div style="font-size:.78rem;color:var(--txt3,#888)">The student sees it on their Profile, gets a notification, and can ask their instructor to add it to their lessons.</div>' +
+      '<div class="prev" id="gvPrev"></div><div' + (fixed ? ' style="display:none"' : '') + '><label>Student</label><input id="gvQ" placeholder="Search by name or phone…" autocomplete="off"><div id="gvHits"></div><div id="gvPick"></div></div>' +
       '<div class="row2"><div><label>Voucher value (£)</label><input id="gvAmt" type="number" min="1" step="0.01" value="330"></div><div><label>Hours it covers</label><input id="gvHrs" type="number" min="0.5" step="0.5" value="10"></div></div>' +
       '<div class="row2"><div><label>From (shown to the student, optional)</label><input id="gvFrom" placeholder="e.g. Mum and Dad"></div><div><label>Valid until (optional)</label><input id="gvExp" type="date"></div></div>' +
       '<label style="display:flex;align-items:center;gap:8px;text-transform:none;letter-spacing:0;font-size:.82rem;color:var(--txt,#fff);margin-top:12px;cursor:pointer"><input id="gvVis" type="checkbox" checked style="width:auto"> Show it to the student now <span style="color:var(--txt3,#888)">(untick to keep it hidden until you are ready)</span></label>' +
       '<label>Admin note (private)</label><input id="gvNote" placeholder="e.g. paid by bank transfer 28 Nov"><button class="go" id="gvGo" type="button">🎁 Give voucher</button></div>' +
-      '<div class="box"><h6>📧 App email sign-ups <span id="gvAppN" style="font-size:.7rem;color:var(--txt3,#888);font-family:Inter,sans-serif;font-weight:600"></span></h6><div style="font-size:.78rem;color:var(--txt3,#888)">Students who had no email and added one in the app. Those who ticked the box are opted in to a chance to win a £35 voucher and DriveSQ news.</div><div id="gvApp" style="margin-top:8px"><div style="color:var(--txt3,#888);font-size:.8rem">Loading…</div></div></div>' +
-      '<div class="box"><h6>All vouchers</h6><div id="gvList" style="margin-top:8px"><div style="color:var(--txt3,#888);font-size:.8rem">Loading…</div></div></div></div>';
+      (fixed ? '' : '<div class="box"><h6>📧 App email sign-ups <span id="gvAppN" style="font-size:.7rem;color:var(--txt3,#888);font-family:Inter,sans-serif;font-weight:600"></span></h6><div style="font-size:.78rem;color:var(--txt3,#888)">Students who had no email and added one in the app. Those who ticked the box are opted in to a chance to win a £35 voucher and DriveSQ news.</div><div id="gvApp" style="margin-top:8px"><div style="color:var(--txt3,#888);font-size:.8rem">Loading…</div></div></div>') +
+      '<div class="box"><h6>' + (fixed ? 'Vouchers for ' + E(pick.name) : 'All vouchers') + '</h6><div id="gvList" style="margin-top:8px"><div style="color:var(--txt3,#888);font-size:.8rem">Loading…</div></div></div></div>';
     var $ = function (id) { return host.querySelector('#' + id); };
     function preview() {
       var v = { id: 'p', code: 'GV-PREVIEW', amount: parseFloat($('gvAmt').value) || 0, hours: parseFloat($('gvHrs').value) || 0, from_name: $('gvFrom').value.trim(), status: 'active', expires_on: $('gvExp').value || null };
@@ -136,7 +136,7 @@
       }, 250);
     });
     $('gvHits').addEventListener('click', function (e) { var h = e.target.closest('.hit'); if (!h) return; pick = { id: h.getAttribute('data-id'), name: h.getAttribute('data-n') }; $('gvHits').innerHTML = ''; $('gvQ').value = ''; renderPick(); });
-    function renderPick() { preview(); $('gvPick').innerHTML = pick ? '<span class="chosen">✓ ' + E(pick.name) + ' <button type="button" aria-label="Remove">×</button></span>' : ''; var b = $('gvPick').querySelector('button'); if (b) b.onclick = function () { pick = null; renderPick(); }; }
+    function renderPick() { preview(); if (fixed) return; $('gvPick').innerHTML = pick ? '<span class="chosen">✓ ' + E(pick.name) + ' <button type="button" aria-label="Remove">×</button></span>' : ''; var b = $('gvPick').querySelector('button'); if (b) b.onclick = function () { pick = null; renderPick(); }; }
     /* tell the student: in-app notification + push (best effort) */
     function tellStudent(id, v) {
       var title = '🎁 You have a gift voucher', body = gbp(v.amount) + ' for ' + hrs(v.hours) + ' of lessons. Open your Profile to see it.';
@@ -152,7 +152,7 @@
       sb.from('gift_vouchers').insert([row]).then(function (r) {
         if (r && r.error) { btn.disabled = false; toast(/relation|does not exist/i.test(r.error.message) ? 'Run the gift voucher SQL first (20261201_gift_vouchers.sql).' : /row-level|permission|policy/i.test(r.error.message) ? 'Not allowed: sign out and in again to start a secure admin session.' : 'Not saved: ' + r.error.message, 'error'); return; }
         if (row.visible) tellStudent(pick.id, row);
-        toast(row.visible ? '🎁 Voucher ' + row.code + ' given to ' + pick.name : '🙈 Voucher ' + row.code + ' saved but hidden from ' + pick.name, 'success'); pick = null; renderPick(); $('gvFrom').value = ''; $('gvNote').value = ''; $('gvExp').value = ''; $('gvVis').checked = true; $('gvAmt').value = '330'; $('gvHrs').value = '10'; btn.disabled = false; load();
+        toast(row.visible ? '🎁 Voucher ' + row.code + ' given to ' + pick.name : '🙈 Voucher ' + row.code + ' saved but hidden from ' + pick.name, 'success'); if (!fixed) pick = null; renderPick(); $('gvFrom').value = ''; $('gvNote').value = ''; $('gvExp').value = ''; $('gvVis').checked = true; $('gvAmt').value = '330'; $('gvHrs').value = '10'; btn.disabled = false; load();
       });
     };
     var appRows = [];
@@ -161,7 +161,7 @@
         var box = $('gvApp'); if (!box) return;
         if (r && r.error) { box.innerHTML = '<div style="color:var(--txt3,#888);font-size:.8rem">' + (/column|does not exist/i.test(r.error.message) ? 'Run the app email SQL first (20261201_app_email_optin.sql in supabase/migrations).' : 'Could not load: ' + E(r.error.message)) + '</div>'; return; }
         appRows = (r && r.data) || []; var opted = appRows.filter(function (x) { return x.draw_opt_in; });
-        $('gvAppN').textContent = appRows.length ? '· ' + appRows.length + ' from the app · ' + opted.length + ' opted in to the £35 draw' : '';
+        if ($('gvAppN')) $('gvAppN').textContent = appRows.length ? '· ' + appRows.length + ' from the app · ' + opted.length + ' opted in to the £35 draw' : '';
         if (!appRows.length) { box.innerHTML = '<div style="color:var(--txt3,#888);font-size:.8rem">No sign-ups yet.</div>'; return; }
         box.innerHTML = '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button class="mini" id="gvCopy" ' + (opted.length ? '' : 'disabled') + '>Copy opted-in emails (' + opted.length + ')</button><button class="mini" id="gvDraw" ' + (opted.length ? '' : 'disabled') + '>🎲 Pick a random winner</button></div><div id="gvWin"></div>' +
           '<table><thead><tr><th>Student</th><th>Email (from app)</th><th>Added</th><th>£35 draw</th></tr></thead><tbody>' + appRows.map(function (x) {
@@ -176,7 +176,8 @@
       });
     }
     function load() {
-      sb.from('gift_vouchers').select('*').order('created_at', { ascending: false }).limit(200).then(function (r) {
+      var q = sb.from('gift_vouchers').select('*'); if (fixed) q = q.eq('student_account_id', pick.id);
+      q.order('created_at', { ascending: false }).limit(200).then(function (r) {
         var box = $('gvList');
         if (r && r.error) { box.innerHTML = '<div style="color:#f87171;font-size:.8rem">' + (/relation|does not exist/i.test(r.error.message) ? 'Run the gift voucher SQL first (20261201_gift_vouchers.sql in supabase/migrations).' : 'Could not load: ' + E(r.error.message)) + '</div>'; return; }
         var rows = (r && r.data) || []; lastRows = rows;
@@ -198,7 +199,7 @@
       if (a === 'cancelled' && !confirm('Cancel this voucher? The student will no longer see it.')) return;
       sb.from('gift_vouchers').update({ status: a, used_at: a === 'used' ? new Date().toISOString() : null }).eq('id', id).then(function (r) { done(r, 'Voucher ' + (a === 'used' ? 'marked as used' : a === 'cancelled' ? 'cancelled' : 're-activated')); });
     });
-    load(); loadApp();
+    load(); if (!fixed) loadApp();
   }
   window.DSQVouchers = { admin: admin, student: student };
 })();
