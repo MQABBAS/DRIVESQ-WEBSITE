@@ -58,6 +58,7 @@ globalThis.fetch = async (url, init) => {
   const u = String(url);
   if (u.startsWith("https://api.push.apple.com/3/device/")) {
     const token = u.split("/").pop(); apnsCalls.push({ token, h: init.headers, body: JSON.parse(init.body) });
+    if (token.startsWith("badkey")) return new Response(JSON.stringify({ reason: "InvalidProviderToken" }), { status: 403 });
     if (token.startsWith("dead")) return new Response(JSON.stringify({ reason: "Unregistered" }), { status: 410 });
     return new Response("", { status: 200 });
   }
@@ -95,6 +96,16 @@ const web = () => { const sent = []; return { sent, setVapidDetails() {}, async 
   const h = load("send-push", { db: makeDb(tables), env: { VAPID_PRIVATE_KEY: "x" }, webpush: wp });
   const r = await (await h(req({ instructor_id: "i1", title: "x", body: "y" }))).json();
   ok(r.ok === true && r.web.sent === 1 && r.ios.total === 0 && apnsCalls.length === 0, "before the Apple key is added: web push works exactly as it does today, iPhone sending stays off");
+}
+{ // Apple refuses (wrong key / team / key id): the answer now says WHY, so a mistyped secret is easy to find
+  const tables = { push_subscriptions: [], device_tokens: [{ owner_id: "k1", owner_type: "instructor", token: "badkey" + "e".repeat(58) }] };
+  const h = load("send-push", { db: makeDb(tables), env: { ...APPLE }, webpush: web() });
+  const r = await (await h(req({ instructor_id: "k1", title: "x", body: "y" }))).json();
+  ok(r.ios.sent === 0 && r.ios.total === 1 && r.ios.configured === true && r.ios.failures[0].status === 403 && r.ios.failures[0].reason === "InvalidProviderToken", "when Apple refuses, the reply shows the reason (" + JSON.stringify(r.ios.failures) + ")");
+  ok(tables.device_tokens.length === 1, "a phone is NOT removed just because the key was wrong");
+  const h2 = load("send-push", { db: makeDb({ push_subscriptions: [{ instructor_id: "i1", endpoint: "https://push/ok", p256dh: "k", auth: "a" }], device_tokens: [] }), env: { VAPID_PRIVATE_KEY: "x" }, webpush: web() });
+  const r2 = await (await h2(req({ instructor_id: "i1", title: "x", body: "y" }))).json();
+  ok(r2.ios.configured === false, "and it says plainly when the Apple secrets are not set at all");
 }
 { // device table missing (SQL not run yet): still fine
   const tables = { push_subscriptions: [{ instructor_id: "i1", endpoint: "https://push/ok", p256dh: "k", auth: "a" }] };

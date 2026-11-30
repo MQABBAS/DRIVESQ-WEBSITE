@@ -161,7 +161,7 @@ serve(async (req) => {
 
       const webSent = results.filter((r: any) => r.ok).length;
       const iosSent = iosResults.filter((r: any) => r.ok).length;
-      return new Response(JSON.stringify({ ok: true, sent: webSent + iosSent, total: webRows.length + devices.length, web: { sent: webSent, total: webRows.length }, ios: { sent: iosSent, total: devices.length } }), {
+      return new Response(JSON.stringify({ ok: true, sent: webSent + iosSent, total: webRows.length + devices.length, web: { sent: webSent, total: webRows.length }, ios: { sent: iosSent, total: devices.length, configured: apnsConfigured(), failures: iosResults.filter((r: any) => !r.ok).map((r: any) => ({ status: r.status, reason: r.reason })) } }), {
         headers: { ...CORS, "Content-Type": "application/json" },
       });
     }
