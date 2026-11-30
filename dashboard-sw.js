@@ -70,6 +70,7 @@ self.addEventListener('notificationclick',function(e){
     clients.matchAll({type:'window',includeUncontrolled:true}).then(function(wins){
       for(var i=0;i<wins.length;i++){
         if(wins[i].url.includes('dashboard.html')&&'focus' in wins[i]){
+          if(target.indexOf('#')>-1&&wins[i].navigate){return wins[i].navigate(target).then(function(c){return c&&c.focus?c.focus():wins[i].focus();}).catch(function(){return wins[i].focus();});}
           return wins[i].focus();
         }
       }

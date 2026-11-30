@@ -114,6 +114,12 @@
   function cardHTML(opts) {
     var m = mode(); if (m === 'installed') return opts.hideWhenDone ? '' : '<div class="dqi-card"><div class="dqi-done"><span style="font-size:1.3rem">✅</span> DriveSQ is on your home screen</div></div>';
     if (opts.dismissible && Date.now() < +(LS.get('dsq_a2hs_hide_' + (opts.key || 'x')) || 0)) return '';
+    if (m.indexOf('ios') === 0) {   // iPhone / iPad: the real app is better than a home-screen shortcut, so offer it first
+      return '<div class="dqi-card" role="region" aria-label="Get the DriveSQ Portal app"><img src="' + E(APP.icon) + '" alt="">' + (opts.dismissible ? '<button class="dqi-x" data-q="hide" aria-label="Not now">×</button>' : '') +
+        '<div style="min-width:0"><div class="dqi-t">Get the free DriveSQ Portal app</div><div class="dqi-s">Your lessons, progress, theory practice and messages in one app.</div>' +
+        '<a class="dqi-go" href="https://apps.apple.com/gb/app/id6840467373" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none"><span style="font-size:1.05rem">📲</span> View on the App Store</a>' +
+        '<button class="dqi-alt" data-q="go" style="display:block;margin-top:8px;background:none;border:0;padding:0;color:inherit;opacity:.7;font-size:.74rem;text-decoration:underline;cursor:pointer">Or add the web version to your Home Screen</button></div></div>';
+    }
     var sub = m.indexOf('ios') === 0 ? 'Get one-tap access, full-screen, like a real app. ' + (m === 'ios-inapp' ? 'Open in Safari first.' : 'Takes 10 seconds.') : 'One tap to your home screen, full-screen, like a real app.';
     return '<div class="dqi-card" role="region" aria-label="Add to Home Screen"><img src="' + E(APP.icon) + '" alt="">' + (opts.dismissible ? '<button class="dqi-x" data-q="hide" aria-label="Not now">×</button>' : '') +
       '<div style="min-width:0"><div class="dqi-t">Add ' + E(APP.name) + ' to your Home Screen</div><div class="dqi-s">' + sub + '</div><button class="dqi-go" data-q="go"><span style="font-size:1.05rem">📲</span> Add to Home Screen</button></div></div>';

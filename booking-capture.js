@@ -271,7 +271,7 @@
           f.reset(); syncTest(); clearDraft(f);
           say("<strong style=\"font-size:1.02rem\">✅ Booking request sent — your reference is " + esc(d.ref) + "</strong><br>The DriveSQ team will call or text you on " + esc(d.phone) + " shortly to match you with an instructor" + (d.postcode ? " near " + esc(d.postcode) : "") + "." +
             "<div style=\"display:flex;flex-wrap:wrap;gap:8px;margin-top:10px\"><a href=\"" + waLink(d) + "\" target=\"_blank\" rel=\"noopener\" style=\"background:#25D366;color:#06260f;border-radius:8px;padding:8px 12px;font-weight:700;text-decoration:none\">WhatsApp us your reference</a>" +
-            "<a href=\"/student.html\" style=\"border:1px solid rgba(74,222,128,.5);color:#4ade80;border-radius:8px;padding:8px 12px;font-weight:700;text-decoration:none\">Explore the free Student Portal</a></div>", true);
+            "<a href=\"/student.html\" style=\"border:1px solid rgba(74,222,128,.5);color:#4ade80;border-radius:8px;padding:8px 12px;font-weight:700;text-decoration:none\">Explore the free Student Portal</a></div>" + appCard(), true);
           try { if (window.gtag) gtag('event', 'booking_ref', { ref: d.ref }); } catch (e) {}
         } else {
           say("Sorry — we couldn't send that just now. Please <a href=\"" + waLink(d) + "\" target=\"_blank\" rel=\"noopener\" style=\"color:#fca5a5;font-weight:700\">WhatsApp us</a> or call <a href=\"tel:+447352932003\" style=\"color:#fca5a5;font-weight:700\">07352 932003</a>.");
@@ -323,6 +323,7 @@
           div.style.cssText = 'background:#0f2e1a;border:1.5px solid #25D366;border-radius:10px;padding:18px 20px;font-family:Inter,sans-serif;font-size:.9rem;color:#4ade80;text-align:center;margin-top:8px';
           div.innerHTML = '<strong style="font-size:1.05rem">✅ Booking request received!</strong><br><span style="color:#a7f3d0;font-size:.82rem">The DriveSQ team will be in touch shortly. For a faster reply, <a href="' + waLink(d) + '" target="_blank" rel="noopener" style="color:#4ade80;font-weight:700">WhatsApp us</a>.</span>';
           form.parentNode.insertBefore(div, form.nextSibling);
+          div.insertAdjacentHTML('afterend', appCard());
           form.style.display = 'none';
         } else {
           if (btn) { btn.disabled = false; btn.innerHTML = orig; }
@@ -356,11 +357,35 @@
     scan(document);
     if (!window.__dsqAssist) { var as = document.createElement('script'); as.src = '/dsq-assist.js?v=20261111'; as.defer = true; document.head.appendChild(as); }
     if (document.querySelector('#dsqInlineBookForm') && !document.querySelector('[data-dsqx-bc]') && !window.__dsqBookCard) {
-      var bc = document.createElement('script'); bc.src = '/dsq-bookcard.js?v=20261115'; bc.defer = true; bc.onload = function () { stickyBook(); }; document.head.appendChild(bc);
+      var bc = document.createElement('script'); bc.src = '/dsq-bookcard.js?v=20261201'; bc.defer = true; bc.onload = function () { stickyBook(); }; document.head.appendChild(bc);
     } else stickyBook();
     if (window.MutationObserver) new MutationObserver(function (ms) { ms.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType === 1) { if (n.matches && (n.matches('#dsqInlineBookForm') || n.matches('form[action*="formspree.io"]'))) scan(n.parentNode || document); else scan(n); } }); }); }).observe(document.body, { childList: true, subtree: true });
   }
-  window.DSQBooking = { send: send, fullPostcode: fullPostcode, fx: FX };
+  /* The "get the app" card shown when ANY booking finishes: the 60-second card, the inline form, and the female-instructor and university forms.
+     iPhone/iPad and desktop: the App Store link. Android: there is no Android app, so the normal link to the Portal (portal.html). */
+  var APP_URL = 'https://apps.apple.com/gb/app/id6840467373';
+  function appCard() {
+    try {
+      var UA = navigator.userAgent || '', ANDROID = /Android/i.test(UA), IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+      if (!document.getElementById('dsqBkAppCss')) {
+        var st = document.createElement('style'); st.id = 'dsqBkAppCss';
+        st.textContent = '.dsq-bkapp{margin:16px 0 4px;padding:16px;border-radius:16px;text-align:left;color:#f3f3f3;background:linear-gradient(135deg,#0d0d0d,#1c0b0c);border:1px solid rgba(245,197,24,.42);box-shadow:0 8px 26px rgba(0,0,0,.25);font-family:Inter,system-ui,sans-serif;line-height:1.45;box-sizing:border-box}' +
+          '.dsq-bkapp *{box-sizing:border-box}.dsq-bkapp-h{display:flex;align-items:center;gap:12px;margin-bottom:12px}.dsq-bkapp-h img{width:50px;height:50px;border-radius:13px;flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.14)}' +
+          '.dsq-bkapp-h b{display:block;font-size:1.02rem;color:#fff;margin:0}.dsq-bkapp-h span{display:block;font-size:.78rem;color:#bdbdbd}' +
+          '.dsq-bkapp ul{list-style:none;margin:0 0 14px;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:7px 14px}.dsq-bkapp li{font-size:.83rem;color:#e6e6e6;display:flex;gap:8px;align-items:flex-start;margin:0;padding:0}.dsq-bkapp li i{font-style:normal;flex:none;width:1.2em;text-align:center}' +
+          '.dsq-bkapp a.go{display:flex;justify-content:center;align-items:center;gap:7px;background:#F5C518;color:#111!important;font-weight:800;border-radius:12px;padding:13px 14px;text-decoration:none;font-size:.94rem;border:0}.dsq-bkapp a.go:hover{filter:brightness(1.07)}' +
+          '.dsq-bkapp small{display:block;margin-top:9px;font-size:.72rem;color:#a8a8a8;text-align:center}@media(max-width:430px){.dsq-bkapp ul{grid-template-columns:1fr}}';
+        document.head.appendChild(st);
+      }
+      var title = ANDROID ? 'Your free DriveSQ Portal' : 'Get the free DriveSQ Portal app';
+      var sub = ANDROID ? 'Open it in your browser while you wait' : 'While you wait for your instructor';
+      var btn = ANDROID ? '<a class="go" href="/portal.html">Open the Portal</a>' : '<a class="go" href="' + APP_URL + '"' + (IOS ? '' : ' target="_blank"') + ' rel="noopener">View on the App Store</a>';
+      var note = ANDROID ? 'Free. Create your account with the phone number you booked with.' : 'Free. Create your account with the phone number you booked with.';
+      return '<div class="dsq-bkapp" role="region" aria-label="Get the DriveSQ Portal app"><div class="dsq-bkapp-h"><img src="/icon-192.png" alt="" width="50" height="50"><div><b>' + title + '</b><span>' + sub + '</span></div></div>' +
+        '<ul><li><i>📅</i>See and confirm your lessons</li><li><i>📈</i>Track your progress and test readiness</li><li><i>📝</i>Practise theory: 700+ questions and 14 mock tests</li><li><i>💬</i>Message your instructor</li></ul>' + btn + '<small>' + note + '</small></div>';
+    } catch (e) { return ''; }
+  }
+  window.DSQBooking = { send: send, fullPostcode: fullPostcode, fx: FX, appCard: appCard };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
 

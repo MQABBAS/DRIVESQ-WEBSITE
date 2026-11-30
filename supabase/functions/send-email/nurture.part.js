@@ -117,6 +117,8 @@ async function nurture(sb, req, body) {
 // Rules: only bookings tagged [WEB] created in the last 3 days and on/after the start date; one welcome per email address (never twice);
 // never to someone who unsubscribed; noted on the booking as "📧 Welcome email sent (booking received)" so admin does not send it again.
 const WELCOME_PORTAL = "https://www.drivesq.co.uk/drivesq-student-portal.html", WELCOME_WA = "https://wa.me/447352932003";
+// The app: one button that sends iPhone to the App Store and everyone else (Android, computers) to the Student Portal, plus both links spelled out.
+const APP_STORE = "https://apps.apple.com/gb/app/id6840467373", STUDENT_PORTAL = "https://www.drivesq.co.uk/student.html", GET_APP = "https://www.drivesq.co.uk/get-app.html";
 function welcomeSummary(notes) {
   const n = String(notes || ""), get = (k) => { const m = n.match(new RegExp("^" + k + ":\\s*(.+)$", "mi")); return m ? m[1].trim() : ""; };
   const pc = get("Postcode").toUpperCase().replace(/\s+/g, " "), area = pc ? pc.split(" ")[0] : "";
@@ -125,11 +127,11 @@ function welcomeSummary(notes) {
 function welcomeDesign(notes) {
   const bs = welcomeSummary(notes);
   return { theme: "night", banner: "welcome", greeting: "Hi {{first_name}},", signoff: "Speak soon,\nThe DriveSQ team",
-    subject: "Welcome to DriveSQ, {{first_name}} — we've received your booking" + (bs.ref ? " (" + bs.ref + ")" : ""), preheader: "Your instructor will be in touch shortly. In the meantime, explore your free Student Portal.",
+    subject: "Welcome to DriveSQ, {{first_name}} — we've received your booking" + (bs.ref ? " (" + bs.ref + ")" : ""), preheader: "Your instructor will be in touch shortly. While you wait, get your free DriveSQ Portal app.",
     headline: "We've got your **booking request**",
     body: "Thank you for choosing DriveSQ. We've received your details and we're already matching you with an instructor." + (bs.rows.length ? "\n\n**Your booking**\n" + bs.rows.map((r) => "- " + r[0] + ": **" + r[1] + "**").join("\n") : "") +
-      "\n\n**What happens next**\n- We match you with a DVSA-approved instructor near you\n- Your instructor will contact you shortly to arrange your first lesson\n- Questions? Reply to this email or WhatsApp us — a real person will answer\n\n**In the meantime — explore the Student Portal**\n- 700+ theory questions across all 14 DVSA categories\n- 14 full mock tests with instant results\n- Hazard perception practice — and your lesson progress once you start\n\nDon't have your provisional licence yet? Apply on GOV.UK — you'll need it for your first lesson.",
-    highlightValue: "10 hours for £330", highlightLabel: "New learner offer — your first 10-hour block, paid in advance (normally £350). Manual or automatic.", buttonText: "Explore the Student Portal", buttonUrl: WELCOME_PORTAL,
+      "\n\n**What happens next**\n- We match you with a DVSA-approved instructor near you\n- Your instructor will contact you shortly to arrange your first lesson\n- Questions? Reply to this email or WhatsApp us — a real person will answer\n\n**While you wait — get the free DriveSQ Portal app**\n- See and confirm your lessons\n- Track your progress and test readiness\n- Practise theory: 700+ questions and 14 mock tests\n- Message your instructor\n\n**On iPhone:** [Download it on the App Store](" + APP_STORE + ")\n**On Android or a computer:** [Open your free Student Portal](" + STUDENT_PORTAL + ") — it works in your browser\nCreate your account with the phone number you booked with.\n\nDon't have your provisional licence yet? Apply on GOV.UK — you'll need it for your first lesson.",
+    highlightValue: "10 hours for £330", highlightLabel: "New learner offer — your first 10-hour block, paid in advance (normally £350). Manual or automatic.", buttonText: "Get the DriveSQ Portal app", buttonUrl: GET_APP,
     secondaryText: "[Apply for a provisional licence (GOV.UK)](https://www.gov.uk/apply-first-provisional-driving-licence) · [WhatsApp us](" + WELCOME_WA + ")" + (bs.ref ? " · Please quote **" + bs.ref + "** if you contact us." : "") };
 }
 async function welcome(sb, req, body) {

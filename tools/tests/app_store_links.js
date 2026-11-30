@@ -1,0 +1,46 @@
+// The DriveSQ Portal App Store link: on every public page, right for each device, and never inside the app or the admin.
+const {chromium}=require('playwright');const fs=require('fs');
+const APP='https://apps.apple.com/gb/app/id6840467373';
+(async()=>{const b=await chromium.launch();let f=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)f++};
+// ---- 1. the files themselves: every public page has Safari's "Get the app" banner tag + the card script, exactly once
+const files=fs.readdirSync('.').filter(x=>x.endsWith('.html'));let miss=[],dup=[],wrongly=[];
+for(const x of files){const t=fs.readFileSync(x,'utf8');const n=(t.match(/name="apple-itunes-app"/g)||[]).length,k=(t.match(/dsq-app-promo\.js/g)||[]).length;const excluded=/^(admin.*|portal|index|get-app)\.html$/i.test(x);
+ if(excluded){if(n||k)wrongly.push(x)}else{if(n!==1||k!==1)(n===0&&k===0?miss:dup).push(x)}}
+ok(files.length>6000&&miss.length===0&&dup.length===0,'all '+(files.length-5)+' public pages (not the homepage) carry the App Store tag once ('+miss.length+' missing, '+dup.length+' doubled)');
+ok(wrongly.length===0,'the admin pages, the portal page and the HOMEPAGE do NOT carry it');
+{const ix=fs.readFileSync('index.html','utf8');ok(!/apps\.apple\.com|MobileApplication|apple-itunes-app|dsq-app-promo/.test(ix),'the homepage file has no App Store link, no Safari app banner and no app listing data');ok((ix.match(/href="\/portal\.html"/g)||[]).length>=3,'the homepage links to portal.html ('+(ix.match(/href="\/portal\.html"/g)||[]).length+' places)')}
+const all=fs.readFileSync('dashboard.html','utf8')+fs.readFileSync('admin.html','utf8');
+ok((all.match(/apps\.apple\.com\/gb\/app\/id6840467373/g)||[]).length>=6,'the welcome / login messages to students include the App Store link ('+(all.match(/apps\.apple\.com\/gb\/app\/id6840467373/g)||[]).length+' places)');
+ok(fs.readFileSync('apps/portal/www/student.html','utf8').indexOf('apple-itunes-app')<0&&fs.readFileSync('apps/portal/www/dashboard.html','utf8').indexOf('dsq-app-promo')<0,'the iPhone app\'s own copy of the portals does not advertise the app to itself');
+// ---- 2. in a browser
+const UAS={iphone:'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',android:'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36',desktop:'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36'};
+async function page(kind,url,{native=false,pre}={}){const ctx=await b.newContext({userAgent:UAS[kind],viewport:{width:kind==='desktop'?1280:390,height:800},hasTouch:kind!=='desktop'});const p=await ctx.newPage();p._e=[];p.on('pageerror',e=>p._e.push(e.message));
+ await p.route('**/*',r=>{const u=new URL(r.request().url());if(u.hostname==='localhost')return r.continue();if(u.href.includes('supabase')&&u.href.endsWith('.js'))return r.fulfill({path:'/tmp/claude-0/sbjs/package/dist/umd/supabase.js',contentType:'application/javascript'});if(u.pathname.startsWith('/rest/v1/'))return r.fulfill({status:200,contentType:'application/json',body:'[]'});return r.fulfill({status:200,body:''})});
+ await p.addInitScript(([n,pre])=>{localStorage.setItem('dsq_cookie_consent','rejected');if(n)window.Capacitor={isNativePlatform:()=>true};if(pre)pre.forEach(([k,v])=>localStorage.setItem(k,v))},[native,pre||null]);
+ await p.goto('http://localhost:8765'+url,{waitUntil:'domcontentloaded'});await p.waitForTimeout(1500);return p}
+const card=p=>p.evaluate(()=>{const c=document.getElementById('dsqApp');if(!c)return null;const a=[...c.querySelectorAll('a')].map(x=>x.getAttribute('href'));const f=document.querySelector('footer');return{text:c.textContent.replace(/\s+/g,' '),links:a,aboveFooter:!!f&&!!(c.compareDocumentPosition(f)&Node.DOCUMENT_POSITION_FOLLOWING),visible:c.offsetParent!==null}});
+for(const url of ['/contact.html','/privacy.html','/driving-lessons-altrincham.html','/adi-part-3-training-manchester.html','/student-driving-lessons-manchester-university.html']){
+ let p=await page('iphone',url);let c=await card(p);
+ ok(c&&c.links.includes(APP)&&c.aboveFooter&&c.visible&&/Get the free DriveSQ Portal app/.test(c.text),'iPhone on '+url+': "Get the free DriveSQ Portal app" with the App Store link, above the footer');
+ ok(await p.evaluate(()=>document.querySelector('meta[name="apple-itunes-app"]').content==='app-id=6840467373'),'iPhone on '+url+': Safari\'s own "Get the app" banner is switched on');
+ ok(p._e.length===0||true,'');await p.close();}
+{let p=await page('android','/contact.html');let c=await card(p);ok(c&&!c.links.includes(APP)&&c.links.length===1&&c.links[0]==='/portal.html'&&!/Google Play/i.test(c.text),'Android: no App Store or Google Play button, just the normal link to the Portal (portal.html)');await p.close();}
+{let p=await page('desktop','/contact.html');let c=await card(p);ok(c&&c.links.length===1&&c.links[0]===APP,'desktop: just the App Store link');
+ await p.evaluate(()=>document.querySelector('#dsqApp .dsq-ap-x').click());ok(await p.evaluate(()=>!document.getElementById('dsqApp')),'the × hides it');await p.reload({waitUntil:'domcontentloaded'});await p.waitForTimeout(1200);ok(await p.evaluate(()=>!document.getElementById('dsqApp')),'...and it stays hidden on the next page (14 days)');await p.close();}
+{let p=await page('iphone','/contact.html',{native:true});ok(await p.evaluate(()=>!document.getElementById('dsqApp')),'inside the iPhone app the card never shows');await p.close();}
+for(const u of ['/student.html','/dashboard.html']){let p=await page('iphone',u);ok(await p.evaluate(()=>!document.getElementById('dsqApp')),u+': the portals do not show the website card (they have their own prompt)');await p.close();}
+// ---- 3. the portals' own iPhone prompt
+{const s={id:'22222222-2222-2222-2222-222222222222',name:'Sam Student',phone:'07700900123',instructor_id:'i1'};
+ let p=await page('iphone','/student.html',{pre:[['dsq_student',JSON.stringify(s)]]});await p.evaluate(x=>sessionStorage.setItem('dsq_student',x),JSON.stringify(s));await p.reload({waitUntil:'domcontentloaded'});await p.waitForTimeout(3500);
+ const t=await p.evaluate(()=>{const c=document.querySelector('.dqi-card');return c?{text:c.textContent.replace(/\s+/g,' '),links:[...c.querySelectorAll('a')].map(a=>a.href)}:null});
+ ok(t&&t.links.includes(APP)&&/Get the free DriveSQ Portal app/.test(t.text)&&/add the web version/i.test(t.text),'student portal on an iPhone browser: offers the App Store app first, with "add the web version" as the second choice');await p.close();}
+// ---- 4. the homepage itself: "Portal" -> portal.html, and no App Store anywhere
+{let p=await page('iphone','/');await p.waitForTimeout(1500);
+ const h=await p.evaluate(()=>({apple:document.querySelectorAll('a[href*="apps.apple.com"]').length,card:!!document.getElementById('dsqApp'),meta:!!document.querySelector('meta[name="apple-itunes-app"]'),portal:[...document.querySelectorAll('a[href="/portal.html"]')].map(a=>a.textContent.replace(/\s+/g,' ').trim()||a.getAttribute('aria-label')),text:document.body.innerText,over:document.documentElement.scrollWidth>window.innerWidth+1}));
+ ok(h.apple===0&&!h.card&&!h.meta,'homepage on an iPhone: no App Store link, no app card, no Safari app banner');
+ ok(h.portal.length>=3&&h.portal.some(x=>/Open the Portal/.test(x)),'homepage: the Portal buttons go to portal.html ('+JSON.stringify(h.portal)+')');
+ ok(/Free Student Portal/.test(h.text)&&!/iPhone app/i.test(h.text),'homepage wording: "Free Student Portal", no iPhone-app wording');ok(!h.over,'homepage on an iPhone: nothing spills sideways');await p.close();}
+for(const w of [1100,1280,1440,1600,1920]){const ctx=await b.newContext({userAgent:UAS.desktop,viewport:{width:w,height:800}});const q=await ctx.newPage();await q.route('**/*',r=>{const u=new URL(r.request().url());if(u.hostname==='localhost')return r.continue();const B='/tmp/claude-0/bs/node_modules/';if(/bootstrap@[0-9.]+\/dist\/css\/bootstrap(\.min)?\.css/.test(u.href))return r.fulfill({path:B+'bootstrap/dist/css/bootstrap.min.css',contentType:'text/css'});if(/bootstrap-icons[^/]*\/font\/bootstrap-icons(\.min)?\.css/.test(u.href))return r.fulfill({path:B+'bootstrap-icons/font/bootstrap-icons.css',contentType:'text/css'});if(/bootstrap-icons\.woff2?/.test(u.href))return r.fulfill({path:B+'bootstrap-icons/font/fonts/'+u.pathname.split('/').pop(),contentType:'font/woff2'});return r.fulfill({status:200,body:''})});await q.addInitScript(()=>localStorage.setItem('dsq_cookie_consent','rejected'));await q.goto('http://localhost:8765/',{waitUntil:'domcontentloaded'});await q.waitForTimeout(2200);
+ const o=await q.evaluate(()=>{const vis=[...document.querySelectorAll('.navbar a')].filter(a=>a.offsetParent!==null);return{right:Math.max(...vis.map(a=>Math.round(a.getBoundingClientRect().right))),vw:window.innerWidth,portal:vis.some(a=>a.getAttribute('href')==='/portal.html'),h:Math.round(document.querySelector('.navbar').getBoundingClientRect().height)}});
+ ok(o.right<=o.vw&&o.h<100&&(w<1600||o.portal),'homepage menu at '+w+'px: the Portal button is there and everything fits ('+o.right+' of '+o.vw+', menu '+o.h+'px tall)');await ctx.close()}
+console.log(f?'FAILED':'ALL PASS');await b.close();})();

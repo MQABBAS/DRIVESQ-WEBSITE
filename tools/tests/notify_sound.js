@@ -21,7 +21,7 @@ ok(await p.evaluate(()=>window.__s.n===0),'instructor: the message that was alre
 msgs=msgs.concat([{id:'m2',instructor_id:'i1',subject:'New one',message_type:'general',body:'y',is_read:false,dismissed:false,created_at:new Date().toISOString()}]);
 await p.evaluate(()=>loadNotifications());await p.waitForTimeout(400);
 const fr=await p.evaluate(()=>window.__s.freqs.map(Math.round));
-ok(fr.length>=3&&fr.includes(784)&&fr.includes(988)&&fr.includes(1319),'instructor: a NEW message plays the three-bell chime ('+fr.slice(0,3).join(', ')+'...)');
+ok(fr.includes(1800)&&fr.includes(1100)&&fr.includes(880)&&fr.includes(1319),'instructor: a NEW message plays the DriveSQ signature: tick-tock then two bells ('+fr.slice(0,5).join(', ')+'...)');
 await p.close();
 p=await mk('instr','off');msgs=[];await p.evaluate(()=>loadNotifications());msgs=[{id:'m9',instructor_id:'i1',subject:'N',message_type:'general',body:'z',is_read:false,dismissed:false,created_at:new Date().toISOString()}];await p.evaluate(()=>{window.__s.n=0});await p.evaluate(()=>loadNotifications());await p.waitForTimeout(300);
 ok(await p.evaluate(()=>window.__s.n===0),'instructor: with sound off nothing plays');await p.close();
@@ -29,7 +29,7 @@ ok(await p.evaluate(()=>window.__s.n===0),'instructor: with sound off nothing pl
 pend=[{id:'n1',student_account_id:'a1',title:'New Lesson',body:'b',is_read:false,created_at:new Date().toISOString()}];
 p=await mk('student','on');await p.tap('body');await p.evaluate(()=>{window.__s.n=0;window.__s.freqs=[]});await p.evaluate(()=>checkPendingNotifs());await p.waitForTimeout(500);
 const fs=await p.evaluate(()=>window.__s.freqs.map(Math.round));
-ok(fs.includes(784)&&fs.includes(988)&&fs.includes(1319),'student: a new notification plays the soft three-note rise ('+fs.slice(0,3).join(', ')+')');await p.close();
+ok(fs.includes(1800)&&fs.includes(1100)&&fs.includes(880)&&fs.includes(1319),'student: a new notification plays the same signature ('+fs.slice(0,4).join(', ')+')');await p.close();
 p=await mk('student','off');await p.evaluate(()=>{window.__s.n=0});await p.evaluate(()=>checkPendingNotifs());await p.waitForTimeout(400);
 ok(await p.evaluate(()=>window.__s.n===0),'student: with sound off nothing plays');await p.close();
 console.log(f?'FAILED':'ALL PASS');await b.close();})();

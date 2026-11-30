@@ -112,7 +112,7 @@
       st.step = 4;
       st.done = '<div class="ok"><h3>Booking request sent ✅</h3><p><strong>Your reference is ' + esc(d.ref) + '.</strong> We will call or text you on ' + esc(d.phone) + ' to match you with ' + (st.pref === 'Female instructor' ? 'a female instructor' : 'an instructor, female if one is available,') + ' near ' + esc(d.postcode) + ', and email your confirmation to ' + esc(d.email) + '.</p>' +
         '<p><strong>Your free Student Portal:</strong> practise 700+ theory questions and take mock tests while you wait. <a href="/drivesq-student-portal.html">See what is inside</a>.</p>' +
-        '<p><a href="' + wa + '" target="_blank" rel="noopener" style="display:inline-block;background:#25D366;color:#06210f;border-radius:99px;padding:10px 16px;font-weight:700;text-decoration:none">Message us on WhatsApp</a></p><p class="small">Please quote ' + esc(d.ref) + ' if you contact us.</p></div>';
+        '<p><a href="' + wa + '" target="_blank" rel="noopener" style="display:inline-block;background:#25D366;color:#06210f;border-radius:99px;padding:10px 16px;font-weight:700;text-decoration:none">Message us on WhatsApp</a></p><p class="small">Please quote ' + esc(d.ref) + ' if you contact us.</p></div>' + (window.DSQBooking && window.DSQBooking.appCard ? window.DSQBooking.appCard() : '');
       keep = {}; render();
       try { root.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) { }
     };

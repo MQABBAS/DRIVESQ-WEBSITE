@@ -196,6 +196,11 @@ section { overflow:hidden; }
   transform: translateY(-1px);
   box-shadow: 0 4px 16px rgba(209,10,17,.25);
 }
+/* Portal button in the menu: icon only where the menu is tight, with its label where there is room, hidden where there is none */
+.nav-app-li{display:none}
+.btn-nav-app{padding:.42rem .7rem}
+.btn-nav-app .app-lbl{display:none}
+@media (min-width:1600px){.nav-app-li{display:flex}.btn-nav-app{padding:.42rem .85rem}.btn-nav-app .app-lbl{display:inline}}
 /* Mobile nav: icon-only circle button */
 .btn-nav-portal-mobile {
   display: inline-flex;
@@ -1984,6 +1989,17 @@ html.dsqx-js .dsqx-fh .dsqx-fh__steps li:hover { transform:translateX(6px); tran
             <i class="bi bi-mortarboard-fill"></i>Student Portal
           </a>
         </li>
+        <!-- DRIVESQ PORTAL — the all-in-one entry: portal.html -->
+        <li class="nav-item ms-2 nav-app-li align-items-center">
+          <a class="btn-nav-student btn-nav-app" href="/portal.html" aria-label="DriveSQ Portal" title="DriveSQ Portal">
+            <i class="bi bi-phone-fill"></i><span class="app-lbl">Portal</span>
+          </a>
+        </li>
+        <li class="nav-item d-lg-none">
+          <a class="btn-nav-student-mobile nav-link" href="/portal.html" aria-label="DriveSQ Portal">
+            <i class="bi bi-phone-fill"></i>
+          </a>
+        </li>
         <li class="nav-item d-lg-none">
           <a class="btn-nav-student-mobile nav-link" href="https://www.drivesq.co.uk/student.html" target="_blank" rel="noopener" aria-label="Student Portal">
             <i class="bi bi-mortarboard-fill"></i>
@@ -2192,6 +2208,7 @@ html.dsqx-js .dsqx-fh .dsqx-fh__steps li:hover { transform:translateX(6px); tran
         </div>
         <div class="dsqx-ctas">
           <a class="dsqx-btn dsqx-btn--red" href="https://www.drivesq.co.uk/student.html" target="_blank" rel="noopener"><i class="bi bi-mortarboard-fill"></i>Open Student Portal</a>
+          <a class="dsqx-btn dsqx-btn--ghost" href="/portal.html"><i class="bi bi-phone-fill"></i>Open the Portal</a>
           <a class="dsqx-btn dsqx-btn--ghost" href="https://www.drivesq.co.uk/dashboard.html" target="_blank" rel="noopener"><i class="bi bi-person-badge"></i>Instructor Portal</a>
           <a class="dsqx-btn dsqx-btn--wa" href="https://wa.me/447352932003?text=Hi!%20I'd%20like%20access%20to%20the%20DriveSQ%20Student%20Portal" target="_blank" rel="nofollow noopener"><i class="bi bi-whatsapp"></i>Get access</a>
         </div>
@@ -3515,6 +3532,7 @@ html.dsqx-js .dsqx-fh .dsqx-fh__steps li:hover { transform:translateX(6px); tran
           </div>
           <div class="d-flex flex-wrap gap-3 mt-4">
             <a href="https://www.drivesq.co.uk/student.html" target="_blank" rel="noopener" class="app-cta-btn"><i class="bi bi-mortarboard-fill"></i>Open Student Portal</a>
+            <a href="/portal.html" class="app-cta-btn" style="background:#111;border:1px solid rgba(255,255,255,.25)"><i class="bi bi-phone-fill"></i>Open the Portal</a>
             <a href="https://wa.me/447352932003?text=Hi!%20I'd%20like%20access%20to%20the%20DriveSQ%20student%20app" target="_blank" rel="nofollow noopener" class="app-cta-btn" style="background:var(--green);"><i class="bi bi-whatsapp"></i>Ask for Access</a>
           </div>
         </div>
@@ -5041,6 +5059,8 @@ window.DSQXCar3D = function (stage, hooks) {
           var last = steps[steps.length - 1], qh = $(".dsqx-wiz__q", last), qp = $(".dsqx-wiz__q + p", last);
           qh.textContent = okAny ? "Booking received! 🎉" : "Almost there — one more tap";
           qp.textContent = okAny ? "DriveSQ has your request and will be in touch shortly." : "Our booking system didn't respond, so please send your booking on WhatsApp.";
+          // booking finished: show the "get the DriveSQ Portal app" card (shared with the other booking forms, from booking-capture.js)
+          if (okAny && window.DSQBooking && window.DSQBooking.appCard && !$(".dsq-bkapp", last)) last.insertAdjacentHTML("beforeend", window.DSQBooking.appCard());
         });
         return;
       }

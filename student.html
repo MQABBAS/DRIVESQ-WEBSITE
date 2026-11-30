@@ -287,7 +287,7 @@ input,textarea,select{font-size:16px!important}
 /* BOTTOM NAV */
 .mob-bot-nav{display:none;position:fixed;bottom:0;left:0;right:0;z-index:1040;background:var(--nav-bg);border-top:1px solid var(--bdr);padding:6px 0 calc(6px + env(safe-area-inset-bottom));backdrop-filter:blur(16px)}
 @media(max-width:767px){.mob-bot-nav{display:flex}}
-.mob-nb{flex:1;background:transparent;border:none;color:var(--txt4);font-size:.55rem;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;transition:color var(--trans);padding:4px 2px;min-height:46px;justify-content:center;position:relative}
+.mob-nb{flex:1;min-width:0;background:transparent;border:none;color:var(--txt4);font-size:.55rem;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;transition:color var(--trans);padding:4px 2px;min-height:46px;justify-content:center;position:relative}
 .mob-nb i{font-size:1.1rem;display:block}
 .mob-nb.active{color:var(--red)}
 .mob-nb-badge{position:absolute;top:2px;right:calc(50% - 14px);background:var(--red);color:#fff;border-radius:8px;padding:0 4px;font-size:.52rem;line-height:1.5;font-weight:700;min-width:14px;text-align:center}
@@ -344,7 +344,7 @@ input,textarea,select{font-size:16px!important}
 </style>
 <link rel="stylesheet" href="/dsq-fx.css?v=20261129"/>
 <link rel="stylesheet" href="/student-learn.css?v=20261129"/>
-</head>
+<meta name="apple-itunes-app" content="app-id=6840467373"><script src="/dsq-app-promo.js?v=20261130" defer></script></head>
 <body>
 
 <!-- NOTIFICATION BANNER — shown every login until granted -->
@@ -659,6 +659,7 @@ input,textarea,select{font-size:16px!important}
     <!-- Desktop tabs -->
     <div class="desk-tabs mb-3" id="deskTabs">
       <button class="desk-tab active" id="dtab-home" onclick="switchTab('home');setMobActive('home')"><i class="bi bi-house-fill me-1"></i>Home</button>
+      <button class="desk-tab" id="dtab-calendar" onclick="switchTab('calendar');setMobActive('calendar')"><i class="bi bi-calendar-week me-1"></i>Calendar</button>
       <button class="desk-tab" id="dtab-progress" onclick="switchTab('progress');setMobActive('progress')"><i class="bi bi-graph-up me-1"></i>Progress</button>
       <button class="desk-tab" id="dtab-topics" onclick="switchTab('topics');setMobActive('topics')"><i class="bi bi-list-check me-1"></i>Topics</button>
       <button class="desk-tab" id="dtab-learn" onclick="switchTab('learn');setMobActive('learn')"><i class="bi bi-book-fill me-1"></i>Learn</button>
@@ -670,6 +671,7 @@ input,textarea,select{font-size:16px!important}
     <div id="panel-home">
       <div id="homeInstallCard"></div>
       <div id="homeGuideCard"></div>
+      <div id="homeEmailCard"></div>
       <div id="homeDevicesNote"></div>
       <!-- Welcome -->
       <div class="d-flex align-items-center gap-3 mb-3">
@@ -703,6 +705,8 @@ input,textarea,select{font-size:16px!important}
         </div>
       </div>
 
+      <div id="homeVoucherNote"></div>
+      <div id="homeNoLessonNudge"></div>
       <!-- Lesson banner -->
       <div class="lesson-banner mb-3" id="lessonBanner">
         <div class="d-flex align-items-start justify-content-between gap-2 flex-wrap">
@@ -860,6 +864,9 @@ input,textarea,select{font-size:16px!important}
     </div>
 
     <!-- ── PROGRESS TAB ── -->
+    <!-- ── CALENDAR TAB ── -->
+    <div id="panel-calendar" class="hidden"><div id="calRoot"></div></div>
+
     <div id="panel-progress" class="hidden">
       <div style="font-family:'Oswald',sans-serif;font-size:1.05rem;font-weight:700;color:var(--txt);margin-bottom:14px"><i class="bi bi-graph-up me-2" style="color:var(--red)"></i>My Progress</div>
 
@@ -1006,6 +1013,7 @@ input,textarea,select{font-size:16px!important}
     <div id="panel-profile" class="hidden pb-3">
       <div id="profileInstallCard" style="margin-bottom:12px"></div>
       <div style="font-family:'Oswald',sans-serif;font-size:1.05rem;font-weight:700;color:var(--txt);margin-bottom:14px"><i class="bi bi-person-circle me-2" style="color:var(--red)"></i>My Profile</div>
+      <div id="profVoucher" style="display:none"></div>
 
       <!-- Profile completion bar -->
       <div style="background:var(--dk2);border:1px solid var(--bdr);border-radius:11px;padding:11px 14px;margin-bottom:10px" id="profCompletionWrap">
@@ -1091,6 +1099,7 @@ input,textarea,select{font-size:16px!important}
 <!-- MOBILE BOTTOM NAV -->
 <div class="mob-bot-nav" id="mobBotNav" style="display:none">
   <button class="mob-nb active" id="mob-home" onclick="switchTab('home');setMobActive('home')"><i class="bi bi-house-fill"></i>Home</button>
+  <button class="mob-nb" id="mob-calendar" onclick="switchTab('calendar');setMobActive('calendar')"><i class="bi bi-calendar-week"></i>Calendar</button>
   <button class="mob-nb" id="mob-progress" onclick="switchTab('progress');setMobActive('progress')"><i class="bi bi-graph-up"></i>Progress</button>
   <button class="mob-nb" id="mob-topics" onclick="switchTab('topics');setMobActive('topics')"><i class="bi bi-list-check"></i>Topics</button>
   <button class="mob-nb" id="mob-learn" onclick="switchTab('learn');setMobActive('learn')"><i class="bi bi-book-fill"></i>Learn</button>
@@ -1116,6 +1125,7 @@ input,textarea,select{font-size:16px!important}
     <div class="mb-2"><label class="dsq-lbl">Preferred New Time</label><input class="dsq-inp" id="reschTime" type="time"/></div>
     <div class="mb-3"><label class="dsq-lbl">Reason <span class="req-mark">*</span></label><textarea class="dsq-inp" id="reschReason" rows="3" placeholder="Please explain why you need to reschedule…"></textarea></div>
     <button class="btn-p mb-2" onclick="submitReschedule()"><i class="bi bi-send me-1"></i>Send Reschedule Request</button>
+    <a class="btn-s mb-2 hidden" id="reschWa" href="#" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;border-color:rgba(37,211,102,.4);color:#25D366;font-weight:700"><i class="bi bi-whatsapp"></i>Message my instructor on WhatsApp</a>
     <button class="btn-s" onclick="closeModal('rescheduleModal')">Cancel</button>
   </div>
 </div>
@@ -1185,7 +1195,7 @@ input,textarea,select{font-size:16px!important}
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="/dsq-block.js?v=20261122"></script>
-<script src="/dsq-student-guides.js?v=20261121"></script>
+<script src="/dsq-student-guides.js?v=20261201"></script>
 <script src="/dsq-welcome.js?v=20261121"></script>
 <script id="dsq-sb-catch-shim">/* Supabase query builders have no .catch(); calls like sb.from(x).insert(y).catch(()=>{}) would throw and abort the action. */
 (function(){try{if(!window.supabase||!window.supabase.createClient)return;var c=window.supabase.createClient('https://shim.supabase.co','shim');var p=Object.getPrototypeOf(c.from('x').select('*'));while(p&&!Object.prototype.hasOwnProperty.call(p,'then'))p=Object.getPrototypeOf(p);if(p&&typeof p.catch!=='function'){Object.defineProperty(p,'catch',{configurable:true,writable:true,value:function(r){return this.then(undefined,r);}});Object.defineProperty(p,'finally',{configurable:true,writable:true,value:function(f){return this.then(function(v){if(f)f();return v;},function(e){if(f)f();throw e;});}});}}catch(e){console.warn('supabase catch shim:',e);}})();</script>
@@ -1556,9 +1566,13 @@ async function initApp(){
   renderHome();renderProgress();renderTopics();renderLearnTab();renderMessages();renderProfile();
   loadNotifications();
   loadCredit();
+  loadVouchers();
+  try{if(window.dsqNoLessonNudge)dsqNoLessonNudge();}catch(e){}
+  try{if(window.dsqEmailPrompt)dsqEmailPrompt();else setTimeout(()=>{try{dsqEmailPrompt();}catch(e){}},1500);}catch(e){}
   maybeWelcome();
   window.scrollTo({top:0,behavior:'instant'});
   history.replaceState({tab:'home'},'',location.pathname);
+  _startAtTop();
   // Show notification banner and auto-request permission after short delay
   _updateNotifBanner();
   if('Notification' in window && Notification.permission==='default'){
@@ -1574,6 +1588,16 @@ async function initApp(){
     window._notifPoll=setInterval(loadNotifications,60000);
   }
   setTimeout(()=>checkLessonFeedbackPrompt(),3000);
+}
+
+/* Signing in (or reopening the app) always lands at the very top of Home: the browser's "restore my scroll position",
+   late-loading content and the welcome pop-up must not leave the page in the middle or at the bottom. Stops as soon as the student scrolls themselves. */
+try{if('scrollRestoration' in history)history.scrollRestoration='manual';}catch(e){}
+function _startAtTop(){
+  var moved=false,stop=function(){moved=true};
+  ['wheel','touchmove','keydown','mousedown'].forEach(function(ev){window.addEventListener(ev,stop,{once:true,passive:true});});
+  var up=function(){if(moved)return;try{window.scrollTo(0,0);document.documentElement.scrollTop=0;document.body.scrollTop=0;}catch(e){}};
+  up();[80,300,700,1400,2500].forEach(function(ms){setTimeout(up,ms);});
 }
 
 /* ── DATA LOADERS ── */
@@ -1681,7 +1705,7 @@ async function loadNotifications(){
   if(!msgs.length){list.innerHTML='<div style="padding:18px;text-align:center;font-size:.76rem;color:var(--txt4)">No notifications</div>';return;}
   list.innerHTML=msgs.map(m=>`<div style="padding:10px 13px;border-bottom:1px solid var(--bdr);cursor:pointer" onclick="markNotifRead('${m.id}')">
     <div style="font-size:.78rem;font-weight:600;color:var(--txt2);margin-bottom:1px">${esc(m.subject||'Notification')}</div>
-    <div style="font-size:.7rem;color:var(--txt3);line-height:1.4">${esc(m.message||'')}</div>
+    <div style="font-size:.7rem;color:var(--txt3);line-height:1.4">${esc(String(m.message||'').replace(/\s*\[req:[^\]]*\]/,''))}</div>
     <div style="font-size:.6rem;color:var(--txt5);margin-top:3px">${new Date(m.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</div>
   </div>`).join('');
 }
@@ -1690,7 +1714,7 @@ function toggleNotifPanel(){const p=document.getElementById('notifPanel');p.styl
 document.addEventListener('click',e=>{const p=document.getElementById('notifPanel'),b=document.getElementById('notifBell');if(p&&b&&p.style.display!=='none'&&!p.contains(e.target)&&!b.contains(e.target))p.style.display='none';});
 
 /* ── TABS ── */
-const TABS=['home','progress','topics','learn','messages','profile'];
+const TABS=['home','calendar','progress','topics','learn','messages','profile'];
 function switchTab(t){
   TABS.forEach(id=>{
     const panel=document.getElementById('panel-'+id);
@@ -1711,8 +1735,9 @@ function switchTab(t){
   if(t==='topics'){
     loadTopics().then(()=>{renderTopics();}).catch(()=>{});
   }
+  if(t==='calendar'&&window.dsqOpenCalendar){window.dsqOpenCalendar();}
   if(t==='messages'){loadMessages();}
-  if(t==='profile'){_updateNotifStatusUI();}
+  if(t==='profile'){_updateNotifStatusUI();loadVouchers();}
 }
 function setMobActive(t){TABS.forEach(id=>{document.getElementById('mob-'+id)?.classList.toggle('active',id===t);});}
 window.addEventListener('popstate',function(e){
@@ -1821,6 +1846,7 @@ async function loadCredit(){
     const left=Math.round(h*100)/100,leftM=Math.round(m*100)/100,pct=bh>0?Math.max(0,Math.min(100,Math.round((uh+ah)/bh*100))):0,dDeg=bh>0?Math.min(360,Math.round(uh/bh*360)):0,aDeg=bh>0?Math.min(360-dDeg,Math.round(ah/bh*360)):0;
     const col=left<=0?'#f87171':left<=2?'#f59e0b':'#4ade80',lbl=left<=0?'Block used up':left<=2?'Nearly used up':'Hours left';
     const first=(instrData&&instrData.full_name||'your instructor').split(' ')[0];
+    try{window._dsqBlock={bh:bh,uh:uh,ah:ah,left:left,paid:bm};document.dispatchEvent(new Event('dsq-block'));}catch(e){}
     card.innerHTML=`<style>.bkc{background:linear-gradient(135deg,rgba(209,10,17,.14),rgba(245,197,24,.08));border:1px solid var(--bdr);border-radius:18px;padding:16px}.bkc .top{display:flex;gap:14px;align-items:center}.bkc .ring{width:92px;height:92px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto}.bkc .ring>div{width:72px;height:72px;border-radius:50%;background:var(--dk2);display:grid;place-items:center;text-align:center}.bkc .ring b{font-family:'Oswald',sans-serif;font-size:1.7rem;line-height:1}.bkc .ring small{display:block;font-size:.55rem;letter-spacing:.1em;text-transform:uppercase;color:var(--txt3)}.bkc .st{display:flex;gap:8px;margin-top:12px}.bkc .st div{flex:1;background:var(--dk2);border:1px solid var(--bdr);border-radius:12px;padding:9px 10px}.bkc .st small{display:block;font-size:.58rem;letter-spacing:.08em;text-transform:uppercase;color:var(--txt3)}.bkc .st b{font-family:'Oswald',sans-serif;font-size:1.15rem}.bkc .bar{height:8px;border-radius:6px;background:rgba(128,128,128,.25);margin:14px 0 4px;overflow:hidden}.bkc .bar i{display:block;height:100%;border-radius:6px}.bkc .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.bkc .btns a,.bkc .btns button{flex:1;min-width:140px;text-align:center;border-radius:12px;padding:10px 12px;font-weight:700;font-size:.82rem;text-decoration:none;border:1px solid var(--bdr);background:var(--dk2);color:var(--txt);cursor:pointer}.bkc .btns .wa{background:#25D366;border-color:#25D366;color:#06210f}.bkc .row{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--bdr);font-size:.78rem;align-items:flex-start}.bkc details summary{cursor:pointer;font-size:.78rem;font-weight:700;margin-top:12px;color:var(--txt2)}</style>
       <div style="font-size:.68rem;color:var(--txt4);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px"><i class="bi bi-wallet2 me-1" style="color:var(--gold)"></i>Your lesson block</div>
       <div class="bkc">
@@ -1850,6 +1876,23 @@ async function loadCredit(){
       }catch(e){out.style.display='block';out.style.color='#f87171';out.textContent='Could not send just now. Please use the WhatsApp button.';rb.disabled=false;try{DSQBlock.sound('err');}catch(e){}}
     };
   }catch(e){card.classList.add('hidden');}
+}
+
+/* ── GIFT VOUCHER (set by admin): shown on the profile, with a small notice on Home ── */
+async function loadVouchers(){
+  try{
+    const host=document.getElementById('profVoucher');if(!host||!window.DSQVouchers||!currentStudent||!currentStudent.id)return;
+    await DSQVouchers.student(host,{sb,studentId:currentStudent.id,name:currentStudent.name,instructorPhone:instrData&&instrData.phone,instructorName:instrData&&instrData.full_name,
+      onAsk:async function(v){
+        const t='🎁 Gift voucher: '+currentStudent.name+' has a voucher of £'+v.amount+' for '+v.hours+' hours (code '+v.code+'). Please add it to their lessons.';
+        const r=await sb.from('student_messages').insert([{student_account_id:currentStudent.id,instructor_id:currentStudent.instructor_id,sender:'student',message:t,is_read:false,sent_at:new Date().toISOString()}]);
+        if(r&&r.error)throw r.error;
+        try{pushToInstructor(currentStudent.instructor_id,'🎁 Gift voucher — '+currentStudent.name,t,'/dashboard.html',{tag:'dsq-voucher-'+v.code,tab:'students'});}catch(e){}
+        try{sfxBooking();}catch(e){}showToast('Sent to your instructor ✓','success');
+      }});
+    const note=document.getElementById('homeVoucherNote'),c=host.querySelector('.gv-card:not(.used) .gv-amt');
+    if(note){note.innerHTML=c?'<div role="button" tabindex="0" onclick="switchTab(\'profile\');setMobActive(\'profile\')" style="cursor:pointer;display:flex;align-items:center;gap:10px;margin-bottom:12px;padding:11px 14px;border-radius:14px;background:linear-gradient(135deg,rgba(209,10,17,.25),rgba(245,197,24,.12));border:1px solid rgba(245,197,24,.4);font-size:.84rem;color:var(--txt)"><span style="font-size:1.3rem">🎁</span><span style="flex:1"><b>You have a gift voucher: '+esc(c.innerText.replace(/\s+/g,' ').replace('for',' · '))+'</b><br><small style="color:var(--txt2)">Tap to see it on your profile</small></span><i class="bi bi-chevron-right"></i></div>':'';}
+  }catch(e){}
 }
 
 /* ── HOME RENDER ── */
@@ -1989,7 +2032,14 @@ async function checkConfirmationStatus(lessonId){
     if(data?.student_confirmed){
       actions.innerHTML=`<div style="background:rgba(37,211,102,.1);border:1px solid rgba(37,211,102,.2);border-radius:8px;padding:9px 13px;font-size:.8rem;color:#4ade80;text-align:center;width:100%"><i class="bi bi-check-circle-fill me-1"></i>You have confirmed attendance${data.instructor_confirmed?' · Instructor also confirmed':''}</div>`;
       if(badge)badge.innerHTML=data.instructor_confirmed?'<span style="font-size:.55rem;font-weight:700;padding:2px 7px;border-radius:4px;background:rgba(37,211,102,.12);color:#4ade80;border:1px solid rgba(37,211,102,.2)">Both Confirmed</span>':'<span style="font-size:.55rem;font-weight:700;padding:2px 7px;border-radius:4px;background:rgba(37,211,102,.12);color:#4ade80;border:1px solid rgba(37,211,102,.2)">Confirmed</span>';
-    } else if(data?.instructor_confirmed){
+    } else {
+      try{
+        const nl=(typeof nextLesson!=='undefined'&&nextLesson&&nextLesson.id===lessonId)?nextLesson:null;
+        if(nl&&!window._confirmNudged){const d=(new Date(nl.lesson_date+'T12:00:00')-new Date(todayKey()+'T12:00:00'))/864e5;
+          if(d>=0&&d<=2){window._confirmNudged=true;setTimeout(()=>showToast('Please confirm your lesson on '+fmtDate(nl.lesson_date)+' so your instructor knows you will be there.'),1800);}}
+      }catch(e){}
+    }
+    if(!data?.student_confirmed&&data?.instructor_confirmed){
       if(badge)badge.innerHTML='<span style="font-size:.55rem;font-weight:700;padding:2px 7px;border-radius:4px;background:rgba(245,197,24,.12);color:var(--gold);border:1px solid rgba(245,197,24,.2)">Instructor Confirmed</span>';
     }
   }catch(e){}
@@ -2077,7 +2127,15 @@ function sfxSend(){_playTone([880,1320,1760],0.10,'sine',0.13);}
 function sfxCopy(){_playTone([1046,1318],0.08,'sine',0.11);}
 function sfxSave(){_playTone([523,659,784,1046],0.15,'sine',0.13);}
 function sfxWa(){_playTone([523,659,784],0.09,'sine',0.09);}
-function sfxNotify(){_playTone([784,988,1319],0.16,'sine',0.12);if(navigator.vibrate)navigator.vibrate([10,40,10]);} // soft three-note rise, same family as the sign-in and success sounds
+function sfxNotify(){ // the DriveSQ alert: indicator tick-tock, then a rising two-bell (the same sound as the iPhone alert)
+  const ctx=_getAudioCtx();if(!ctx)return;
+  const now=ctx.currentTime;
+  [[1800,0,.16,0.03,'square'],[1100,.28,.14,0.03,'square'],[880,.62,.14,0.7,'sine'],[1318.5,.78,.16,1.1,'sine']].forEach(([f,t,v,d,ty])=>{
+    const o=ctx.createOscillator(),g=ctx.createGain();o.connect(g);g.connect(ctx.destination);o.type=ty;o.frequency.value=f;
+    g.gain.setValueAtTime(v,now+t);g.gain.exponentialRampToValueAtTime(0.0001,now+t+d);o.start(now+t);o.stop(now+t+d+0.02);
+  });
+  if(navigator.vibrate)navigator.vibrate([10,40,10]);
+}
 function sfxRefresh(){_playTone([880,1100,1320],0.07,'triangle',0.08);}
 function sfxWarn(){
   const ctx=_getAudioCtx();if(!ctx)return;
@@ -2656,6 +2714,7 @@ function renderToolsTab(){
   h+='<div style="background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.2);border-radius:8px;padding:10px 12px;margin-top:8px;font-size:.78rem;color:#f87171"><i class="bi bi-exclamation-triangle-fill me-1"></i><strong>New driver rule:</strong> 6 points in first 2 years = licence revoked</div></div>';
   el.innerHTML=h;
   renderStoppingDistance(30);
+  try{if(window.dsqToolsExtra)window.dsqToolsExtra(el);}catch(e){}
 }
 
 function renderVideosTab(){
@@ -2716,7 +2775,7 @@ function renderChatMessages(){
     }
     return`<div style="display:flex;justify-content:${isMe?'flex-end':'flex-start'}">
       <div class="chat-msg ${isMe?'from-me':'from-them'}">
-        <div>${esc(m.message)}</div>
+        <div>${esc(String(m.message||'').replace(/\s*\[req:[^\]]*\]/,''))}</div>
         <div class="chat-time">${new Date(m.sent_at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})} · ${new Date(m.sent_at).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}${receipt}</div>
       </div>
     </div>`;
@@ -2725,13 +2784,13 @@ function renderChatMessages(){
 }
 
 // Send a push notification to the instructor via Edge Function
-async function pushToInstructor(instrId,title,body,url){
+async function pushToInstructor(instrId,title,body,url,extra){
   if(!instrId)return;
   try{
     await fetch(STUDENT_PUSH_EDGE,{
       method:'POST',
       headers:{'Content-Type':'application/json','Authorization':'Bearer '+SB_KEY},
-      body:JSON.stringify({instructor_id:instrId,title,body,url:url||'/dashboard.html',tag:'drivesq-student-msg'})
+      body:JSON.stringify(Object.assign({instructor_id:instrId,title,body,url:url||'/dashboard.html',tag:'drivesq-student-msg'},extra||{}))
     });
   }catch(e){console.warn('pushToInstructor from student:',e.message);}
 }
@@ -2913,24 +2972,27 @@ async function saveNotifPrefs(){
 }
 
 /* ── LESSON CONFIRMATION ── */
-async function confirmLesson(){
-  if(!currentLessonId)return;
-  const btn=document.getElementById('confirmLessonBtn');
+async function confirmLesson(lessonId){
+  const _id=(typeof lessonId==="string"&&lessonId)||currentLessonId;
+  if(!_id)return;
+  const _l=studentLessons.find(x=>x.id===_id)||nextLesson;
+  const _isNext=!!(nextLesson&&nextLesson.id===_id);
+  const btn=_isNext?document.getElementById('confirmLessonBtn'):null;
   if(btn&&btn.disabled)return; // already in flight — a fast double-tap must not race two writes
   if(btn)btn.disabled=true;
   const actions=document.getElementById('lessonActions');
   try{
-    const{data:existing,error:selErr}=await sb.from('lesson_confirmations').select('*').eq('lesson_id',currentLessonId).maybeSingle();
+    const{data:existing,error:selErr}=await sb.from('lesson_confirmations').select('*').eq('lesson_id',_id).maybeSingle();
     if(selErr)throw selErr;
     if(existing){
       const{error:updErr}=await sb.from('lesson_confirmations').update({student_confirmed:true,student_confirmed_at:new Date().toISOString(),status:existing.instructor_confirmed?'both_confirmed':'student_confirmed'}).eq('id',existing.id);
       if(updErr)throw updErr;
     } else {
-      const{error:insErr}=await sb.from('lesson_confirmations').insert([{lesson_id:currentLessonId,student_account_id:currentStudent.id,instructor_id:currentStudent.instructor_id,student_confirmed:true,student_confirmed_at:new Date().toISOString(),status:'student_confirmed',created_at:new Date().toISOString()}]);
+      const{error:insErr}=await sb.from('lesson_confirmations').insert([{lesson_id:_id,student_account_id:currentStudent.id,instructor_id:currentStudent.instructor_id,student_confirmed:true,student_confirmed_at:new Date().toISOString(),status:'student_confirmed',created_at:new Date().toISOString()}]);
       if(insErr)throw insErr;
     }
-    const _lessonDateFmt=nextLesson?.lesson_date||'the scheduled date';
-    const _lessonTimeFmt=nextLesson?.start_time||'the scheduled time';
+    const _lessonDateFmt=_l?.lesson_date||'the scheduled date';
+    const _lessonTimeFmt=_l?.start_time||'the scheduled time';
     const _confirmMsg='✅ '+currentStudent.name+' has confirmed their lesson on '+_lessonDateFmt+' at '+_lessonTimeFmt+'.';
     if(currentStudent.instructor_id){
       // Store message in chat
@@ -2943,12 +3005,12 @@ async function confirmLesson(){
         sent_at:new Date().toISOString()
       }]).then(()=>{},()=>{});
       // Send push notification to instructor immediately
-      pushToInstructor(currentStudent.instructor_id,'✅ Lesson Confirmed — '+currentStudent.name,currentStudent.name+' confirmed their lesson on '+_lessonDateFmt+' at '+_lessonTimeFmt,'/dashboard.html');
+      pushToInstructor(currentStudent.instructor_id,'✅ Lesson Confirmed — '+currentStudent.name,currentStudent.name+' confirmed their lesson on '+_lessonDateFmt+' at '+_lessonTimeFmt,'/dashboard.html',{tag:'dsq-confirm-'+_id,tab:'cal'});
     }
     sfxBooking();showToast('Lesson confirmed ✓ Your instructor has been notified.','success');
-    if(actions)actions.innerHTML='<div style="background:rgba(37,211,102,.1);border:1px solid rgba(37,211,102,.2);border-radius:8px;padding:9px 13px;font-size:.8rem;color:#4ade80;text-align:center"><i class="bi bi-check-circle-fill me-1"></i>You have confirmed attendance</div>';
+    if(actions&&_isNext)actions.innerHTML='<div style="background:rgba(37,211,102,.1);border:1px solid rgba(37,211,102,.2);border-radius:8px;padding:9px 13px;font-size:.8rem;color:#4ade80;text-align:center"><i class="bi bi-check-circle-fill me-1"></i>You have confirmed attendance</div>';
     const badge=document.getElementById('lessonStatusBadge');
-    if(badge)badge.innerHTML='<span style="font-size:.55rem;font-weight:700;padding:2px 7px;border-radius:4px;background:rgba(37,211,102,.12);color:#4ade80;border:1px solid rgba(37,211,102,.2)">Confirmed</span>';
+    if(badge&&_isNext)badge.innerHTML='<span style="font-size:.55rem;font-weight:700;padding:2px 7px;border-radius:4px;background:rgba(37,211,102,.12);color:#4ade80;border:1px solid rgba(37,211,102,.2)">Confirmed</span>';
   }catch(e){
     console.error('confirmLesson error:',e);
     showToast('Could not confirm — please try again.','error');
@@ -2957,27 +3019,56 @@ async function confirmLesson(){
 }
 
 /* ── RESCHEDULE ── */
-function openRescheduleModal(){
+let reschLesson=null;
+function openRescheduleModal(lessonId){
+  reschLesson=(lessonId&&studentLessons.find(l=>l.id===lessonId))||nextLesson||null;
+  if(reschLesson)currentLessonId=reschLesson.id;
   const el=document.getElementById('reschCurrentLesson');
-  if(el)el.textContent=nextLesson?fmtDate(nextLesson.lesson_date)+' at '+(nextLesson.start_time||'—'):'No upcoming lesson found.';
+  if(el)el.textContent=reschLesson?fmtDate(reschLesson.lesson_date)+' at '+String(reschLesson.start_time||'—').slice(0,5):'No upcoming lesson found.';
+  ['reschDate','reschTime','reschReason'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});
+  updateReschWa();
   openModal('rescheduleModal');
 }
+function reschText(){
+  const l=reschLesson;if(!l)return'';
+  const d=document.getElementById('reschDate').value,t=document.getElementById('reschTime').value,r=(document.getElementById('reschReason').value||'').trim();
+  const first=((instrData&&instrData.full_name)||'').split(' ')[0];
+  return'Hi '+first+', it\'s '+((currentStudent&&currentStudent.name)||'')+'. Could we reschedule my lesson on '+fmtDate(l.lesson_date)+' at '+String(l.start_time||'').slice(0,5)+(d?' to '+fmtDate(d)+(t?' at '+t:''):' to another time')+'?'+(r?' '+r:'')+' Thanks!';
+}
+function updateReschWa(){
+  const a=document.getElementById('reschWa');if(!a)return;
+  let ph=String((instrData&&instrData.phone)||'').replace(/[^\d+]/g,'');
+  if(!ph){a.classList.add('hidden');return;}
+  ph=ph.charAt(0)==='+'?ph.slice(1):(ph.indexOf('44')===0?ph:'44'+ph.replace(/^0/,''));
+  a.classList.remove('hidden');a.href='https://wa.me/'+ph+'?text='+encodeURIComponent(reschText());
+}
+['reschDate','reschTime','reschReason'].forEach(id=>document.addEventListener('input',e=>{if(e.target&&e.target.id===id)updateReschWa();}));
 
 async function submitReschedule(){
-  if(!currentLessonId||!nextLesson)return;
+  const rl=reschLesson||nextLesson;
+  if(!rl||!rl.id)return;
   const reason=document.getElementById('reschReason').value.trim();
   if(!reason){showToast('Please provide a reason.');return;}
   const pDate=document.getElementById('reschDate').value;
   const pTime=document.getElementById('reschTime').value;
   const{error}=await sb.from('reschedule_requests').insert([{
-    lesson_id:currentLessonId,student_account_id:currentStudent.id,instructor_id:currentStudent.instructor_id,
-    original_date:nextLesson.lesson_date,original_time:nextLesson.start_time,
+    lesson_id:rl.id,student_account_id:currentStudent.id,instructor_id:currentStudent.instructor_id,
+    original_date:rl.lesson_date,original_time:rl.start_time,
     preferred_date:pDate||null,preferred_time:pTime||null,reason,status:'pending',
     created_at:new Date().toISOString()
   }]);
   if(error){showToast('Error submitting request.');return;}
   closeModal('rescheduleModal');
-  showToast('Reschedule request sent ✓ Your instructor will be in touch.','success');
+  // tell the instructor straight away: a chat message plus a push alert (the request itself also shows in their portal)
+  try{
+    const txt='📅 Reschedule request: '+currentStudent.name+' would like to move their lesson on '+fmtDate(rl.lesson_date)+' at '+String(rl.start_time||'').slice(0,5)+(pDate?' to '+fmtDate(pDate)+(pTime?' at '+pTime:''):'')+'. Reason: '+reason;
+    if(currentStudent.instructor_id){
+      sb.from('student_messages').insert([{student_account_id:currentStudent.id,instructor_id:currentStudent.instructor_id,sender:'student',message:txt,is_read:false,sent_at:new Date().toISOString()}]).then(()=>{},()=>{});
+      pushToInstructor(currentStudent.instructor_id,'📅 Reschedule request — '+currentStudent.name,currentStudent.name+' wants to move their lesson on '+fmtDate(rl.lesson_date)+' at '+String(rl.start_time||'').slice(0,5),'/dashboard.html',{tag:'dsq-resch-'+rl.id,tab:'cal'});
+    }
+  }catch(e){console.warn('reschedule notify:',e);}
+  showToast('Reschedule request sent ✓ Your instructor has been notified.','success');
+  try{if(typeof dsqOpenCalendar==='function'&&!document.getElementById('panel-calendar').classList.contains('hidden'))dsqOpenCalendar();}catch(e){}
 }
 
 /* ── TEST DATES ── */
@@ -3696,5 +3787,8 @@ async function submitInstrRating(){
 <!-- /SQWEBSITES-CREDIT-V2 -->
 <script src="/dsq-fx.js?v=20261129" defer></script>
 <script src="/student-learn.js?v=20261129" defer></script>
+<script src="/dsq-vouchers.js?v=20261201"></script>
+<script src="/student-tools.js?v=20261201" defer></script>
+<script src="/student-calendar.js?v=20261202" defer></script>
 </body>
 </html>

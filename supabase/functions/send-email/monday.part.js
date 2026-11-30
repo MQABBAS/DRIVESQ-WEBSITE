@@ -149,7 +149,9 @@ async function monday(sb, req, body) {
       await sb.from("admin_messages").insert([{ instructor_id: j.ins.id, subject: d.subject, body: j.kind === "W" ? d.body : plainBody, message_type: j.type, is_read: false, dismissed: false, created_at: new Date().toISOString() }]);
       try {
         await fetch(SUPABASE_URL + "/functions/v1/send-push", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + SERVICE_KEY },
-          body: JSON.stringify({ instructor_id: j.ins.id, title: d.subject, body: String(d.preheader || "").slice(0, 120), url: "/dashboard.html" }) });
+          body: JSON.stringify(j.kind === "R"
+            ? { instructor_id: j.ins.id, title: "💷 Referral payment due: £" + Math.round(j.amount || 0), body: (j.students || 0) + " student" + ((j.students || 0) === 1 ? "" : "s") + " booked. Tap to open your Referrals.", url: "/dashboard.html#referrals", tab: "referrals", tag: "dsq-ref-due", sound: "drivesq-reminder.wav" }
+            : { instructor_id: j.ins.id, title: d.subject, body: String(d.preheader || "").slice(0, 120), url: "/dashboard.html" }) });
       } catch (_) { /* push is best effort */ }
       const res = { instructor: j.ins.full_name, kind: j.kind, subject: d.subject, email: e || null, status: "portal only" };
       out.push(res);

@@ -113,17 +113,28 @@
     '.dg-ov{position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,.65);display:flex;align-items:flex-end;justify-content:center}.dg-sh{width:100%;max-width:560px;max-height:92vh;overflow:auto;background:var(--card-bg,var(--dk2,#16161b));color:var(--txt,#fff);border-radius:22px 22px 0 0;padding:16px 16px 24px;border:1px solid var(--bdr,#2a2a32);animation:dgIn .25s both}' +
     '@media(min-width:600px){.dg-ov{align-items:center}.dg-sh{border-radius:22px}}.dg-row{border:1px solid var(--bdr,#2a2a32);border-radius:14px;margin-top:8px;overflow:hidden}.dg-row>button{width:100%;display:flex;gap:10px;align-items:center;background:none;border:0;color:var(--txt,#fff);padding:11px 12px;cursor:pointer;text-align:left;font-size:.86rem;font-weight:700}.dg-row .dg-body{padding:0 14px 14px;display:none}.dg-row.open .dg-body{display:block}.dg-row.cur{border-color:#f5c518}';
   function css() { if ($('#dgCss')) return; var s = document.createElement('style'); s.id = 'dgCss'; s.textContent = CSS; document.head.appendChild(s); }
-  function inner(g) {
-    return '<div class="dg-goal"><b>This week\'s goal:</b> ' + E(g.goal) + '</div><ul class="dg-ul">' + g.b.map(function (x) { return '<li><span>' + md(x) + '</span></li>'; }).join('') + '</ul><div class="dg-try">🎯 <b>Try this:</b> ' + E(g.tryit) + '</div><div class="dg-src">Source: ' + E(g.src) + '</div>';
+  function inner(g, full) {
+    /* short by default: just the goal and the "try this" tip. "Read more" shows the full notes. */
+    var more = '<div class="dg-more" style="display:' + (full ? 'block' : 'none') + '"><ul class="dg-ul">' + g.b.map(function (x) { return '<li><span>' + md(x) + '</span></li>'; }).join('') + '</ul><div class="dg-src">Source: ' + E(g.src) + '</div></div>';
+    return '<div class="dg-goal"><b>This week:</b> ' + E(g.goal) + '</div><div class="dg-try">🎯 <b>Try this:</b> ' + E(g.tryit) + '</div>' + more;
+  }
+  function chime() {
+    /* the student portal's own booking chime when it is there, otherwise the block-booking one; always silent if sound is off */
+    try { if (window.sfxBooking) { window.sfxBooking(); return; } } catch (x) { }
+    try { if (window.DSQBlock && DSQBlock.sound) DSQBlock.sound('ok'); } catch (x) { }
   }
   function mount(sel) {
     css(); var el = typeof sel === 'string' ? $(sel) : sel; if (!el) return; var g = current(), unread = LS.get(key(g)) !== '1', wk = monday().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-    el.innerHTML = '<div class="dg-card"><div class="dg-top"><div class="dg-e">' + g.e + '</div><div style="min-width:0"><div class="dg-k">Weekly guide · week of ' + E(wk) + (unread ? '<span class="dg-new">NEW</span>' : '') + '</div><div class="dg-t">' + E(g.t) + '</div></div></div>' + inner(g) +
-      '<div class="dg-btns"><button class="dg-btn p" data-g="read">👍 Got it</button><button class="dg-btn" data-g="all">📚 All weekly guides</button><button class="dg-btn" data-g="ask">💬 Ask my instructor</button></div></div>';
+    if (!unread) { el.innerHTML = ''; return; }          // once read, the card is gone until next Monday's guide (all guides stay under "Weekly guides" in Learn)
+    el.innerHTML = '<div class="dg-card"><div class="dg-top"><div class="dg-e">' + g.e + '</div><div style="min-width:0"><div class="dg-k">Weekly guide · week of ' + E(wk) + '<span class="dg-new">NEW</span></div><div class="dg-t">' + E(g.t) + '</div></div></div>' + inner(g, false) +
+      '<div class="dg-btns"><button class="dg-btn p" data-g="read">👍 Got it</button><button class="dg-btn" data-g="more">Read more</button><button class="dg-btn" data-g="all">📚 All guides</button></div></div>';
     el.onclick = function (e) { var b = e.target.closest('[data-g]'); if (!b) return; var k = b.getAttribute('data-g');
-      if (k === 'read') { LS.set(key(g), '1'); try { if (window.DSQBlock && DSQBlock.sound) DSQBlock.sound('ok'); } catch (x) { } mount(el); }
-      else if (k === 'all') openAll();
-      else if (k === 'ask') { try { LS.set(key(g), '1'); if (window.switchTab) { window.switchTab('messages'); } } catch (x) { } } };
+      if (k === 'read') {
+        LS.set(key(g), '1'); chime();
+        var c = el.querySelector('.dg-card'); if (c) { c.style.transition = 'opacity .35s ease,transform .35s ease,max-height .45s ease,margin .45s ease,padding .45s ease'; c.style.maxHeight = c.offsetHeight + 'px'; c.style.overflow = 'hidden'; void c.offsetHeight; c.style.opacity = '0'; c.style.transform = 'translateY(-8px) scale(.98)'; c.style.maxHeight = '0'; c.style.marginBottom = '0'; c.style.paddingTop = '0'; c.style.paddingBottom = '0'; setTimeout(function () { el.innerHTML = ''; }, 480); } else el.innerHTML = '';
+      }
+      else if (k === 'more') { var m = el.querySelector('.dg-more'), open = m.style.display === 'none'; m.style.display = open ? 'block' : 'none'; b.textContent = open ? 'Show less' : 'Read more'; }
+      else if (k === 'all') openAll(); };
   }
   function openAll() {
     css(); var cur = current(), ov = document.createElement('div'); ov.className = 'dg-ov';

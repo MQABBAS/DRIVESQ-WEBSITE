@@ -22,7 +22,8 @@
     var g = c.createGain(); env(g, t, dur * 0.25, peak, dur * 0.75); s.connect(f); f.connect(g); g.connect(out()); s.start(t); s.stop(t + dur + 0.05);
   }
   function bell(c, fund, peak, dec, t) { var m = c.createGain(); m.connect(out()); [[1, 1], [2.756, 0.45], [5.404, 0.2]].forEach(function (p) { var o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(fund * p[0], t); g.gain.setValueAtTime(peak * p[1], t); g.gain.exponentialRampToValueAtTime(0.0001, t + dec * (1 / p[0] * 0.7 + 0.3)); o.connect(g); g.connect(m); o.start(t); o.stop(t + dec + 0.05); }); }
-  function buzz(pattern) { try { var H = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Haptics; if (H && H.impact) { H.impact({ style: pattern > 20 ? 'MEDIUM' : 'LIGHT' }); return; } if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) { } }
+  var _hap; function haptics() { if (_hap !== undefined) return _hap; try { var C = window.Capacitor; _hap = (C && C.isNativePlatform && C.isNativePlatform()) ? ((C.Plugins && C.Plugins.Haptics) || (C.registerPlugin ? C.registerPlugin('Haptics') : null)) : null; } catch (e) { _hap = null; } return _hap; }
+  function buzz(pattern) { try { var H = haptics(); if (H && H.impact) { H.impact({ style: pattern > 20 ? 'MEDIUM' : 'LIGHT' }); return; } if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) { } }
   var S = {
     on: on, count: 0,
     /* the first touch unlocks audio on iPhone */

@@ -176,7 +176,7 @@
         var done = card.querySelector('[data-step="4"]');
         done.innerHTML = '<div class="dsq-bc__done"><div class="tick">✓</div><div class="dsq-bc__q" style="margin-bottom:4px">Booking request sent!</div>' +
           '<div>Your reference</div><b class="ref">' + esc(d.ref) + '</b><p style="font-size:.88rem;color:#cfcfcf;margin:8px 0">The DriveSQ team will call or text ' + esc(phone) + ' shortly to match you with an instructor near ' + esc(st.pc) + '.</p>' +
-          '<a href="' + wa + '" target="_blank" rel="noopener" style="background:#25D366;color:#06260f">WhatsApp your reference</a><a href="/student.html" style="border:1px solid rgba(255,255,255,.25);color:#fff">See the free Student Portal</a></div>';
+          '<a href="' + wa + '" target="_blank" rel="noopener" style="background:#25D366;color:#06260f">WhatsApp your reference</a><a href="/student.html" style="border:1px solid rgba(255,255,255,.25);color:#fff">See the free Student Portal</a></div>' + (window.DSQBooking && window.DSQBooking.appCard ? window.DSQBooking.appCard() : '');
         step(4); card.querySelector('.dsq-bc__bar i').style.width = '100%';
         track('booking_ref', { ref: d.ref, via: 'bookcard' });
       });
