@@ -21,7 +21,7 @@ for (const [src, dst] of Object.entries(portals)) {
        .replace(/if\('serviceWorker' in navigator\)\{(\s*)navigator\.serviceWorker\.register\('\/(student|dashboard)-sw\.js'\)/g, "if(false&&'serviceWorker' in navigator){$1navigator.serviceWorker.register('/$2-sw.js')");   // service workers do not run in the app: it works from files inside the app
   // Inside the iPhone app there is no browser push: hide the website's "enable notifications" prompts (the website itself is not changed)
   h = h.replace(/<meta name="apple-itunes-app"[^>]*>/g, "").replace(/<script src="\/dsq-app-promo\.js[^"]*" defer><\/script>/g, "");   // the app does not promote itself to its own users
-  const appOnly = `<style id="app-only">#studentNotifBanner,#pushTopBanner,#pushEnableStrip{display:none!important}</style>`;
+  const appOnly = `<style id="app-only">#studentNotifBanner,#pushTopBanner,#pushEnableStrip,#installAppBlock,#homeInstallCard,#profileInstallCard,#homeDevicesNote{display:none!important}</style>`;
   const appOnlyJs = `<script id="app-only-js">document.addEventListener("DOMContentLoaded",function(){["enableNotifsBtn","dashEnableNotifBtn"].forEach(function(id){var b=document.getElementById(id);if(!b)return;var sec=b.closest(".profile-section");(sec||b).style.display="none";});});</script>`;
   h = h.replace("</head>", appOnly + "</head>").replace("</body>", appOnlyJs + '<script src="app-push.js"></script>' + "</body>");
   writeFileSync(join(www, dst), h);
