@@ -97,6 +97,17 @@ serve(async (req) => {
 
   try {
     const body = await req.json();
+    // Key check: asks Apple about a FAKE phone address. Apple checks the key first, so the answer shows whether the Apple key, Key ID and Team ID are right. Nothing is sent to anyone.
+    if (body && body.check_apns === true) {
+      const configured = apnsConfigured();
+      if (!configured) return new Response(JSON.stringify({ configured, verdict: "One or more of APNS_KEY_ID, APNS_TEAM_ID, APNS_KEY_P8 is missing." }), { headers: { ...CORS, "Content-Type": "application/json" } });
+      const r = await sendApns("0".repeat(64), { title: "check", body: "check" });
+      let verdict = "Unexpected answer from Apple.";
+      if (r.status === 400 && (r.reason === "BadDeviceToken" || r.reason === "DeviceTokenNotForTopic" || r.reason === "BadTopic")) verdict = "KEY OK: Apple accepted the key, Key ID and Team ID (it only rejected the fake phone address, as expected)." + (r.reason === "BadTopic" ? " But the app id (topic) is wrong." : "");
+      else if (r.status === 403) verdict = "KEY WRONG: Apple refused the key (" + (r.reason || "403") + "). Re-enter APNS_KEY_ID, APNS_TEAM_ID and APNS_KEY_P8 (the whole .p8 file).";
+      else if (r.status === 0) verdict = "KEY UNREADABLE: the .p8 text in APNS_KEY_P8 could not be used (" + r.reason + "). Paste the whole file, including the BEGIN and END lines.";
+      return new Response(JSON.stringify({ configured, status: r.status, reason: r.reason, verdict }), { headers: { ...CORS, "Content-Type": "application/json" } });
+    }
     const { title, body: msgBody, url, tag } = body;
     const ttl = clampTtl(body.ttl);
 

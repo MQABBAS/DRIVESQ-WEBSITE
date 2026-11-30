@@ -58,6 +58,7 @@ globalThis.fetch = async (url, init) => {
   const u = String(url);
   if (u.startsWith("https://api.push.apple.com/3/device/")) {
     const token = u.split("/").pop(); apnsCalls.push({ token, h: init.headers, body: JSON.parse(init.body) });
+    if (token === "0".repeat(64)) return new Response(JSON.stringify({ reason: globalThis.__fakeAnswer || "BadDeviceToken" }), { status: globalThis.__fakeStatus || 400 });
     if (token.startsWith("badkey")) return new Response(JSON.stringify({ reason: "InvalidProviderToken" }), { status: 403 });
     if (token.startsWith("dead")) return new Response(JSON.stringify({ reason: "Unregistered" }), { status: 410 });
     return new Response("", { status: 200 });
@@ -106,6 +107,18 @@ const web = () => { const sent = []; return { sent, setVapidDetails() {}, async 
   const h2 = load("send-push", { db: makeDb({ push_subscriptions: [{ instructor_id: "i1", endpoint: "https://push/ok", p256dh: "k", auth: "a" }], device_tokens: [] }), env: { VAPID_PRIVATE_KEY: "x" }, webpush: web() });
   const r2 = await (await h2(req({ instructor_id: "i1", title: "x", body: "y" }))).json();
   ok(r2.ios.configured === false, "and it says plainly when the Apple secrets are not set at all");
+}
+{ // the key check: no phone needed
+  const run = async (env, status, reason) => { globalThis.__fakeStatus = status; globalThis.__fakeAnswer = reason; const h = load("send-push", { db: makeDb({ push_subscriptions: [], device_tokens: [] }), env, webpush: web() }); return (await (await h(req({ check_apns: true }))).json()); };
+  let r = await run({ ...APPLE }, 400, "BadDeviceToken");
+  ok(r.configured === true && /^KEY OK/.test(r.verdict), "key check: Apple only rejects the fake phone -> \"" + r.verdict.slice(0, 40) + "…\"");
+  r = await run({ ...APPLE }, 403, "InvalidProviderToken");
+  ok(/^KEY WRONG/.test(r.verdict) && r.reason === "InvalidProviderToken", "key check: Apple refuses the key -> KEY WRONG");
+  r = await run({ VAPID_PRIVATE_KEY: "x" }, 400, "BadDeviceToken");
+  ok(r.configured === false && /missing/.test(r.verdict), "key check: secrets missing -> says so");
+  r = await run({ ...APPLE, APNS_KEY_P8: "not a key" }, 400, "BadDeviceToken");
+  ok(/^KEY UNREADABLE/.test(r.verdict), "key check: a mangled .p8 -> KEY UNREADABLE (" + r.verdict.slice(0, 60) + ")");
+  globalThis.__fakeStatus = undefined; globalThis.__fakeAnswer = undefined;
 }
 { // device table missing (SQL not run yet): still fine
   const tables = { push_subscriptions: [{ instructor_id: "i1", endpoint: "https://push/ok", p256dh: "k", auth: "a" }] };
