@@ -90,7 +90,7 @@
       if (bk && !r.is_paid && String(i.instructor_model || '').toLowerCase() === 'referral') { s.unpaid++; s.unpaidAmt += parseFloat(r.amount) || 0; }
     }); return s;
   }
-  var JOB = { working: ['⏳', 'Working on it', '#60a5fa'], pending_accept: ['📲', 'Waiting for a reply', '#a78bfa'], assigned: ['✅', 'Assigned', '#22c55e'], attention: ['🚨', 'Needs you', '#ef4444'], closed: ['•', 'Closed', '#94a3b8'] };
+  var JOB = { working: ['⏳', 'Working on it', '#60a5fa'], pending_accept: ['📲', 'Waiting for a reply', '#a78bfa'], assigned: ['✅', 'Assigned', '#22c55e'], attention: ['🚨', 'Needs you', '#ef4444'], retry: ['🔁', 'Trying again', '#60a5fa'], closed: ['•', 'Closed', '#94a3b8'] };
 
   /* ---------- pieces ---------- */
   function strip() {
@@ -108,7 +108,7 @@
   function kpis() {
     var jobs = DATA.jobs, cfg = DATA.cfg, since = cfg.since ? new Date(cfg.since).getTime() : 0, mon = monday(), d0 = dayStart();
     var waiting = DATA.waiting.filter(function (w) { return /\[WEB\]/i.test(w.notes || '') && new Date(w.created_at).getTime() >= since && !jobs.some(function (j) { return String(j.waiting_id) === String(w.id); }); }).length;
-    var offers = jobs.filter(function (j) { return j.state === 'pending_accept'; }).length, auto = DATA.refs.filter(isAuto), aToday = auto.filter(function (r) { return new Date(r.created_at).getTime() >= d0; }).length, aWeek = auto.filter(function (r) { return new Date(r.created_at).getTime() >= mon; }).length;
+    var offers = jobs.filter(function (j) { return j.state === 'pending_accept'; }).length, auto = DATA.refs.filter(isAuto), aToday = auto.filter(function (r) { return !r.is_cancelled && new Date(r.created_at).getTime() >= d0; }).length, aWeek = auto.filter(function (r) { return !r.is_cancelled && new Date(r.created_at).getTime() >= mon; }).length;   // a declined (cancelled) referral is not an assignment that stands
     var bookedWk = DATA.refs.filter(function (r) { return isBooked(r) && new Date(r.created_at).getTime() >= mon; }).length, old = auto.filter(function (r) { return Date.now() - new Date(r.created_at) > 7 * 864e5 && Date.now() - new Date(r.created_at) < 45 * 864e5 && !r.is_cancelled; }), conv = old.length ? Math.round(old.filter(isBooked).length / old.length * 100) : null;
     var k = function (n, t, s, col) { return '<div class="k"><span>' + t + '</span><b' + (col ? ' style="color:' + col + '"' : '') + '>' + n + '</b>' + (s ? '<small>' + s + '</small>' : '') + '</div>'; };
     return '<div class="kp">' + k(waiting, 'Waiting to be picked up', 'new website bookings', waiting ? '#60a5fa' : '') + k(offers, 'Offers awaiting reply', 'instructors asked', offers ? '#a78bfa' : '') + k(aToday, 'Auto-assigned today', aWeek + ' this week') + k(bookedWk, 'Students booked this week', 'confirmed (admin / instructor / student)', '#22c55e') + k(conv === null ? '–' : conv + '%', 'Turned into bookings', 'auto-assigned students older than a week') + k(DATA.att.length, 'Need your attention', '', DATA.att.length ? '#ef4444' : '#22c55e') + '</div>';
@@ -118,7 +118,7 @@
     return '<div class="cd"><h3>📋 Bookings being handled <span style="font-weight:500;font-size:.72rem;color:var(--txt4)">last 3 days</span>' + (rows.length ? '<button class="btn-s" style="font-size:.68rem;padding:1px 10px;margin-left:auto" title="Hide every finished or stuck row from this list" onclick="DSQHub.clearList()">🗑 Clear list</button>' : '') + '</h3>' + (rows.length ? '<div class="scroll"><table><thead><tr><th>Student</th><th>Status</th><th>Instructor</th><th>Since</th><th></th></tr></thead><tbody>' + rows.map(function (j) {
       var w = names[String(j.waiting_id)] || {}, st = JOB[j.state] || JOB.closed, i = ins[String(j.instructor_id)] || {}, note = String(j.note || '');
       return '<tr><td><b>' + E(w.student_name || 'Booking') + '</b><div style="font-size:.68rem;color:var(--txt4)">' + E(w.postcode || '') + '</div></td><td><span class="pill" style="color:' + st[2] + ';border-color:' + st[2] + '66">' + st[0] + ' ' + st[1] + '</span>' + (note ? '<div style="font-size:.66rem;color:var(--txt4);max-width:240px">' + E(note.slice(0, 110)) + '</div>' : '') + '</td><td>' + E(i.full_name || (j.instructor_id ? '…' : '–')) + (j.dist ? '<div style="font-size:.66rem;color:var(--txt4)">' + (Math.round(j.dist * 10) / 10) + ' mi</div>' : '') + '</td><td style="white-space:nowrap;color:var(--txt3)">' + ago(j.state === 'pending_accept' && j.expires_at ? j.expires_at : j.updated_at) + '</td><td style="text-align:right">' +
-        (j.state === 'attention' ? '<button class="btn-p" style="font-size:.68rem;padding:2px 10px" onclick="DSQHub.openBooking(\'' + j.waiting_id + '\')">Open</button> <button class="btn-s" style="font-size:.68rem;padding:2px 10px" onclick="DSQHub.retry(\'' + j.waiting_id + '\')">Retry</button>' : '') + ' <button class="btn-s" style="font-size:.68rem;padding:2px 9px" title="Remove this booking from the list (it will not be picked up again)" onclick="DSQHub.removeJob(\'' + j.id + '\')">✕ Remove</button></td></tr>';
+        (j.state === 'attention' ? '<button class="btn-p" style="font-size:.68rem;padding:2px 10px" onclick="DSQHub.openBooking(\'' + j.waiting_id + '\')">Open</button> <button class="btn-s" style="font-size:.68rem;padding:2px 10px" onclick="DSQHub.retry(\'' + j.waiting_id + '\')">Retry</button> <button class="btn-s" style="font-size:.68rem;padding:2px 10px" title="Forget who was already asked and start again from the beginning" onclick="DSQHub.retry(\'' + j.waiting_id + '\',true)">From scratch</button>' : '') + ' <button class="btn-s" style="font-size:.68rem;padding:2px 9px" title="Remove this booking from the list (it will not be picked up again)" onclick="DSQHub.removeJob(\'' + j.id + '\')">✕ Remove</button></td></tr>';
     }).join('') + '</tbody></table></div>' : '<div class="empty">Nothing in the queue. New website bookings appear here the moment they are picked up.</div>') + '</div>';
   }
   var ICON = function (x) { var s = (x.action || '') + ' ' + (x.summary || ''); return /attention|⚠️|failed/i.test(s) ? '🚨' : /assigned/i.test(s) ? '✅' : /offer|asked|WhatsApp/i.test(s) ? '📲' : /settings|turned/i.test(s) ? '⚙️' : '•'; };
@@ -489,8 +489,8 @@
   function esc(e) { if (e.key === 'Escape') close(); }
   function close() { var h = document.getElementById('aaHub'); if (h) h.remove(); document.body.style.overflow = ''; clearInterval(TIMER); document.removeEventListener('keydown', esc); try { window.refreshAutoAssignBtn(); } catch (e) { } }
   async function saveCfg(patch, msg) {
-    var c = await DSQAA.load(true); Object.assign(c, patch); var r = await SBc().from('growth_settings').upsert({ key: 'auto_assign_cfg', value: c, updated_at: new Date().toISOString() }, { onConflict: 'key' });
-    if (r.error) { toast('Not saved: ' + r.error.message, 'error', 6000); return false; } try { DSQLog.add(SBc(), { area: 'auto_assign', action: 'settings', summary: msg, role: 'admin', actor: 'Admin' }); } catch (e) { } return true;
+    var ok = await DSQAA.patchCfg(patch);   // fresh read, refuses if the read failed, conditional save (does not overwrite another admin's change)
+    if (!ok) return false; try { DSQLog.add(SBc(), { area: 'auto_assign', action: 'settings', summary: msg, role: 'admin', actor: 'Admin' }); } catch (e) { } return true;
   }
   async function toggle() {
     var c = DATA.cfg, turningOn = !c.enabled, warn = '';
@@ -568,7 +568,16 @@
     try { DSQLog.add(SBc(), { area: 'auto_assign', action: 'removed', summary: target.length + ' booking(s) cleared from the auto-assign list by admin', role: 'admin', actor: 'Admin' }); } catch (e) { }
     toast('Cleared ' + target.length + ' row' + (target.length === 1 ? '' : 's'), 'success', 2200); refresh(true);
   }
-  async function retry(wid) { try { await SBc().from('auto_assign_jobs').delete().eq('waiting_id', String(wid)); await SBc().from('admin_attention').update({ resolved: true, resolved_at: new Date().toISOString() }).eq('waiting_id', String(wid)).eq('resolved', false); } catch (e) { } toast('It will try this booking again on the next run.', 'success', 3500); refresh(true); }
+  /* keep the job (and its `tried` list) and ask the server to re-run it: deleting the row forgot who had declined and re-offered the same student to them. fresh=true also clears `tried`. */
+  async function retry(wid, fresh) {
+    var upd = { state: 'retry', updated_at: new Date().toISOString() }; if (fresh) { upd.tried = []; upd.attempt = 1; }
+    try {
+      var r = await SBc().from('auto_assign_jobs').update(upd).eq('waiting_id', String(wid)).select('id');
+      if (r.error) { toast('Could not retry: ' + r.error.message, 'error', 6000); return false; }
+      await SBc().from('admin_attention').update({ resolved: true, resolved_at: new Date().toISOString() }).eq('waiting_id', String(wid)).eq('resolved', false);
+    } catch (e) { toast('Could not retry: ' + (e && e.message), 'error', 6000); return false; }
+    toast(fresh ? 'It will start this booking again from scratch on the next run.' : 'It will try this booking again on the next run (anyone who already said no is skipped).', 'success', 3500); refresh(true); return true;
+  }
   function openBooking(wid) { close(); if (window.DSQAA) DSQAA.openBooking(wid, ''); }
   function tab(t) { TAB = t; refresh(true); }
   function ifilter(f) { IFILT = f; refresh(true); }

@@ -381,7 +381,7 @@ const asgn = {}; DB.referrals.forEach((r) => { asgn[r.student_phone] = (asgn[r.s
 ok(Object.values(asgn).every((n) => n === 1), "no student was assigned twice (max " + Math.max(0, ...Object.values(asgn)) + ")");
 const stuckW = DB.auto_assign_jobs.filter((j) => j.state === "working"); ok(stuckW.length === 0, "no job is left stuck working (" + stuckW.length + ")");
 const pendNoInstr = DB.auto_assign_jobs.filter((j) => j.state === "pending_accept" && !j.instructor_id); ok(pendNoInstr.length === 0, "every pending offer names an instructor");
-const fem = DB.referrals.filter((r) => /FEMALE INSTRUCTOR REQUESTED/.test((DB.waiting_list.find((w) => w.student_phone === r.student_phone) || {}).notes || "")); const maleToFem = fem.filter((r) => r.instructor_id !== "i2" && !/agreed to a male/.test((DB.waiting_list.find((w) => w.student_phone === r.student_phone) || {}).notes || ""));
+const fem = DB.referrals.filter((r) => /FEMALE INSTRUCTOR REQUESTED/.test((DB.waiting_list.find((w) => w.student_phone === r.student_phone && w.student_name === r.student_name) || {}).notes || "")); const maleToFem = fem.filter((r) => r.instructor_id !== "i2" && !/agreed to a male/.test((DB.waiting_list.find((w) => w.student_phone === r.student_phone && w.student_name === r.student_name) || {}).notes || ""));
 ok(maleToFem.length === 0, "nobody who asked for a woman was given a man without agreeing (" + maleToFem.length + ")");
 const perDay = {}; DB.referrals.forEach((r) => { perDay[r.instructor_id] = (perDay[r.instructor_id] || 0) + 1; }); console.log("   given per instructor:", JSON.stringify(perDay), "| jobs:", DB.auto_assign_jobs.length, "| states:", JSON.stringify(DB.auto_assign_jobs.reduce((a, j) => (a[j.state] = (a[j.state] || 0) + 1, a), {})));
 
@@ -846,7 +846,7 @@ const readBookingTest = (w) => ({ addr: ((String(w.notes).match(/(?:^|\n)\s*Addr
     r = await act("447910000005", "asdfgh", lab("unclear", "normal", 0.9, "gibberish"));
     ok(!r.chat && /could not tell what they meant/.test(r.att), "unclear: handed to you");
     r = await act("447910000006", "is this a scam? are you real?", lab("faq", "normal", 0.92, "asks if the school is genuine"), say("We are a real driving school in Greater Manchester."));
-    ok(r.chat && !/Abusive/.test(r.att) && /We are a real/.test(r.said), "'is this a scam?' is a question, not abuse (the keyword rule is overruled by Claude)");
+    ok(!r.chat && !/Abusive/.test(r.att) && /member of our team/.test(r.said) && /serious word was found/.test(r.att), "'is this a scam?' is a question, not abuse: but a serious keyword hit is never left to the chat: handed to a person (hardening: Claude may not downgrade a keyword hit)");
     r = await act("447910000007", "you useless idiots", lab("abuse", "normal", 0.97, "insults"));
     ok(r.said === "" && /Abusive/.test(r.att), "real abuse: no reply, alert only");
     r = await act("447910000008", "can I cancel tomorrow's lesson", lab("cancel_change", "time_sensitive", 0.93, "cancel tomorrow"));

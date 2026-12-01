@@ -6390,6 +6390,56 @@ function adminDeleteStudentFromDetail(){
   adminDeleteStudent(true);
 }
 
+/* When a student moves to another instructor, everything that belongs to the STUDENT follows them; everything that belongs to the old instructor's calendar and
+   finances stays. Moves: student_accounts.instructor_id, student_messages.instructor_id and student_progress.instructor_id (by student_account_id, so chat and unread
+   badges follow the student), the student_followups link. Removes from the old instructor: the student_requests row, the "New Student Assigned" notifications
+   (dismissed), pending check-ins (closed). Waiting-list assigned_instructor_id follows. NOT moved: lessons and lesson_confirmations (they are the old instructor's
+   calendar/finance records). Every write checks {error} (supabase-js does not throw). Returns {errs:[...],accIds:[...]}.
+   o = {oldInstrId,newInstrId,accId,phone,name,refId,keepRef,keepReqId} (keepRef = the same referral row continues with the new instructor) */
+function _phoneVariants(p){const n=normalizePhone(String(p||''));if(!n)return[];const out=new Set([n,String(p||'').trim()]);if(/^0\d{9,10}$/.test(n)){out.add('+44'+n.slice(1));out.add('44'+n.slice(1));}return[...out].filter(Boolean);}
+async function _moveStudentLinks(o){
+  const errs=[],old=o.oldInstrId||null,nw=o.newInstrId,ts=new Date().toISOString();
+  const chk=(res,what)=>{if(res&&res.error&&res.error.code!=='23505'){errs.push(what+': '+(res.error.message||res.error));console.warn('moveStudentLinks '+what,res.error.message||res.error);}return res||{};};
+  const l10=v=>String(v||'').replace(/\D/g,'').slice(-10);
+  const p10=l10(o.phone),nm=String(o.name||'').trim().toLowerCase();
+  const same=x=>!!x&&((p10&&l10(x.student_phone||x.phone)===p10)||(nm&&String(x.student_name||x.full_name||x.name||'').trim().toLowerCase()===nm));
+  if(!nw)return{errs:['no new instructor'],accIds:[]};
+  // 1. the student's portal account(s): reuse and move (never create a second one)
+  let accIds=o.accId?[o.accId]:[];
+  if(!accIds.length){
+    let rows=[];
+    if(old){const r=chk(await sb.from('student_accounts').select('id,phone,full_name,instructor_id').eq('instructor_id',old),'account lookup');rows=(r.data||[]).filter(same);}
+    if(!rows.length&&_phoneVariants(o.phone).length){const r=chk(await sb.from('student_accounts').select('id,phone,full_name,instructor_id').in('phone',_phoneVariants(o.phone)),'account lookup by phone');rows=r.data||[];}
+    accIds=rows.map(a=>a.id);
+  }
+  if(accIds.length){
+    chk(await sb.from('student_accounts').update({instructor_id:nw,updated_at:ts}).in('id',accIds),'student_accounts');
+    let q=sb.from('student_messages').update({instructor_id:nw}).in('student_account_id',accIds);if(old)q=q.eq('instructor_id',old);chk(await q,'student_messages');
+    q=sb.from('student_progress').update({instructor_id:nw}).in('student_account_id',accIds);if(old)q=q.eq('instructor_id',old);chk(await q,'student_progress');
+  }
+  if(old){
+    // 2. check-ins: the same referral continuing -> follow the new instructor; otherwise close the old instructor's pending ones
+    if(o.keepRef&&o.refId){chk(await sb.from('student_followups').update({instructor_id:nw,updated_at:ts}).eq('referral_id',String(o.refId)),'student_followups');}
+    else{
+      const r=chk(await sb.from('student_followups').select('id,referral_id,student_name,student_phone,state').eq('instructor_id',String(old)),'followups lookup');
+      const ids=(r.data||[]).filter(f=>!/^(done|closed)$/.test(f.state||'')&&(same(f)||(o.refId&&String(f.referral_id)===String(o.refId)))).map(f=>f.id);
+      if(ids.length)chk(await sb.from('student_followups').update({state:'closed',result:'student moved to another instructor',updated_at:ts}).in('id',ids),'student_followups close');
+    }
+    // 3. the old instructor's request row and "New Student Assigned" notifications
+    const rq=chk(await sb.from('student_requests').select('id,student_name,student_phone,status').eq('instructor_id',old),'requests lookup');
+    const rids=(rq.data||[]).filter(x=>same(x)&&x.id!==o.keepReqId).map(x=>x.id);
+    if(rids.length){const d=await sb.from('student_requests').delete().in('id',rids);if(d&&d.error)chk(await sb.from('student_requests').update({status:'cancelled',responded_at:ts}).in('id',rids),'student_requests');}
+    const am=chk(await sb.from('admin_messages').select('id,subject').eq('instructor_id',old),'notifications lookup');
+    const mids=(am.data||[]).filter(m=>/New Student Assigned|Student Reassigned To You/i.test(m.subject||'')&&nm&&String(m.subject||'').toLowerCase().indexOf(nm)>=0).map(m=>m.id);
+    if(mids.length)chk(await sb.from('admin_messages').update({dismissed:true,is_read:true}).in('id',mids),'admin_messages dismiss');
+    // 4. the waiting-list booking points at the new instructor
+    const wl=chk(await sb.from('waiting_list').select('id,student_name,student_phone').eq('assigned_instructor_id',old).eq('status','assigned'),'waiting_list lookup');
+    const wids=(wl.data||[]).filter(same).map(x=>x.id);
+    if(wids.length)chk(await sb.from('waiting_list').update({assigned_instructor_id:nw}).in('id',wids),'waiting_list');
+  }
+  return{errs,accIds};
+}
+
 /* Move an existing student (profile, progress, portal account) to another instructor.
    overrides: optional {phone,address,lesson_type,notes} edited in Find & Assign. */
 async function _adminMoveStudent(s,picked,reason,overrides){
@@ -6440,27 +6490,39 @@ async function _adminMoveStudent(s,picked,reason,overrides){
     const{error:deleteErr}=await sb.from('student_profiles').delete().eq('id',existingProfile.id);
     if(deleteErr)throw new Error('Delete old row failed: '+deleteErr.message);
 
-    // Step 5: Update student_accounts.instructor_id
-    if(s.accId){
-      await sb.from('student_accounts').update({instructor_id:picked}).eq('id',s.accId).catch(()=>{});
-    } else if(s.phone){
-      const normPhone=normalizePhone(s.phone);
-      if(normPhone){
-        await sb.from('student_accounts').update({instructor_id:picked}).eq('phone',normPhone).catch(()=>{});
+    // Step 5: move everything that belongs to the student (account, chat, progress links, check-ins, old requests/notifications)
+    const _mv=await _moveStudentLinks({oldInstrId:s.instrId,newInstrId:picked,accId:s.accId,phone:(overrides&&overrides.phone)||s.phone,name:s.name});
+    // Step 5b: the referral fee. Unpaid -> follows the student. Paid -> the old record is cancelled (so it stops counting for the old instructor) and a fresh unpaid one is raised for the new instructor
+    try{
+      const _refs=(_refData&&_refData.length?_refData:((await sb.from('referrals').select('*').eq('instructor_id',s.instrId)).data||[])).filter(r=>r.instructor_id===s.instrId&&!r.is_cancelled&&!r.is_credit&&(String(r.student_name||'').trim().toLowerCase()===String(s.name||'').trim().toLowerCase()));
+      const _stamp='Moved to '+newInstr.full_name+' on '+new Date().toLocaleDateString('en-GB');
+      for(const r of _refs){
+        if(r.is_paid){
+          const u={is_cancelled:true,admin_notes:[r.admin_notes||'',_stamp+' (fee was already paid; a new unpaid referral was raised for '+newInstr.full_name+')'].filter(Boolean).join('\n')};
+          const{error:e1}=await sb.from('referrals').update(u).eq('id',r.id);if(e1){_mv.errs.push('referral cancel: '+e1.message);continue;}Object.assign(r,u);
+          const{data:nr,error:e2}=await sb.from('referrals').insert([{instructor_id:picked,student_name:r.student_name,student_phone:r.student_phone||null,amount:r.amount||0,is_paid:false,paid_at:null,is_cancelled:false,is_credit:false,credit_fulfilled:false,notes:['Moved from '+(oldInstr?oldInstr.full_name:'previous instructor'),r.notes||''].filter(Boolean).join('\n'),created_at:new Date().toISOString()}]).select().maybeSingle();
+          if(e2)_mv.errs.push('referral create: '+e2.message);else if(nr&&_refData)_refData.unshift(nr);
+        }else{
+          const u={instructor_id:picked,admin_notes:[r.admin_notes||'',_stamp].filter(Boolean).join('\n')};
+          const{error:e1}=await sb.from('referrals').update(u).eq('id',r.id);if(e1)_mv.errs.push('referral move: '+e1.message);else{Object.assign(r,u);try{await sb.from('student_followups').update({instructor_id:picked}).eq('referral_id',String(r.id));}catch(e){}}
+        }
       }
-    }
+      if(_refs.length){try{_buildUnpaidRefIndex();}catch(e){}}
+    }catch(e){_mv.errs.push('referrals: '+(e&&e.message||e));}
+    if(_mv.errs.length)showToast('Student moved, but some links could not be updated: '+_mv.errs.slice(0,3).join('; '),'warn',9000);
 
     // Step 6: Notify old instructor
     if(oldInstr){
       const msg=`🔄 REASSIGNMENT NOTICE\n\nStudent: ${s.name}\nReassigned to: ${newInstr.full_name}${reason?'\nReason: '+reason:''}\n\nThis student has been moved to a different instructor and is no longer on your roster.`;
-      await sb.from('admin_messages').insert([{
+      const{error:_nErr}=await sb.from('admin_messages').insert([{
         instructor_id:oldInstr.id,
-        message:msg,
-        subject:'Student Reassigned',
-        type:'reassignment',
-        read:false,
+        subject:'👤 Student Reassigned Away: '+s.name,
+        message_type:'general',
+        body:msg,
+        is_read:false,dismissed:false,
         created_at:new Date().toISOString()
-      }]).catch(()=>{});
+      }]);
+      if(_nErr){console.warn('old instructor notice failed',_nErr.message);showToast('Student moved, but the notice to '+oldInstr.full_name+' could not be saved: '+_nErr.message,'warn',7000);}
     }
 
     // Step 7: Tell the new instructor
@@ -7074,7 +7136,7 @@ async function confirmCreateStudent(){
   // Update in-memory _weekAssigned so no-jobs alert refreshes on next Find tab visit
   if(instrId){const _csInstr=allInstrs.find(i=>i.id===instrId);if(_csInstr)_csInstr._weekAssigned=(_csInstr._weekAssigned||0)+1;}
   // Finish any reassignment (request / referral) this came from
-  if(instrId)_finishReassign(instrId);
+  if(instrId)_finishReassign(instrId,null,{phone});
   // If this student came from a website booking or the waiting list, mark it assigned + show WhatsApp prompts
   const _wasWb=!!window._pendingWbId;
   const wbId=instrId?await _finishWaitlist(instrId,{addr,postcode:extractPostcode(addr)||((notes||'').match(/Postcode:\s*([^\n]+)/i)||[])[1]||''}):null;
@@ -9507,6 +9569,38 @@ function openAssignModal(instrId,instrName,instrPhone){
   } else if(stuSec){stuSec.style.display='none';}
   openModal('assignModal');
 }
+/* Re-read the booking and its auto-assign job at confirm time (the engine may have acted since the screen was opened). Returns {ok,wlStatus,job}. */
+async function _assignPreflight(wlId,isMove){
+  const out={ok:true,wlStatus:null,job:null};
+  if(!wlId)return out;
+  try{
+    const w=await sb.from('waiting_list').select('status,assigned_instructor_id').eq('id',wlId).maybeSingle();
+    if(!w.error&&w.data)out.wlStatus=w.data.status;
+    const j=await sb.from('auto_assign_jobs').select('state,instructor_id').eq('waiting_id',String(wlId)).maybeSingle();
+    if(!j.error&&j.data)out.job=j.data;
+  }catch(e){console.warn('assign preflight',e);}
+  const nm=id=>((window.allInstrs||[]).find(i=>String(i.id)===String(id))||{}).full_name||'an instructor';
+  const msgs=[];
+  if(out.wlStatus&&out.wlStatus!=='waiting'&&!(isMove&&out.wlStatus==='assigned'))msgs.push('This booking is no longer waiting (it is now "'+out.wlStatus+'"'+(out.wlStatus==='assigned'?' - it may already have been given to someone, possibly by auto-assign':'')+').');
+  if(out.job&&/^(pending_accept|working)$/.test(out.job.state))msgs.push('Auto-assign is working on this booking right now ('+(out.job.state==='pending_accept'?'it has offered it to '+nm(out.job.instructor_id)+' and is waiting for a reply':'it is being handled')+'). Assigning it by hand will stop auto-assign.');
+  if(msgs.length&&!confirm(msgs.join('\n\n')+'\n\nAssign it anyway?'))out.ok=false;
+  return out;
+}
+/* final waiting-list update after a manual assign: conditional on the status we saw (so we never overwrite a booking the engine just changed), then close the auto-assign job and resolve the attention rows so the red badge / offer counters are not left stale */
+async function _wlMarkAssigned(id,instrId,prevStatus){
+  const want=prevStatus||'waiting';
+  const upd=(withInstr)=>sb.from('waiting_list').update(withInstr?{status:'assigned',assigned_instructor_id:instrId}:{status:'assigned'}).eq('id',id).eq('status',want).select('id');
+  let res=await upd(true);
+  if(res&&res.error&&/assigned_instructor_id/.test(res.error.message||''))res=await upd(false);
+  if(res&&res.error){showToast('Booking not marked assigned: '+res.error.message,'error',6000);return false;}
+  if(!res||!res.data||!res.data.length){showToast('The booking changed while you were assigning (it is no longer "'+want+'"), so it was left as it is. Check the Waiting list.','warn',8000);return false;}
+  try{const e=(window._webBookingsData||[]).find(x=>String(x.id)===String(id));if(e){e.status='assigned';e.assigned_instructor_id=instrId;}}catch(e){}
+  const ts=new Date().toISOString();
+  try{const r=await sb.from('auto_assign_jobs').update({state:'closed',updated_at:ts,note:'Assigned manually by admin'}).eq('waiting_id',String(id));if(r&&r.error)console.warn('close job',r.error.message);}catch(e){}
+  try{const r=await sb.from('admin_attention').update({resolved:true,resolved_at:ts,updated_at:ts}).eq('waiting_id',String(id)).eq('resolved',false);if(r&&r.error)console.warn('resolve attention',r.error.message);}catch(e){}
+  try{if(window.DSQAA&&DSQAA.refresh)DSQAA.refresh();}catch(e){}
+  return true;
+}
 async function confirmAssign(){
   const instrId=document.getElementById('assign-instr-id').value;
   const instrName=document.getElementById('assign-instr-name').value;
@@ -9528,10 +9622,30 @@ async function confirmAssign(){
   const btn=document.querySelector('#assignModal .btn-p');
   if(btn){btn.disabled=true;btn.innerHTML='<i class="bi bi-hourglass-split me-1"></i>Assigning…';}
 
-  // 1. Try creating student_accounts (best effort — non-fatal)
+  // 0. Re-read the booking and the auto-assign job right now; warn if the engine is working on it or it has changed
+  const _pre=await _assignPreflight(window._waitlistIdToAssign||window._pendingWbId||null,!!(_reassignContext&&_reassignContext.refId));
+  if(!_pre.ok){if(btn){btn.disabled=false;btn.innerHTML='<i class="bi bi-check-lg me-1"></i>Assign Student';}return;}
+
+  // 1. Student portal account: REUSE the one that already exists for this phone (moving it to this instructor) — never a second account for the same student
   let accId=null;
   const _aCode='STU'+(Date.now().toString(36)).toUpperCase().slice(-5);
   try{
+    const _pv=_phoneVariants(s.phone);
+    if(_pv.length){
+      const{data:_ex,error:_exErr}=await sb.from('student_accounts').select('id,instructor_id,last_login,created_at').in('phone',_pv);
+      if(_exErr)console.warn('account lookup:',_exErr.message);
+      const _best=(_ex||[]).sort((a,b)=>String(b.last_login||'').localeCompare(String(a.last_login||''))||String(b.created_at||'').localeCompare(String(a.created_at||'')))[0];
+      if(_best){
+        accId=_best.id;
+        if(String(_best.instructor_id)!==String(instrId)){
+          const{error:_mvErr}=await sb.from('student_accounts').update({instructor_id:instrId,updated_at:new Date().toISOString()}).eq('id',_best.id);
+          if(_mvErr){console.warn('account move:',_mvErr.message);showToast('Could not move the existing student account: '+_mvErr.message,'warn',6000);}
+        }
+      }
+    }
+  }catch(e){console.warn('student_accounts reuse exception:',e);}
+  try{
+    if(!accId){
     const{data:accData,error:accErr}=await sb.from('student_accounts').insert([{
       full_name:s.name,phone:s.phone||null,email:s.email||null,
       address:_pickup||null,instructor_id:instrId,
@@ -9540,6 +9654,7 @@ async function confirmAssign(){
     }]).select('id').maybeSingle();
     if(!accErr&&accData)accId=accData.id;
     else if(accErr)console.warn('student_accounts (non-fatal):',accErr.message);
+    }
   }catch(e){console.warn('student_accounts exception:',e);}
 
   // 2. Add to instructor roster (student_profiles) — CRITICAL, try 3 fallbacks
@@ -9627,7 +9742,7 @@ async function confirmAssign(){
   // If this assignment came from a waiting list / web booking entry, mark it assigned
   const _wlId=window._waitlistIdToAssign||window._pendingWbId||null;
   if(_wlId){
-    try{await updateWaitlistStatus(_wlId,'assigned',instrId);}catch(e){try{await sb.from('waiting_list').update({status:'assigned'}).eq('id',_wlId);}catch(x){}}
+    let _wlDone=false;try{_wlDone=await _wlMarkAssigned(_wlId,instrId,_pre.wlStatus);}catch(e){console.warn('waiting_list mark assigned',e);}
     try{renderWebBookings();}catch(e){}
     try{
       const _wlUpd={};if(_pickup)_wlUpd.area=_pickup;if(s.postcode)_wlUpd.postcode=s.postcode;
@@ -9644,7 +9759,7 @@ async function confirmAssign(){
   }
 
   // If this assignment came from a reassign flow, finalize: update request + notify old instructor
-  _finishReassign(instrId);
+  _finishReassign(instrId,accId,s);
 
   // 6. Offer WhatsApp to student
   if(s.phone){
@@ -9679,40 +9794,40 @@ function showAssignCard(title,links){
   document.body.appendChild(c);setTimeout(()=>{if(c.parentNode)c.remove();},90000);
 }
 // Finish a reassignment (from a declined request, a referral or a student) once the new instructor is chosen
-function _finishReassign(instrId){
+function _finishReassign(instrId,accId,stu){
   if(!_reassignContext)return;
   const{reqId,oldInstrId,name:rName,refId:_oldRefId}=_reassignContext;
   _reassignContext=null;
+  const _warn=m=>{console.warn('finishReassign',m);try{showToast('Student moved, but: '+m,'warn',8000);}catch(e){}};
   if(_oldRefId){
     const _old=(_refData||[]).find(x=>x.id===_oldRefId);
     const _newName=(allInstrs.find(i=>i.id===instrId)||{}).full_name||'new instructor';
     const _stamp='Reassigned to '+_newName+' on '+new Date().toLocaleDateString('en-GB');
     if(_old&&_old.is_paid){
-      // the fee was paid — keep the record for the money, but mark it moved
-      const _upd={admin_notes:[(_old&&_old.admin_notes)||'',_stamp].filter(Boolean).join('\n')};
-      sb.from('referrals').update(_upd).eq('id',_oldRefId).then(()=>{Object.assign(_old,_upd);try{_buildUnpaidRefIndex();}catch(e){}}).catch(()=>{});
+      // the fee was paid — keep the record for the money, but cancel it so it stops counting for the old instructor (the new assignment has its own referral)
+      const _upd={is_cancelled:true,admin_notes:[(_old&&_old.admin_notes)||'',_stamp+' (fee was paid; cancelled here, new referral raised for '+_newName+')'].filter(Boolean).join('\n')};
+      sb.from('referrals').update(_upd).eq('id',_oldRefId).then(res=>{if(res&&res.error)return _warn('old referral not cancelled: '+res.error.message);Object.assign(_old,_upd);try{_buildUnpaidRefIndex();renderReferrals();}catch(e){}}).catch(e=>_warn('old referral: '+(e&&e.message)));
     }else{
       // unpaid — remove the student from the old instructor's referrals completely
       sb.from('referrals').delete().eq('id',_oldRefId).then(res=>{
-        if(res&&res.error){const _upd={is_cancelled:true,admin_notes:[(_old&&_old.admin_notes)||'',_stamp].filter(Boolean).join('\n')};return sb.from('referrals').update(_upd).eq('id',_oldRefId).then(()=>{if(_old)Object.assign(_old,_upd);});}
+        if(res&&res.error){const _upd={is_cancelled:true,admin_notes:[(_old&&_old.admin_notes)||'',_stamp].filter(Boolean).join('\n')};return sb.from('referrals').update(_upd).eq('id',_oldRefId).then(r2=>{if(r2&&r2.error)_warn('old referral not removed: '+r2.error.message);else if(_old)Object.assign(_old,_upd);});}
         _refData=(_refData||[]).filter(x=>x.id!==_oldRefId);
-      }).then(()=>{try{_buildUnpaidRefIndex();renderReferrals();}catch(e){}}).catch(()=>{});
+      }).then(()=>{try{_buildUnpaidRefIndex();renderReferrals();}catch(e){}}).catch(e=>_warn('old referral: '+(e&&e.message)));
     }
   }
-  // take the student off the old instructor completely: their roster profile goes, their account moves to the new instructor
+  // take the student off the old instructor completely: their roster profile goes; account, chat, progress, check-ins, requests and notifications are moved/closed by _moveStudentLinks
   if(oldInstrId&&oldInstrId!==instrId&&rName){
     sb.from('student_profiles').delete().eq('instructor_id',oldInstrId).ilike('name',rName).then(res=>{
-      if(res&&res.error)return sb.from('student_profiles').update({status:'removed'}).eq('instructor_id',oldInstrId).ilike('name',rName);
+      if(res&&res.error)return sb.from('student_profiles').update({status:'removed'}).eq('instructor_id',oldInstrId).ilike('name',rName).then(r2=>{if(r2&&r2.error)_warn('old roster row not removed: '+r2.error.message);});
     }).catch(()=>{});
-    sb.from('student_accounts').update({instructor_id:instrId,status:'active',updated_at:new Date().toISOString()}).eq('instructor_id',oldInstrId).ilike('full_name',rName).then(()=>{}).catch(()=>{});
+    _moveStudentLinks({oldInstrId,newInstrId:instrId,accId:accId||null,phone:stu&&stu.phone,name:rName,refId:_oldRefId,keepReqId:reqId}).then(r=>{if(r.errs.length)_warn(r.errs.slice(0,3).join('; '));}).catch(e=>_warn(e&&e.message));
   }
   if(reqId)sb.from('student_requests').update({instructor_id:instrId,status:'pending',responded_at:null}).eq('id',reqId).then(()=>{}).catch(()=>{});
   if(oldInstrId&&oldInstrId!==instrId){
-    sb.from('student_profiles').update({status:'inactive'}).eq('instructor_id',oldInstrId).ilike('name',rName).then(()=>{}).catch(()=>{});
     const oldInstr=allInstrs.find(i=>i.id===oldInstrId);
     if(oldInstr){
       const _oldMsg=`Hi ${oldInstr.full_name},\n\nPlease be aware that ${rName} has been reassigned to a different instructor by the admin team. They will no longer appear in your active student list.\n\n— DriveSQ Admin`;
-      sb.from('admin_messages').insert([{instructor_id:oldInstrId,subject:'👤 Student Reassigned Away: '+rName,body:_oldMsg,message_type:'general',is_read:false,dismissed:false,created_at:new Date().toISOString()}]).then(()=>{}).catch(()=>{});
+      sb.from('admin_messages').insert([{instructor_id:oldInstrId,subject:'👤 Student Reassigned Away: '+rName,body:_oldMsg,message_type:'general',is_read:false,dismissed:false,created_at:new Date().toISOString()}]).then(res=>{if(res&&res.error)_warn('notice to '+oldInstr.full_name+' not saved: '+res.error.message);}).catch(()=>{});
       try{sendPushToInstructor(oldInstrId,oldInstr.full_name,'Student reassigned: '+rName,rName+' has moved to another instructor.','/dashboard.html');}catch(e){}
     }
   }
@@ -10381,17 +10496,25 @@ function showBroadcastMsg(type,msg){
 /* ══ TOAST ══ */
 let _tt;
 const _toastIcons={success:'✅',error:'❌',warn:'⚠️',info:'ℹ️',''  :'📋'};
-function showToast(msg,type=''){
+function showToast(msg,type='',duration){
   const t=document.getElementById('toast');
   const icon=document.getElementById('toastIcon');
   const msgEl=document.getElementById('toastMsg');
   if(icon)icon.textContent=_toastIcons[type]||'';
-  if(msgEl)msgEl.textContent=msg;else t.textContent=msg;
+  /* callers sometimes pass a leading Bootstrap icon as markup (<i class="bi bi-x me-1"></i>text): render that one icon safely, everything else is plain text */
+  let text=String(msg==null?'':msg),iconCls='';
+  const im=text.match(/^\s*<i class="(bi[\w\- ]*)"[^>]*>\s*<\/i>\s*/);
+  if(im){iconCls=im[1];text=text.slice(im[0].length);}
+  const host=msgEl||t;
+  host.textContent='';
+  if(iconCls){const ie=document.createElement('i');ie.className=iconCls;host.appendChild(ie);}
+  host.appendChild(document.createTextNode(text));
   t.className='dsq-toast'+(type?' '+type:'');
   clearTimeout(_tt);
   t.classList.remove('show');
   requestAnimationFrame(()=>requestAnimationFrame(()=>t.classList.add('show')));
-  _tt=setTimeout(()=>t.classList.remove('show'),4000);
+  const ms=(typeof duration==='number'&&isFinite(duration)&&duration>0)?duration:4000;
+  _tt=setTimeout(()=>t.classList.remove('show'),ms);
 }
 
 /* ══ CONFIRM MODAL ══ */
@@ -11572,7 +11695,8 @@ async function openWebBookingsPanel(){
 /* ── Autopilot (server-side auto-assign of waiting bookings to the closest instructor) ──
    Stored in app_settings.autopilot_enabled and read by the whatsapp-webhook function. Admin shows it and lets you switch it off. */
 async function getAutoAssign(){
-  try{const r=await sb.from('app_settings').select('value').eq('key','autopilot_enabled').maybeSingle();const v=r.data&&r.data.value;return v===true||v==='true';}catch(e){return null;}
+  /* true / false only when the row was really read; an error or a blocked/missing row (RLS returns nothing) is UNKNOWN (null), never "off" */
+  try{const r=await sb.from('app_settings').select('value').eq('key','autopilot_enabled').maybeSingle();if(r.error||!r.data)return null;const v=r.data.value;return v===true||v==='true';}catch(e){return null;}
 }
 async function refreshAutoAssignBtn(){
   const b=document.getElementById('wbAutoBtn');if(!b)return;
@@ -11588,8 +11712,9 @@ async function toggleAutoAssign(){
   if(on&&!confirm('Switch auto-assign OFF?\n\nNew website and WhatsApp bookings will then wait for you to assign them with Find & Assign. Nothing is assigned automatically.'))return;
   if(!on&&!confirm('Switch auto-assign ON?\n\nThe server will give waiting bookings to the closest instructor by itself, without you choosing.'))return;
   const v=on?'false':'true';
-  let r=await sb.from('app_settings').update({value:v,updated_at:new Date().toISOString()}).eq('key','autopilot_enabled');
+  let r=await sb.from('app_settings').update({value:v,updated_at:new Date().toISOString()}).eq('key','autopilot_enabled').select('key');
   if(r.error){showToast('Could not change it: '+r.error.message+' — in Supabase → Table editor → app_settings set autopilot_enabled to false.','error',10000);return;}
+  if(!r.data||!r.data.length){showToast('Nothing was changed: the setting row was not found or this login may not change it. In Supabase → Table editor → app_settings set autopilot_enabled yourself.','error',10000);refreshAutoAssignBtn();return;}
   const chk=await getAutoAssign();
   if(chk!==(v==='true')){showToast('The database refused the change (permissions). In Supabase → Table editor → app_settings, set autopilot_enabled to false.','error',10000);refreshAutoAssignBtn();return;}
   showToast(v==='true'?'Auto-assign is ON':'✅ Auto-assign is OFF — only you assign students now','success',5000);
@@ -11628,7 +11753,7 @@ function renderWebBookings(){
     const _ph10=String(r.student_phone||'').replace(/\D/g,'').slice(-10),_nm=String(r.student_name||'').trim().toLowerCase();
     const _refFor=_isAssigned&&!(r.assigned_instructor_id||r.instructor_id)?(_refData||[]).filter(x=>!x.is_cancelled&&((_ph10&&String(x.student_phone||'').replace(/\D/g,'').slice(-10)===_ph10)||(_nm&&String(x.student_name||'').trim().toLowerCase()===_nm))).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))[0]:null;
     const _aIns=_isAssigned?(allInstrs||[]).find(i=>i.id===(r.assigned_instructor_id||r.instructor_id||(_refFor&&_refFor.instructor_id))):null;
-    const _aaN=_isAssigned?((r.notes||'').match(/Auto-assigned to ([^\n(]+?) \([^)]*\) — (waiting for [^\n]+ to accept|details sent directly to [^\n]+|[^\n]+ accepted)/)||[]):[],_aaLbl=_aaN[1]?(/accepted$/.test(_aaN[2])?'🤖 Auto-assigned to '+_aaN[1].trim()+', who has accepted':/^details sent directly/.test(_aaN[2])?'🤖 Auto-assigned to '+_aaN[1].trim()+' (details sent straight away, no Accept needed)':'🤖 Auto-assigned to '+_aaN[1].trim()+' ('+_aaN[2]+')'):'';
+    const _aaN=_isAssigned?_aaPickNote(r.notes,_aIns&&_aIns.name,!!r.assigned_instructor_id):[],_aaLbl=_aaN[1]?(/accepted$/.test(_aaN[2])?'🤖 Auto-assigned to '+_aaN[1].trim()+', who has accepted':/^details sent directly/.test(_aaN[2])?'🤖 Auto-assigned to '+_aaN[1].trim()+' (details sent straight away, no Accept needed)':'🤖 Auto-assigned to '+_aaN[1].trim()+' ('+_aaN[2]+')'):'';
     const _chan=/\[WHATSAPP\]/i.test(r.notes||'')?['WhatsApp','#25d366','bi-whatsapp']:/\[CALL\]/i.test(r.notes||'')?['Phone call','#60a5fa','bi-telephone-fill']:/\[OTHER\]/i.test(r.notes||'')?['Other','#94a3b8','bi-chat-dots']:null;
     const _isNewOpen=isNew&&r.status==='waiting';
     const _when=new Date(r.created_at),_time=_when.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}),_date=_when.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
@@ -11752,9 +11877,31 @@ function wbDecline(id,btn){
   if(document.getElementById('waitlistList'))loadWaitlist();
 }
 
+/* the live (not cancelled, not credit) referral that belongs to an assigned waiting-list booking: same phone (last 10 digits) or same name, preferring the assigned instructor, newest first */
+function _wbLiveReferral(wb,refs){
+  const p10=String(wb.student_phone||'').replace(/\D/g,'').slice(-10),nm=String(wb.student_name||'').trim().toLowerCase(),aid=wb.assigned_instructor_id||wb.instructor_id||null;
+  const m=(refs||[]).filter(x=>!x.is_cancelled&&!x.is_credit&&((p10&&String(x.student_phone||'').replace(/\D/g,'').slice(-10)===p10)||(nm&&String(x.student_name||'').trim().toLowerCase()===nm)));
+  const pref=aid?m.filter(x=>x.instructor_id===aid):[];
+  return (pref.length?pref:m).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))[0]||null;
+}
 async function openWbCreateStudent(wbId){
   const r=_webBookingsData.find(x=>x.id===wbId);
   if(!r){showToast('Booking not found — please refresh','error');return;}
+
+  /* Already assigned and a live referral exists: this is a MOVE, not a second assignment (a second account, profile, fee and request would be created
+     and the first instructor would keep the student). Route through the referral reassign so the old instructor's data is cleaned up. */
+  if(r.status==='assigned'){
+    try{
+      try{await _ensureRefData();}catch(e){}
+      const _ref=_wbLiveReferral(r,_refData);
+      if(_ref){
+        closeModal('webBookingsModal');closeModal('wbDetailModal');
+        await refReassignToFind(_ref.id);
+        window._waitlistIdToAssign=wbId;window._pendingWbId=wbId;
+        return;
+      }
+    }catch(e){console.warn('wb reassign via referral failed',e);showToast('Could not set up the move: '+(e&&e.message||e)+'. Nothing was changed.','error',6000);return;}
+  }
 
   // Close all modals first
   closeModal('webBookingsModal');
@@ -12060,7 +12207,15 @@ async function _instrRefCount(instrId){
 let _refDetailAll=false; // true when opened from an instructor's profile (all-time list)
 /* ================= Referrals: tidy notes, per-instructor totals, "Full details of booking" ================= */
 /* lines that are only how the system did its job (not what anyone said or decided) are kept out of the short view; they are all in Full details */
-const _NOTE_PROCESS=/🤖|Student welcomed|📄 Terms|Auto-assigned|Offered to|details sent (straight|directly)|booking acknowledgement sent|waiting for .* to accept|Terms & conditions link sent/i;
+/* anchored to the START of a note line (after the date) so real student/instructor text that merely contains these words is kept; 🔧 lines are machine data (AUTO-IDS) and never shown */
+const _NOTE_PROCESS=/^\s*(?:🔧|🤖|💬 Student welcomed|📄 Terms|📱 WhatsApp booking acknowledgement|Auto-assigned to |Offered to .+, waiting for their reply|details sent (?:straight|directly) )/i;
+/* last "Auto-assigned to X (n miles) — state" line in waiting_list.notes; when the booking has an assigned_instructor_id prefer the last line for that instructor and never show another instructor's line */
+function _aaPickNote(notes,assignedName,hasId){
+  const all=[...String(notes||'').matchAll(/Auto-assigned to ([^\n(]+?) \([^)]*\) — (waiting for [^\n]+ to accept|details sent directly to [^\n]+|[^\n]+ accepted)/g)];
+  if(!all.length)return [];
+  if(hasId&&assignedName){const nm=String(assignedName).trim().toLowerCase();const mine=all.filter(m=>m[1].trim().toLowerCase()===nm);return mine.length?mine[mine.length-1]:[];}
+  return all[all.length-1];
+}
 function _noteSplit(l){const m=String(l).match(/^(\d{1,2} \w{3} \d{4}) · (.*)$/);return m?{d:m[1],t:m[2]}:{d:'',t:String(l)};}
 /* one note line -> {who,text,tone}: what was said, in plain words */
 function _plainNote(t){
@@ -12131,7 +12286,7 @@ async function openRefFull(refId){
     field('Availability',[['booking',bk.avail],['referral',rn.avail],['roster',(prof&&prof.availability)||pn.avail]]),field('Address / pick-up',[['booking',bk.addr],['referral',rn.addr],['roster',(prof&&prof.address)||pn.addr]]),field('Email',[['booking',bk.email]]),
     bk.female?field('Instructor wish',[['booking',bk.female]]):'',...bk.extra.map(e=>field(e[0],[['booking',e[1]]]))].join('');
   const fmt=d=>d?new Date(d).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
-  const timeline=[];String(r.admin_notes||'').split('\n').filter(l=>l.trim()).forEach(l=>{const p=_noteSplit(l);timeline.push({sort:Date.parse(p.d)||t0,kind:'note',text:p.t,d:p.d,process:_NOTE_PROCESS.test(p.t)});});
+  const timeline=[];String(r.admin_notes||'').split('\n').filter(l=>l.trim()).forEach(l=>{const p=_noteSplit(l);if(/^\s*🔧/.test(p.t))return;timeline.push({sort:Date.parse(p.d)||t0,kind:'note',text:p.t,d:p.d,process:_NOTE_PROCESS.test(p.t)});});
   const seen=new Set();[...logA,...logB].forEach(m=>{if(seen.has(m.id))return;seen.add(m.id);timeline.push({sort:new Date(m.created_at).getTime(),kind:'msg',dir:m.direction,text:(m.direction==='out'&&m.template&&/^dsq_/.test(m.template)?'['+String(m.template).replace(/^dsq_/,'').replace(/_/g,' ')+'] ':'')+String(m.body||'').slice(0,300),d:fmt(m.created_at),status:m.status,to:m.to_phone});});
   timeline.sort((a,b)=>a.sort-b.sort);
   const flagTxt=_refAdminBooked(r)?'✅ Booked (confirmed)':r.flag_color==='red'?'🚩 Not booked / left':r.flag_color==='purple'?'🟣 Unsure':'No mark yet';
@@ -12547,12 +12702,19 @@ async function confirmRefReassign(){
   const{error}=await sb.from('referrals').update({instructor_id:newInstrId}).eq('id',refId);
   if(error){showToast('Error: '+error.message,'error');return;}
   r.instructor_id=newInstrId;
-  // Update student_profiles if exists
+  // Move the roster row: ONLY the old instructor's own row (never a name-only match across all instructors), and not if the new instructor already has this student
+  const _problems=[];
   try{
-    let q=sb.from('student_profiles').update({instructor_id:newInstrId}).ilike('name',studentName);
-    if(oldInstrId)q=q.eq('instructor_id',oldInstrId);
-    await q;
-  }catch(e){console.warn('refReassign: student_profiles update:',e.message);}
+    if(!oldInstrId){_problems.push('the old instructor is unknown, so the roster row was not moved');}
+    else{
+      const{data:_have,error:_hErr}=await sb.from('student_profiles').select('id').eq('instructor_id',newInstrId).ilike('name',studentName).limit(1);
+      if(_hErr)_problems.push('roster check: '+_hErr.message);
+      else if(_have&&_have.length)_problems.push('the new instructor already has '+studentName+' on their roster, so no second roster row was made (the old one was left)');
+      else{const{error:_pErr}=await sb.from('student_profiles').update({instructor_id:newInstrId}).eq('instructor_id',oldInstrId).ilike('name',studentName);if(_pErr)_problems.push('roster: '+_pErr.message);}
+    }
+  }catch(e){_problems.push('roster: '+e.message);}
+  // account, chat, progress, check-ins (same referral continues), old request and notifications, waiting list
+  try{const _mv=await _moveStudentLinks({oldInstrId,newInstrId,phone:r.student_phone,name:studentName,refId,keepRef:true});_problems.push(..._mv.errs);}catch(e){_problems.push('links: '+e.message);}
   // Notify both instructors via admin_messages
   const note=reason?` Reason: ${reason}`:'';
   try{
@@ -12561,8 +12723,9 @@ async function confirmRefReassign(){
       {instructor_id:oldInstrId,subject:'👤 Student Reassigned Away: '+studentName,body:`"${studentName}" has been reassigned from your list to ${newInstrName}.${note}\n\n— DriveSQ Admin`,message_type:'general',is_read:false,dismissed:false,created_at:_ts},
       {instructor_id:newInstrId,subject:'👤 New Student Assigned: '+studentName,body:`"${studentName}" has been assigned to you (transferred from ${oldInstrName}).${note}\n\n— DriveSQ Admin`,message_type:'general',is_read:false,dismissed:false,created_at:_ts}
     ].filter(m=>m.instructor_id);
-    await sb.from('admin_messages').insert(msgs);
-  }catch(e){console.warn('refReassign: admin_messages:',e.message);}
+    const{error:_mErr}=await sb.from('admin_messages').insert(msgs);if(_mErr)_problems.push('notifications: '+_mErr.message);
+  }catch(e){_problems.push('notifications: '+e.message);}
+  if(_problems.length)showToast('Moved, but: '+_problems.slice(0,3).join('; '),'warn',9000);
   _sfx('success');
   showToast(`${studentName} reassigned to ${newInstrName} ✓`,'success');
   closeModal('refReassignModal');

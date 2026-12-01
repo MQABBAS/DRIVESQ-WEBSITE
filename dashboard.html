@@ -3706,7 +3706,7 @@ async function loadEarningsTab(){
     const totalPaidOut=payouts.reduce((a,p)=>a+(parseFloat(p.net_amount)||0),0);
 
     // Ref fees paid
-    const refPaid=refs.filter(r=>r.is_paid).reduce((a,r)=>a+(parseFloat(r.amount)||0),0);
+    const refPaid=refs.filter(r=>r.is_paid&&!r.is_cancelled).reduce((a,r)=>a+(parseFloat(r.amount)||0),0);
 
     // Update KPIs
     const s=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v;};
@@ -3795,7 +3795,7 @@ async function loadEarningsTab(){
       const total=outstanding.reduce((a,r)=>a+(parseFloat(r.amount)||0),0);
       document.getElementById('earnCharges').textContent='£'+total.toFixed(0);
       document.getElementById('earnChargesSub').textContent=outstanding.length+' unpaid referral fees';
-      const refPaid=(refs||[]).filter(r=>r.is_paid).reduce((a,r)=>a+(parseFloat(r.amount)||0),0);
+      const refPaid=(refs||[]).filter(r=>r.is_paid&&!r.is_cancelled).reduce((a,r)=>a+(parseFloat(r.amount)||0),0);
       document.getElementById('earnRefPaid').textContent='£'+refPaid.toFixed(0);
       const chargesList=document.getElementById('earnChargesList');
       if(chargesList&&outstanding.length){chargesList.innerHTML=outstanding.map(r=>`<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:rgba(248,113,113,.05);border:1px solid rgba(248,113,113,.15);border-radius:9px"><i class="bi bi-cash-coin" style="color:#f87171;font-size:.9rem;flex-shrink:0"></i><div style="flex:1;min-width:0"><div style="font-size:.8rem;font-weight:600;color:var(--txt2)">Referral — ${r.student_name}</div><div style="font-size:.63rem;color:var(--txt3);margin-top:1px">REFERRAL · ${new Date(r.created_at).toLocaleDateString('en-GB')}</div></div><span style="font-family:'Oswald',sans-serif;font-weight:700;font-size:.95rem;color:#f87171;white-space:nowrap">£${parseFloat(r.amount).toFixed(2)}</span></div>`).join('');}
@@ -5319,7 +5319,7 @@ async function checkReminders(){
 /* ── NOTIFICATIONS ── */
 async function loadNotifications(){
   let data;try{const r=await sb.from('admin_messages').select('*').eq('instructor_id',instr.id).eq('dismissed',false).order('created_at',{ascending:false});data=r.data;}catch(e){console.warn('loadNotifications:',e);return;}
-  const msgs=(data||[]).filter(m=>!REPORT_TYPES.includes(m.message_type));const unread=msgs.filter(m=>!m.is_read);
+  const msgs=(data||[]).filter(m=>!m.dismissed&&!REPORT_TYPES.includes(m.message_type));const unread=msgs.filter(m=>!m.is_read);
   try{const _ids=unread.map(m=>m.id);if(window._nfSeenIds&&_ids.some(id=>!window._nfSeenIds.has(id)))_sfx.notify();window._nfSeenIds=new Set(_ids);}catch(e){}
   document.getElementById('notifDot').classList.toggle('hidden',unread.length===0);
   const bc=document.getElementById('msgBanners');
@@ -5433,7 +5433,8 @@ async function dashManualEnableNotifs(){
 /* ── REQUESTS ── */
 async function loadRequests(){
   let data;try{const r=await sb.from('student_requests').select('*').eq('instructor_id',instr.id).order('created_at',{ascending:false});data=r.data;}catch(e){console.warn('loadRequests:',e);return;}
-  const reqs=data||[];const pending=reqs.filter(r=>r.status==='pending').length;
+  /* a request the admin/engine cancelled or withdrew (student declined / moved on) must not stay in the list or the badge */
+  const reqs=(data||[]).filter(r=>!/^(cancelled|withdrawn)$/i.test(String(r.status||'')));const pending=reqs.filter(r=>r.status==='pending').length;
   ['reqBadge','mobReqBadge'].forEach(id=>{const el=document.getElementById(id);el.textContent=pending;el.classList.toggle('hidden',pending===0);});
   const list=document.getElementById('requestList');
   if(!reqs.length){list.innerHTML='<div style="text-align:center;padding:32px;color:var(--txt4);font-size:.84rem">No student requests from admin yet.</div>';return;}

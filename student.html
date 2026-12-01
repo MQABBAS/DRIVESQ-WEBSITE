@@ -1349,12 +1349,12 @@ async function doRegister(){
     // Look up in student_accounts by phone
     let sa=null;
     for(const p of phones){
-      const{data:rows}=await sb.from('student_accounts').select('*').eq('phone',p).limit(1);
+      const{data:rows}=await sb.from('student_accounts').select('*').eq('phone',p).order('last_login',{ascending:false,nullsFirst:false}).order('created_at',{ascending:false}).limit(1);
       if(rows&&rows.length){sa=rows[0];break;}
     }
     // Any other way the number may have been typed in admin (spaces, +44, 0044…)
     if(!sa&&phoneCore(rawPhone).length>=7){
-      const{data:flex}=await sb.from('student_accounts').select('*').ilike('phone',phoneLikePat(phoneCore(rawPhone))).limit(60);
+      const{data:flex}=await sb.from('student_accounts').select('*').ilike('phone',phoneLikePat(phoneCore(rawPhone))).order('last_login',{ascending:false,nullsFirst:false}).order('created_at',{ascending:false}).limit(60);
       sa=(flex||[]).find(r=>samePhone(r.phone,rawPhone))||null;
     }
     if(!sa&&phoneCore(rawPhone).length>=7){
@@ -1429,14 +1429,14 @@ async function doLogin(){
   const tail9=core.slice(-9),pc=phoneCore(phone);
   try{
     // 1. Check student_accounts — exact match on all known formats
-    const{data:exactRows}=await sb.from('student_accounts').select('*').in('phone',phones).limit(5);
+    const{data:exactRows}=await sb.from('student_accounts').select('*').in('phone',phones).order('last_login',{ascending:false,nullsFirst:false}).order('created_at',{ascending:false}).limit(5);   // newest / most recently used account first (an admin move can leave older rows for the same phone)
     if(exactRows&&exactRows.length){
       // Prefer active accounts; pick one whose digits match
       data=exactRows.find(r=>r.status!=='suspended'&&r.phone&&r.phone.replace(/\D/g,'').endsWith(core.slice(-9)))||exactRows[0];
     }
     // 1b. Fallback: ilike on last 9 digits (catches any spacing/formatting variant)
     if(!data&&pc.length>=7){
-      const{data:ilikeRows}=await sb.from('student_accounts').select('*').ilike('phone',phoneLikePat(pc)).limit(60);
+      const{data:ilikeRows}=await sb.from('student_accounts').select('*').ilike('phone',phoneLikePat(pc)).order('last_login',{ascending:false,nullsFirst:false}).order('created_at',{ascending:false}).limit(60);
       if(ilikeRows&&ilikeRows.length){
         const hits=ilikeRows.filter(r=>samePhone(r.phone,phone));
         data=hits.find(r=>r.status!=='suspended')||hits[0]||null;
@@ -1545,13 +1545,18 @@ function maybeWelcome(){
 async function initApp(){
   // Validate session is still valid
   if(currentStudent&&currentStudent.id){
-    const{data:check,error:checkErr}=await sb.from('student_accounts').select('id,status').eq('id',currentStudent.id).maybeSingle();
+    const{data:check,error:checkErr}=await sb.from('student_accounts').select('id,status,instructor_id').eq('id',currentStudent.id).maybeSingle();
     if(checkErr||!check){
       console.warn('Session invalid — account not found in DB');
       signOut();showToast('Session expired. Please sign in again.');return;
     }
     if(check.status==='suspended'){
       signOut();showToast('Your account has been suspended.');return;
+    }
+    // an admin may have moved this student to another instructor since the app was last opened: use the account row, not the cached copy
+    if(check.instructor_id&&check.instructor_id!==currentStudent.instructor_id){
+      currentStudent={...currentStudent,instructor_id:check.instructor_id};
+      try{localStorage.setItem('dsq_student',JSON.stringify(currentStudent));sessionStorage.setItem('dsq_student',JSON.stringify(currentStudent));}catch(e){}
     }
   }
   document.getElementById('authScreen').classList.add('hidden');
@@ -1604,8 +1609,16 @@ function _startAtTop(){
 async function loadStudentData(){
   const{data}=await sb.from('student_accounts').select('*').eq('id',currentStudent.id).single();
   if(!data)return;
+  const _oldInstr=currentStudent.instructor_id;
   currentStudent={...currentStudent,...{name:data.full_name,phone:data.phone,email:data.email,profile_photo_url:data.profile_photo_url}};
-  localStorage.setItem('dsq_student',JSON.stringify(currentStudent));sessionStorage.setItem('dsq_student',JSON.stringify(currentStudent));
+  // the account row is the truth for who the instructor is (an admin can move a student); refresh the stored copy and everything that shows or messages the instructor
+  if(data.instructor_id)currentStudent.instructor_id=data.instructor_id;
+  try{localStorage.setItem('dsq_student',JSON.stringify(currentStudent));sessionStorage.setItem('dsq_student',JSON.stringify(currentStudent));}catch(e){}
+  if(currentStudent.instructor_id!==_oldInstr){
+    try{await loadInstructor();}catch(e){console.warn('instructor refresh',e);}
+    try{loadMessages();}catch(e){}
+    try{loadProgress();}catch(e){}
+  }
   // Update nav
   document.getElementById('navName').textContent=data.full_name||'Student';
   if(data.profile_photo_url){document.getElementById('navAvatar').src=data.profile_photo_url;document.getElementById('homeAvatar').src=data.profile_photo_url;document.getElementById('profAvatarDisp').src=data.profile_photo_url;}
@@ -1648,7 +1661,9 @@ async function loadFeedback(){
 
 async function loadInstructor(){
   if(!currentStudent.instructor_id)return;
-  const{data}=await sb.from('instructors').select('*').eq('id',currentStudent.instructor_id).single();
+  const _wantId=currentStudent.instructor_id;
+  const{data}=await sb.from('instructors').select('*').eq('id',_wantId).single();
+  if(_wantId!==currentStudent.instructor_id)return;   // the instructor changed while this was loading: a newer call fills the screen
   instrData=data;
   if(!data)return;
   const phone=data.phone||'';
