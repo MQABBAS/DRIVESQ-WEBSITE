@@ -3211,6 +3211,32 @@ function _startRefLiveUpdates(){
   _refPollTimer=setInterval(()=>loadRefData(),60000);
 }
 
+/* Delete from my referral history: removes the student from THIS instructor's list only (admin keeps the full record).
+   Allowed once there is no money or booking still to settle: a paid fee, or a student marked not booked / can't reach. Never while a fee could still be due. */
+const _REF_HIDE_MK='🗑️ Removed from instructor list';
+function _refHidden(r){return String((r&&r.admin_notes)||'').indexOf(_REF_HIDE_MK)>=0;}
+function _refCanDelete(r){
+  if(!r||r.is_credit)return false;
+  if(r.is_paid)return true;
+  if(_bkConfirmed(r))return false;                       // booked and not paid: a fee is due
+  return r.flag_color==='red'||r.reply_status==='not_interested'||r.reply_status==='unreachable';
+}
+async function refDeleteHistory(id){
+  const r=(_refAllData||[]).find(x=>String(x.id)===String(id));if(!r)return;
+  const nm=r.student_name||'this student';
+  if(!_refCanDelete(r)){
+    showToast(_bkConfirmed(r)?nm+' is booked and the fee is not paid yet, so it cannot be deleted. It can be deleted once the fee is paid.':'Answer "Did '+nm.split(' ')[0]+' book?" first (Not booked or Can\'t reach), then you can delete this.','warn',6000);return;
+  }
+  if(!confirm('Delete '+nm+' from your referral history?\n\nThis removes them from your Referrals list. DriveSQ keeps its own record.'))return;
+  const notes=[r.admin_notes||'',new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})+' · '+_REF_HIDE_MK].filter(Boolean).join('\n');
+  const{error}=await sb.from('referrals').update({admin_notes:notes}).eq('id',r.id);
+  if(error){try{_sfx.error();}catch(e){}showToast('Could not delete. Check your signal and try again.','error');return;}
+  _refAllData=_refAllData.filter(x=>String(x.id)!==String(id));
+  _cfRows=(_cfRows||[]).filter(x=>String(x.id)!==String(id));
+  try{_sfx.del();}catch(e){}
+  showToast('🗑️ '+nm+' deleted from your referral history','success',3000);
+  try{_renderRefTab();renderConfirmCard();}catch(e){}
+}
 async function loadRefData(){
   if(!instr?.id)return;
   try{
@@ -3218,7 +3244,7 @@ async function loadRefData(){
       .select('*')
       .eq('instructor_id',instr.id).eq('is_cancelled',false)
       .order('created_at',{ascending:false});
-    _refAllData=_noFee(data||[]);
+    _refAllData=_noFee((data||[]).filter(r=>!_refHidden(r)));
     await loadMyOpenReports();
     _refUpdateCounters();
     // Update tab badge
@@ -3361,6 +3387,7 @@ function _refCard(r){
           <button onclick="reassignStudent('${sn}')" style="font-size:.62rem;padding:3px 9px;border-radius:6px;border:1px solid rgba(168,85,247,.35);background:rgba(168,85,247,.1);color:#c084fc;cursor:pointer;white-space:nowrap;font-weight:600" title="Find closest instructor for this student"><i class="bi bi-person-up me-1"></i>Reassign</button>
           <button onclick="openRefReportModal('${sn}','${rid}')" style="font-size:.62rem;padding:3px 9px;border-radius:6px;border:1px solid rgba(245,158,11,.4);background:rgba(245,158,11,.1);color:#f59e0b;cursor:pointer;white-space:nowrap;font-weight:600" title="Tell admin about a problem with this student — admin is notified instantly"><i class="bi bi-flag-fill me-1"></i>Report issue</button>
           ${!paid?`<button onclick="refMarkStudentLeft('${sn}','${rid}')" style="font-size:.62rem;padding:3px 9px;border-radius:6px;border:1px solid ${showPending?'rgba(239,68,68,.5)':'rgba(239,68,68,.3)'};background:${showPending?'rgba(239,68,68,.15)':'rgba(239,68,68,.07)'};color:#f87171;cursor:pointer;white-space:nowrap;font-weight:600"><i class="bi bi-person-x me-1"></i>${showPending?'Cancel':'Student Left'}</button>`:''}
+          <button onclick="refDeleteHistory('${rid}')" title="${_refCanDelete(r)?'Delete this student from your referral history':'Not available yet'}" style="font-size:.62rem;padding:3px 9px;border-radius:6px;border:1px solid rgba(239,68,68,.35);background:rgba(239,68,68,.08);color:#f87171;cursor:pointer;white-space:nowrap;font-weight:600;opacity:${_refCanDelete(r)?1:.55}"><i class="bi bi-trash3 me-1"></i>Delete</button>
         </div>
       </div>
     </div>`;
