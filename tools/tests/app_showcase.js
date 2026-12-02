@@ -8,7 +8,7 @@ for(const [n,ua,cap] of cases){const c=await b.newContext({userAgent:ua,viewport
  await p.route('**/*',r=>{const u=new URL(r.request().url());return u.hostname==='localhost'?r.continue():r.abort()});
  await p.goto('http://localhost:8765/',{waitUntil:'domcontentloaded'});await p.waitForTimeout(1800);
  const r=await p.evaluate(()=>{const s=document.querySelector('#book-60 .dsq-as');const first=document.querySelector('#book-60 .container').firstElementChild;return{has:!!s,first:first&&first.id,bdg:(document.querySelector('.dsq-as a.bdg')||{}).href||'',pb:(document.querySelector('.dsq-as a.pb')||{}).getAttribute&&(document.querySelector('.dsq-as a.pb')||{getAttribute(){}}).getAttribute('href'),screens:document.querySelectorAll('.dsq-as .dsq-sc').length,txt:(s||{}).textContent||'',hs:document.documentElement.scrollWidth<=innerWidth+1}});
- if(n==='android'){ok(r.has&&r.pb==='/portal.html'&&!r.bdg,n+': Portal link, no App Store button')}
+ if(n==='android'){ok(r.has&&r.pb==='/portal.html'&&r.bdg==='https://apps.apple.com/gb/app/id6840467373',n+': App Store badge AND the Portal link')}
  else if(n==='in-app'){ok(!r.has,n+': hidden inside the app')}
  else{ok(r.has&&r.first==='dsqAppShow'&&r.bdg==='https://apps.apple.com/gb/app/id6840467373',n+': first thing in the booking section, App Store link');ok(r.screens===4,n+': 4 animated screens');ok(/Confirm your lessons/.test(r.txt)&&/Learning resources/.test(r.txt)&&/Practical guides/.test(r.txt)&&/Book and request lessons/.test(r.txt),n+': booking, confirmation, learning, practical');}
  ok(r.hs,n+': no sideways scroll');ok(!errs.length,n+': no JS errors '+errs.slice(0,1));

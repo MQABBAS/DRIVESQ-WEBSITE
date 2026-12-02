@@ -85,14 +85,13 @@
     var host = document.getElementById('dsqAppShow'); if (!host || host.getAttribute('data-ready')) return; host.setAttribute('data-ready', '1');
     if (native()) return;
     if (!document.getElementById('dsqAsCss')) { var st = document.createElement('style'); st.id = 'dsqAsCss'; st.textContent = CSS; document.head.appendChild(st); }
-    var cta = ANDROID
-      ? '<a class="pb" href="/portal.html">Open the free Portal in your browser</a>'
-      : '<a class="bdg" href="' + APP + '"' + (IOS ? '' : ' target="_blank"') + ' rel="noopener" aria-label="Download on the App Store">' + APPLE + '<i><small>Download on the</small><strong>App Store</strong></i></a><a class="alt" href="/student.html">or use it online</a>';
+    var badge = '<a class="bdg" href="' + APP + '"' + (IOS ? '' : ' target="_blank"') + ' rel="noopener" aria-label="Download on the App Store">' + APPLE + '<i><small>Download on the</small><strong>App Store</strong></i></a>';
+    var cta = ANDROID ? badge + '<a class="pb" href="/portal.html">Android? Open the free Portal</a>' : badge + '<a class="alt" href="/student.html">or use it online</a>';
     host.innerHTML = '<section class="dsq-as reveal-skip" aria-label="Get the free DriveSQ app"><div><span class="dsq-as-k"><i></i>Free for every learner</span>' +
       '<h3>Book, confirm and learn, <em>all in the DriveSQ app</em></h3>' +
       '<p>Download the free app to request lessons, confirm them in one tap and get ready for your test.</p>' +
       '<ul><li><span class="ic">📅</span><span><b>Book and request lessons</b> with your instructor</span></li><li><span class="ic">✅</span><span><b>Confirm your lessons</b> and get reminders</span></li><li><span class="ic">📚</span><span><b>Learning resources:</b> 700+ theory questions and 14 mock tests</span></li><li><span class="ic">🚗</span><span><b>Practical guides:</b> manoeuvres, routines and test routes</span></li></ul>' +
-      '<div class="dsq-as-cta">' + cta + '</div><div class="dsq-as-note">' + (ANDROID ? 'No Android app yet. The Portal works in your browser.' : 'Log in with the phone number you booked with. No password.') + '</div></div>' +
+      '<div class="dsq-as-cta">' + cta + '</div><div class="dsq-as-note">' + (ANDROID ? 'App Store is for iPhone. On Android, the Portal works in your browser.' : 'Log in with the phone number you booked with. No password.') + '</div></div>' +
       '<div class="dsq-ph-wrap">' + PHONE + '<div class="dsq-chip c1">✅ Lesson confirmed</div><div class="dsq-chip c2">📚 700+ questions</div><div class="dsq-chip c3">🔔 Reminder sent</div></div></section>';
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();

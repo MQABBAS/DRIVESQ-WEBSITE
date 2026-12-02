@@ -14,7 +14,7 @@ for(const [name,ua,cap] of [['iphone','Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 l
   return r.continue();});
  await p.goto('http://localhost:8765/student.html',{waitUntil:'domcontentloaded'});await p.waitForTimeout(1500);
  const r=await p.evaluate(()=>{const a=document.querySelector('#homeStoreCard .bdg');return{home:!!document.querySelector('#homeStoreCard .dsq-sc'),prof:!!document.querySelector('#profileStoreCard .dsq-sc'),href:a&&a.href,txt:a&&a.textContent.replace(/\s+/g,' ').trim()}});
- const want=(name==='iphone'||name==='desktop');
+ const want=(name!=='native-app');
  ok(r.home===want&&r.prof===want,name+': cards '+(want?'shown':'hidden')+' '+JSON.stringify(r));
  if(want)ok(r.href==='https://apps.apple.com/gb/app/id6840467373'&&/Download on the\s*App Store/.test(r.txt),name+': badge links to the App Store');
  ok(!errs.some(e=>/StoreCard/.test(e)),name+': no card errors');

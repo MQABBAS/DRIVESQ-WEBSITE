@@ -1,7 +1,7 @@
 /* DriveSQ: "Download on the App Store" card for the Student Portal (home + profile tabs).
    DSQStoreCard.mount('#el', {key:'home', dismissible:true})
    - iPhone / iPad / desktop: app icon + the black "Download on the App Store" badge button.
-   - Android: no Android app exists, so nothing is shown.
+   - Android: shows the same badge (for iPhone users and sharing) with a note that Android uses the browser Portal.
    - Never shown inside the iPhone app itself (they already have it).
    - A student who closes it does not see it again for 30 days. */
 (function () {
@@ -27,11 +27,11 @@
     try {
       var host = typeof sel === 'string' ? document.querySelector(sel) : sel; if (!host) return;
       host.innerHTML = '';
-      if (ANDROID || native()) return;
+      if (native()) return;
       var key = 'dsq_store_card_' + (o.key || 'x'); if (Date.now() < +(ls.get(key) || 0)) return;
       if (!document.getElementById('dsqScCss')) { var st = document.createElement('style'); st.id = 'dsqScCss'; st.textContent = CSS; document.head.appendChild(st); }
       var d = document.createElement('div'); d.className = 'dsq-sc'; d.setAttribute('aria-label', 'DriveSQ Portal app on the App Store');
-      d.innerHTML = '<img class="ic" src="/icon-192.png" alt="" width="56" height="56"><div class="tx"><b>Get the free DriveSQ app</b><span>See and confirm your lessons, practise theory and message your instructor.</span>' +
+      d.innerHTML = '<img class="ic" src="/icon-192.png" alt="" width="56" height="56"><div class="tx"><b>Get the free DriveSQ app</b><span>' + (ANDROID ? 'Free on the App Store for iPhone. On Android, use the Portal in your browser.' : 'See and confirm your lessons, practise theory and message your instructor.') + '</span>' +
         '<a class="bdg" href="' + APP_URL + '" target="_blank" rel="noopener" aria-label="Download on the App Store">' + APPLE + '<i><small>Download on the</small><strong>App Store</strong></i></a></div>' +
         (o.dismissible ? '<button class="x" type="button" aria-label="Hide this">×</button>' : '');
       var x = d.querySelector('.x'); if (x) x.onclick = function () { ls.set(key, String(Date.now() + 30 * 864e5)); d.remove(); };
