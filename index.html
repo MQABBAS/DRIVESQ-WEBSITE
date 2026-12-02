@@ -1751,10 +1751,11 @@ html.dsqx-js .dsqx-fh .dsqx-fh__steps li:hover { transform:translateX(6px); tran
 .dsqx-cel.no-draw .dsqx-cel__stage { height:170px; }
 .dsqx-cel__t { font:800 clamp(1.7rem,3.6vw,2.3rem)/1.05 'Barlow Condensed','Oswald',sans-serif; text-transform:uppercase; color:#1f1714; margin:6px 0 8px; }
 .dsqx-cel__s { color:#5d534d; max-width:520px; margin:0 auto 16px; }
-.dsqx-cel__steps { list-style:none; padding:0; margin:0 auto 16px; display:grid; grid-template-columns:repeat(3,1fr); gap:10px; max-width:620px; text-align:left; }
+.dsqx-cel__steps { list-style:none; padding:0; margin:0 auto 16px; display:grid; grid-template-columns:repeat(2,1fr); gap:10px; max-width:620px; text-align:left; }
 .dsqx-cel__steps li { display:flex; gap:10px; align-items:flex-start; padding:12px; border-radius:14px; background:#fbf7f2; border:1px solid #eee3d8; opacity:0; transform:translateY(14px); }
 .dsqx-cel.go .dsqx-cel__steps li { animation:dsqxBoostIn .6s cubic-bezier(.22,1,.36,1) forwards; }
-.dsqx-cel.go .dsqx-cel__steps li:nth-child(1) { animation-delay:1.9s; } .dsqx-cel.go .dsqx-cel__steps li:nth-child(2) { animation-delay:2.05s; } .dsqx-cel.go .dsqx-cel__steps li:nth-child(3) { animation-delay:2.2s; }
+.dsqx-cel.go .dsqx-cel__steps li:nth-child(1) { animation-delay:1.9s; } .dsqx-cel.go .dsqx-cel__steps li:nth-child(2) { animation-delay:2.05s; } .dsqx-cel.go .dsqx-cel__steps li:nth-child(3) { animation-delay:2.2s; } .dsqx-cel.go .dsqx-cel__steps li:nth-child(4) { animation-delay:2.35s; }
+.dsqx-cel__steps li.is-app { background:linear-gradient(135deg,#fff8dc,#fff3c4); border-color:#F5C518; } .dsqx-cel__steps li.is-app b a { color:#8f0007; text-decoration:underline; text-underline-offset:3px; }
 .dsqx-cel__steps span { flex:none; width:28px; height:28px; border-radius:50%; display:grid; place-items:center; font:800 .95rem 'Barlow Condensed','Oswald',sans-serif; background:linear-gradient(180deg,#ffe24d,#F5C518); color:#111; }
 .dsqx-cel__steps b { display:block; font:800 1.02rem/1.1 'Barlow Condensed','Oswald',sans-serif; text-transform:uppercase; color:#1f1714; }
 .dsqx-cel__steps small { color:#5d534d; font-size:.8rem; }
@@ -5917,6 +5918,7 @@ window.DSQXCar3D = function (stage, hooks) {
     var first = String(d && d.name || "").trim().split(/\s+/)[0] || "";
     var on = drawOn(), yymm = (function () { var c = closes(); return String(c.getUTCFullYear()).slice(2) + ("0" + (c.getUTCMonth() + 1)).slice(-2); })();
     var share = "https://wa.me/?text=" + encodeURIComponent("I've just booked driving lessons with DriveSQ 🚗 — booking takes 60 seconds and you get a chance to win a free lesson: https://www.drivesq.co.uk/#book-60");
+    var appStepAndroid = /Android/i.test(navigator.userAgent || ""), appStepUrl = appStepAndroid ? "/portal.html" : "https://apps.apple.com/gb/app/id6840467373";
     var html = '<div class="dsqx-cel' + (on ? "" : " no-draw") + '" role="status" aria-live="polite">' +
       '<div class="dsqx-cel__stage" aria-hidden="true"><div class="dsqx-cel__rays"></div>' +
       '<div class="dsqx-cel__gift"><div class="lid"><i></i><i></i></div><div class="box"></div></div>' +
@@ -5924,7 +5926,7 @@ window.DSQXCar3D = function (stage, hooks) {
       '</div>' +
       '<h3 class="dsqx-cel__t">' + (on ? "You're in for a chance to win" + (first ? ", " + esc(first) : "") + "! 🎉" : "You're booked in" + (first ? ", " + esc(first) : "") + "! 🎉") + '</h3>' +
       (on ? '<p class="dsqx-cel__s">Your <b>Free Hour Draw</b> ticket is reserved. It\'s confirmed as soon as your first lesson is booked. Draw: <b>' + esc(drawLabel()) + '</b> · <span data-cel-left>' + esc(left()) + '</span> to go.</p>' : '<p class="dsqx-cel__s">The DriveSQ team has your request and will be in touch shortly.</p>') +
-      '<ol class="dsqx-cel__steps"><li><span>1</span><div><b>We call or text you</b><small>Usually within minutes</small></div></li><li><span>2</span><div><b>Your first lesson is booked</b><small>' + (on ? "Your draw ticket is confirmed" : "With a DVSA-approved instructor") + '</small></div></li><li><span>3</span><div><b>' + (on ? "The draw" : "Start driving") + '</b><small>' + (on ? esc(drawLabel()) + " — good luck!" : "We'll pick you up") + '</small></div></li></ol>' +
+      '<ol class="dsqx-cel__steps"><li class="is-app"><span>1</span><div><b><a href="' + appStepUrl + '"' + (appStepAndroid ? "" : ' target="_blank" rel="noopener"') + '>Download the DriveSQ app</a></b><small>Confirm lessons and learn while you wait</small></div></li><li><span>2</span><div><b>We call or text you</b><small>Usually within minutes</small></div></li><li><span>3</span><div><b>Your first lesson is booked</b><small>' + (on ? "Your draw ticket is confirmed" : "With a DVSA-approved instructor") + '</small></div></li><li><span>4</span><div><b>' + (on ? "The draw" : "Start driving") + '</b><small>' + (on ? esc(drawLabel()) + " — good luck!" : "We'll pick you up") + '</small></div></li></ol>' +
       (window.DSQBooking && window.DSQBooking.appCard ? window.DSQBooking.appCard() : "") +
       '<div class="dsqx-cel__btns"><a class="dsqx-btn dsqx-btn--wa" href="' + share + '" target="_blank" rel="noopener" data-cel-share><i class="bi bi-whatsapp"></i>Tell a friend</a></div>' +
       '<div class="dsqx-cel__wait"><span>While you wait:</span><a href="#tools" data-tool="calc">🧮 How many lessons will I need?</a><a href="#tools" data-tool="theory">📝 Theory challenge</a><a href="#tools" data-tool="react">⏱️ Reaction test</a></div>' +
