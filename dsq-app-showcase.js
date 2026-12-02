@@ -81,6 +81,8 @@
     '<div class="dsq-sc">' + hd + '<div class="dsq-t">Theory practice</div><div class="dsq-card"><div class="dsq-q">What does this sign mean? Stop and give way to traffic from the right</div><span class="dsq-op">A · Roundabout ahead</span><span class="dsq-op right">B · Give way to traffic on it</span><span class="dsq-op">C · No entry</span></div><div class="dsq-card"><div class="big">700+ questions</div><div class="sm">14 mock tests · progress tracked</div></div></div>' +
     '<div class="dsq-sc">' + hd + '<div class="dsq-t">Practical guide</div><div class="dsq-tiles"><div class="dsq-tile"><i>🅿️</i>Parallel park</div><div class="dsq-tile"><i>🔄</i>Roundabouts</div><div class="dsq-tile"><i>↩️</i>Turn in the road</div><div class="dsq-tile"><i>🛣️</i>Dual carriageway</div></div><div class="dsq-card" style="margin-top:8px"><div class="big">Manoeuvres, routines &amp; routes</div><div class="sm">Step by step, before every lesson</div></div></div>' +
     dots + '</div>';
+  /* the booking-finished screen on the homepage reuses the same animated phone */
+  window.DSQAppShow = { phone: PHONE, ensureCss: function () { if (!document.getElementById('dsqAsCss')) { var st = document.createElement('style'); st.id = 'dsqAsCss'; st.textContent = CSS; document.head.appendChild(st); } } };
   function mount() {
     var host = document.getElementById('dsqAppShow'); if (!host || host.getAttribute('data-ready')) return; host.setAttribute('data-ready', '1');
     if (native()) return;

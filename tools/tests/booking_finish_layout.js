@@ -24,13 +24,13 @@ for(const [name,w,kind] of sizes){
  await p.click('.js-next');await p.waitForTimeout(3500);
  await p.evaluate(()=>{document.querySelectorAll('#cookieBanner,[class*=cookie],[id*=cookie]').forEach(e=>e.style.display='none')});await p.waitForTimeout(3000);
  const m=await p.evaluate(()=>{const wiz=document.querySelector('[data-dsqx-wiz]'),cel=wiz.querySelector('.dsqx-cel');if(!cel)return null;const R=e=>e.getBoundingClientRect(),vw=innerWidth,wr=R(wiz),wc=(wr.left+wr.right)/2;
-  const kids=['.dsqx-cel__t','.dsqx-cel__steps','.dsq-bkapp','.dsqx-cel__btns','.dsqx-status','.dsqx-sum','.dsqx-fh-note','.dsqx-send'].map(q=>{const e=wiz.querySelector(q);if(!e)return{q,missing:true};const r=R(e);return{q,off:Math.round((r.left+r.right)/2-wc),l:Math.round(r.left),r:Math.round(r.right)}});
+  const kids=['.dsqx-cel__t','.dsqx-cel__steps','.dsq-bkapp','.dsqx-cel__btns','.dsqx-status','.dsqx-sum','.dsqx-fh-note','.dsqx-send'].map(q=>{const e=wiz.querySelector(q);if(!e||!e.offsetParent)return{q,missing:true};const r=R(e);return{q,off:Math.round((r.left+r.right)/2-wc),l:Math.round(r.left),r:Math.round(r.right)}});
   return{vw,wizL:Math.round(wr.left),wizR:Math.round(wr.right),wizOff:Math.round(wc-vw/2),sx:[scrollX,wiz.scrollLeft,document.body.scrollLeft,document.documentElement.scrollLeft],over:document.documentElement.scrollWidth>vw+1,kids,sum:!!wiz.querySelector('.dsqx-sum div'),steps:wiz.querySelectorAll('.dsqx-cel__steps li').length}});
  ok(!!m,name+' ('+w+'px): the finished screen shows');if(!m){await p.close();continue}
  ok(m.sx.every(x=>x===0),name+': nothing scrolled sideways ('+m.sx.join(',')+')');
  ok(m.wizL>=0&&m.wizR<=m.vw&&Math.abs(m.wizOff)<=2,name+': the booking box is centred on the screen (left '+m.wizL+', right '+m.wizR+' of '+m.vw+')');
  ok(m.kids.filter(k=>!k.missing).every(k=>Math.abs(k.off)<=2),name+': every part is centred in the box ('+m.kids.filter(k=>!k.missing).map(k=>k.q.replace(/\.dsq?x?-?/,'')+':'+k.off).join(' ')+')');
- ok(m.kids.filter(k=>!k.missing).length>=7&&m.sum&&m.steps===4,name+': gift screen, 4 steps, app card, status, details box, draw note and buttons are all there');
+ ok(m.kids.filter(k=>!k.missing).length>=7&&m.kids.find(k=>k.q==='.dsqx-fh-note').missing&&m.sum&&m.steps===4,name+': app screen, 4 steps, app card, status, details box, details box and buttons are there, and no "chance to win" note');
  ok(!m.over&&!errs.length,name+': no sideways page scroll, no JS errors '+errs.slice(0,1));
  const el=await p.$('[data-dsqx-wiz]');if(el)await el.screenshot({path:'/tmp/claude-0/fin2_'+name+'.png'});
  await p.close();}

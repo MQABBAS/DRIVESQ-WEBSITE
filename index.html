@@ -1810,6 +1810,9 @@ html.dsqx-js .dsqx-fh .dsqx-fh__steps li:hover { transform:translateX(6px); tran
 .dsqx-wiz__step.has-cel > .dsqx-wiz__q, .dsqx-wiz__step.has-cel > .dsqx-wiz__q + p { display:none; }
 /* ---- booking finished: one tidy, centred column ---- */
 .dsqx-cel { overflow-x:clip; margin-top:16px; }
+.dsqx-cel.app .dsqx-cel__stage { height:auto; max-width:none; margin:0 auto 10px; padding:6px 0; }
+.dsqx-cel.app .dsq-ph-wrap { max-width:340px; margin:0 auto; min-height:0; }
+.dsqx-cel.app .dsqx-cel__rays { top:50%; }
 .dsqx-cel__stage { overflow-x:clip; }
 .dsqx-cel__steps { max-width:560px; }
 .dsqx-cel .dsq-bkapp { max-width:560px; margin:18px auto; }
@@ -1818,7 +1821,7 @@ html.dsqx-js .dsqx-fh .dsqx-fh__steps li:hover { transform:translateX(6px); tran
 .dsqx-wiz__step.has-cel > .dsqx-sum::before { content:"Your booking details"; display:block; text-align:center; font:800 .78rem/1 'Inter',system-ui,sans-serif; letter-spacing:.12em; text-transform:uppercase; color:#8f0007; margin:2px 0 10px; }
 .dsqx-wiz__step.has-cel > .dsqx-sum div { font-size:.92rem; align-items:baseline; }
 .dsqx-wiz__step.has-cel > .dsqx-sum div b { text-align:right; word-break:break-word; min-width:0; }
-.dsqx-wiz__step.has-cel > .dsqx-fh-note { max-width:560px; }
+.dsqx-wiz__step.has-cel > .dsqx-fh-note { display:none; }   /* the finish screen is about the app: no prize wording here (the draw itself is unchanged and explained elsewhere on the page) */
 .dsqx-wiz__step.has-cel > .dsqx-send { max-width:560px; margin-left:auto; margin-right:auto; width:100%; }
 
 
@@ -5929,34 +5932,34 @@ window.DSQXCar3D = function (stage, hooks) {
     var root = $("[data-dsqx-wiz]"); if (!root) return;
     var last = $$(".dsqx-wiz__step", root).pop(); if (!last || $(".dsqx-cel", last)) return;
     var first = String(d && d.name || "").trim().split(/\s+/)[0] || "";
-    var on = drawOn(), yymm = (function () { var c = closes(); return String(c.getUTCFullYear()).slice(2) + ("0" + (c.getUTCMonth() + 1)).slice(-2); })();
-    var share = "https://wa.me/?text=" + encodeURIComponent("I've just booked driving lessons with DriveSQ 🚗 — booking takes 60 seconds and you get a chance to win a free lesson: https://www.drivesq.co.uk/#book-60");
+    var share = "https://wa.me/?text=" + encodeURIComponent("I've just booked driving lessons with DriveSQ 🚗 Booking takes 60 seconds, and their free app lets you confirm lessons, practise theory and track your progress: https://www.drivesq.co.uk/#book-60");
     var appStepAndroid = /Android/i.test(navigator.userAgent || ""), appStepUrl = appStepAndroid ? "/portal.html" : "https://apps.apple.com/gb/app/id6840467373";
-    var html = '<div class="dsqx-cel' + (on ? "" : " no-draw") + '" role="status" aria-live="polite">' +
-      '<div class="dsqx-cel__stage" aria-hidden="true"><div class="dsqx-cel__rays"></div>' +
-      '<div class="dsqx-cel__gift"><div class="lid"><i></i><i></i></div><div class="box"></div></div>' +
-      (on ? '<div class="dsqx-cel__ticket"><div class="k">Free Hour Draw · ticket reserved</div><div class="plate"><span class="eu">GB</span><b>DSQ ' + yymm + ' <span class="dots">•••</span></b></div><div class="p">FREE 1-hour lesson · ' + prize() + ' voucher</div></div>' : "") +
-      '</div>' +
-      '<h3 class="dsqx-cel__t">' + (on ? "You're in for a chance to win" + (first ? ", " + esc(first) : "") + "! 🎉" : "You're booked in" + (first ? ", " + esc(first) : "") + "! 🎉") + '</h3>' +
-      (on ? '<p class="dsqx-cel__s">Your <b>Free Hour Draw</b> ticket is reserved. It\'s confirmed as soon as your first lesson is booked. Draw: <b>' + esc(drawLabel()) + '</b> · <span data-cel-left>' + esc(left()) + '</span> to go.</p>' : '<p class="dsqx-cel__s">The DriveSQ team has your request and will be in touch shortly.</p>') +
-      '<ol class="dsqx-cel__steps"><li class="is-app"><span>1</span><div><b><a href="' + appStepUrl + '"' + (appStepAndroid ? "" : ' target="_blank" rel="noopener"') + '>Download the DriveSQ app</a></b><small>Confirm lessons and learn while you wait</small></div></li><li><span>2</span><div><b>We call or text you</b><small>Usually within minutes</small></div></li><li><span>3</span><div><b>Your first lesson is booked</b><small>' + (on ? "Your draw ticket is confirmed" : "With a DVSA-approved instructor") + '</small></div></li><li><span>4</span><div><b>' + (on ? "The draw" : "Start driving") + '</b><small>' + (on ? esc(drawLabel()) + " — good luck!" : "We'll pick you up") + '</small></div></li></ol>' +
+    var AS = window.DSQAppShow, phone = "";
+    try { if (AS && AS.phone) { AS.ensureCss(); phone = '<div class="dsq-ph-wrap">' + AS.phone + '<div class="dsq-chip c1">✅ Lesson confirmed</div><div class="dsq-chip c2">📈 Track your progress</div><div class="dsq-chip c3">📚 Learn on the go</div></div>'; } } catch (e) { phone = ""; }
+    if (!phone) phone = '<img src="/icon-192.png" alt="" width="96" height="96" style="border-radius:22px;box-shadow:0 10px 30px rgba(0,0,0,.3)">';   // (the animated phone could not load: the app icon stands in)
+    var html = '<div class="dsqx-cel app" role="status" aria-live="polite">' +
+      '<div class="dsqx-cel__stage" aria-hidden="true"><div class="dsqx-cel__rays"></div>' + phone + '</div>' +
+      '<h3 class="dsqx-cel__t">Booking received' + (first ? ", " + esc(first) : "") + '! 🎉</h3>' +
+      '<p class="dsqx-cel__s"><b>Your instructor will be in touch shortly.</b> Now get the free DriveSQ app to confirm your lessons, learn and track your progress.</p>' +
+      '<ol class="dsqx-cel__steps"><li class="is-app"><span>1</span><div><b><a href="' + appStepUrl + '"' + (appStepAndroid ? "" : ' target="_blank" rel="noopener"') + '>Download the DriveSQ app</a></b><small>Confirm lessons and get reminders</small></div></li>' +
+      '<li><span>2</span><div><b>We call or text you</b><small>Usually within minutes</small></div></li>' +
+      '<li><span>3</span><div><b>Learn while you wait</b><small>Theory, mock tests and practical guides</small></div></li>' +
+      '<li><span>4</span><div><b>Track your progress</b><small>Every lesson and your test readiness</small></div></li></ol>' +
       (window.DSQBooking && window.DSQBooking.appCard ? window.DSQBooking.appCard() : "") +
       '<div class="dsqx-cel__btns"><a class="dsqx-btn dsqx-btn--wa" href="' + share + '" target="_blank" rel="noopener" data-cel-share><i class="bi bi-whatsapp"></i>Tell a friend</a></div>' +
-      '<div class="dsqx-cel__wait"><span>While you wait:</span><a href="#tools" data-tool="calc">🧮 How many lessons will I need?</a><a href="#tools" data-tool="theory">📝 Theory challenge</a><a href="#tools" data-tool="react">⏱️ Reaction test</a></div>' +
-      (on ? '<p class="dsqx-cel__small">One winner each month. A chance to win, not a guaranteed prize — prices stay the same. <a href="free-hour-draw.html">Terms</a></p>' : "") + "</div>";
+      '<div class="dsqx-cel__wait"><span>While you wait:</span><a href="#tools" data-tool="calc">🧮 How many lessons will I need?</a><a href="#tools" data-tool="theory">📝 Theory challenge</a><a href="#tools" data-tool="react">⏱️ Reaction test</a></div></div>';
     last.insertAdjacentHTML("afterbegin", html);
     last.classList.add("has-cel");
     var cel = $(".dsqx-cel", last);
     $("[data-cel-share]", cel).addEventListener("click", function () { track("share", { method: "whatsapp", content: "booking" }); });
     requestAnimationFrame(function () { cel.classList.add("go"); });
-    if (!reduce) setTimeout(function () { if (window.SQA && SQA.confetti) SQA.confetti(); }, on ? 1100 : 200);
-    var tick = setInterval(function () { var el = $("[data-cel-left]", cel); if (!el) { clearInterval(tick); return; } el.textContent = left(); }, 30000);
+    if (!reduce) setTimeout(function () { if (window.SQA && SQA.confetti) SQA.confetti(); }, 300);
     try {   // scroll UP/DOWN only: scrollIntoView also moved the page sideways when the sun rays were wider than a phone screen
       var cr = cel.getBoundingClientRect(), y = window.pageYOffset + cr.top - (cr.height < window.innerHeight ? (window.innerHeight - cr.height) / 2 : 70);
       window.scrollTo({ top: Math.max(0, y), left: 0, behavior: reduce ? "auto" : "smooth" });
       [root, document.body, document.documentElement].forEach(function (n) { if (n && n.scrollLeft) n.scrollLeft = 0; });
     } catch (e) {}
-    track("booking_celebration", { draw: on });
+    track("booking_celebration", { app: true });
   }
 
   /* ---------- floating "Book in 60s" button ---------- */
