@@ -31,6 +31,13 @@ for(const [name,w,kind] of sizes){
  ok(m.wizL>=0&&m.wizR<=m.vw&&Math.abs(m.wizOff)<=2,name+': the booking box is centred on the screen (left '+m.wizL+', right '+m.wizR+' of '+m.vw+')');
  ok(m.kids.filter(k=>!k.missing).every(k=>Math.abs(k.off)<=2),name+': every part is centred in the box ('+m.kids.filter(k=>!k.missing).map(k=>k.q.replace(/\.dsq?x?-?/,'')+':'+k.off).join(' ')+')');
  ok(m.kids.filter(k=>!k.missing).length>=7&&m.kids.find(k=>k.q==='.dsqx-fh-note').missing&&m.sum&&m.steps===4,name+': app screen, 4 steps, app card, status, details box, details box and buttons are there, and no "chance to win" note');
+ const ov=await p.evaluate(()=>{const wiz=document.querySelector('[data-dsqx-wiz]'),cel=wiz.querySelector('.dsqx-cel');const q=(r,sel)=>r.querySelector(sel);
+   const blocks=[['phone',q(cel,'.dsq-ph-wrap')],['chips',q(cel,'.cel-chips')],['title',q(cel,'.dsqx-cel__t')],['sub',q(cel,'.dsqx-cel__s')],['steps',q(cel,'.dsqx-cel__steps')],['appcard',q(cel,'.dsq-bkapp')],['tell',q(cel,'.dsqx-cel__btns')],['wait',q(cel,'.dsqx-cel__wait')],['status',q(wiz,'.dsqx-status')],['details',q(wiz,'.dsqx-sum')],['whatsapp',q(wiz,'.dsqx-send')],['legal',q(wiz,'.dsqx-legal')]].filter(b=>b[1]&&b[1].offsetParent);
+   const bad=[];const R=e=>{const r=e.getBoundingClientRect();return{t:r.top+scrollY,b:r.bottom+scrollY,l:r.left,r:r.right}};
+   for(let i=0;i<blocks.length;i++)for(let j=i+1;j<blocks.length;j++){const a=R(blocks[i][1]),b=R(blocks[j][1]);const vo=Math.min(a.b,b.b)-Math.max(a.t,b.t),ho=Math.min(a.r,b.r)-Math.max(a.l,b.l);if(vo>9&&ho>0)bad.push(blocks[i][0]+' x '+blocks[j][0]+' ('+Math.round(vo)+'px)')}   // 9px = the phone's gentle floating motion
+   const chips=[...cel.querySelectorAll('.cel-chips span')].map(R);let chipsBad=0;for(let i=0;i<chips.length;i++)for(let j=i+1;j<chips.length;j++){if(Math.min(chips[i].b,chips[j].b)-Math.max(chips[i].t,chips[j].t)>2&&Math.min(chips[i].r,chips[j].r)-Math.max(chips[i].l,chips[j].l)>1)chipsBad++}
+   return{n:blocks.length,bad,chipsBad,chips:chips.length}});
+ ok(ov.n>=10&&ov.bad.length===0&&ov.chipsBad===0&&ov.chips===3,name+': nothing overlaps: '+ov.n+' blocks checked, 3 chips, overlaps='+JSON.stringify(ov.bad));
  ok(!m.over&&!errs.length,name+': no sideways page scroll, no JS errors '+errs.slice(0,1));
  const el=await p.$('[data-dsqx-wiz]');if(el)await el.screenshot({path:'/tmp/claude-0/fin2_'+name+'.png'});
  await p.close();}
