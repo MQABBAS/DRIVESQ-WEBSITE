@@ -11,7 +11,7 @@
   var ANDROID = /Android/i.test(UA);
   function native() { try { var C = window.Capacitor || (window.parent && window.parent.Capacitor) || (window.top && window.top.Capacitor); return !!(C && C.isNativePlatform && C.isNativePlatform()); } catch (e) { return false; } }
   var ls = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { } } };
-  var CSS = '.dsq-sc{position:relative;display:flex;align-items:center;gap:14px;padding:14px 38px 14px 14px;margin-bottom:12px;border-radius:16px;color:#f3f3f3;background:linear-gradient(135deg,#0d0d0d,#1c0b0c);border:1px solid rgba(245,197,24,.4);box-shadow:0 8px 26px rgba(0,0,0,.35);animation:dscIn .5s ease both}' +
+  var CSS = '.dsq-sc{position:relative;display:flex;align-items:center;gap:14px;padding:14px 38px 14px 14px;margin-bottom:12px;border-radius:16px;color:#f3f3f3;background:linear-gradient(135deg,#0d0d0d,#1c0b0c);border:1px solid rgba(245,197,24,.4);box-shadow:0 8px 26px rgba(0,0,0,.35);animation:dscIn .5s ease backwards}' +
     '@keyframes dscIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}' +
     '.dsq-sc img.ic{width:56px;height:56px;border-radius:13px;flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.14)}' +
     '.dsq-sc .tx{flex:1;min-width:0;line-height:1.35}.dsq-sc .tx b{display:block;font-size:1rem;color:#fff}.dsq-sc .tx span{display:block;font-size:.8rem;color:#c9c9c9;margin:2px 0 9px}' +
