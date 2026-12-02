@@ -1808,6 +1808,19 @@ html.dsqx-js .dsqx-fh .dsqx-fh__steps li:hover { transform:translateX(6px); tran
 }
 
 .dsqx-wiz__step.has-cel > .dsqx-wiz__q, .dsqx-wiz__step.has-cel > .dsqx-wiz__q + p { display:none; }
+/* ---- booking finished: one tidy, centred column ---- */
+.dsqx-cel { overflow-x:clip; margin-top:16px; }
+.dsqx-cel__stage { overflow-x:clip; }
+.dsqx-cel__steps { max-width:560px; }
+.dsqx-cel .dsq-bkapp { max-width:560px; margin:18px auto; }
+.dsqx-wiz__step.has-cel > .dsqx-status, .dsqx-wiz__step.has-cel > .dsqx-legal { max-width:560px; margin-left:auto; margin-right:auto; text-align:center; }
+.dsqx-wiz__step.has-cel > .dsqx-sum { max-width:560px; margin:18px auto 14px; padding:14px; background:#fff; border:1px solid var(--dsqx-line); border-radius:20px; box-shadow:0 10px 30px -18px rgba(31,23,20,.35); }
+.dsqx-wiz__step.has-cel > .dsqx-sum::before { content:"Your booking details"; display:block; text-align:center; font:800 .78rem/1 'Inter',system-ui,sans-serif; letter-spacing:.12em; text-transform:uppercase; color:#8f0007; margin:2px 0 10px; }
+.dsqx-wiz__step.has-cel > .dsqx-sum div { font-size:.92rem; align-items:baseline; }
+.dsqx-wiz__step.has-cel > .dsqx-sum div b { text-align:right; word-break:break-word; min-width:0; }
+.dsqx-wiz__step.has-cel > .dsqx-fh-note { max-width:560px; }
+.dsqx-wiz__step.has-cel > .dsqx-send { max-width:560px; margin-left:auto; margin-right:auto; width:100%; }
+
 
 /* free tools teaser */
 .dsqx-tease { background:#fbf7f2; padding:0 0 56px; }
@@ -5938,7 +5951,11 @@ window.DSQXCar3D = function (stage, hooks) {
     requestAnimationFrame(function () { cel.classList.add("go"); });
     if (!reduce) setTimeout(function () { if (window.SQA && SQA.confetti) SQA.confetti(); }, on ? 1100 : 200);
     var tick = setInterval(function () { var el = $("[data-cel-left]", cel); if (!el) { clearInterval(tick); return; } el.textContent = left(); }, 30000);
-    try { cel.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" }); } catch (e) {}
+    try {   // scroll UP/DOWN only: scrollIntoView also moved the page sideways when the sun rays were wider than a phone screen
+      var cr = cel.getBoundingClientRect(), y = window.pageYOffset + cr.top - (cr.height < window.innerHeight ? (window.innerHeight - cr.height) / 2 : 70);
+      window.scrollTo({ top: Math.max(0, y), left: 0, behavior: reduce ? "auto" : "smooth" });
+      [root, document.body, document.documentElement].forEach(function (n) { if (n && n.scrollLeft) n.scrollLeft = 0; });
+    } catch (e) {}
     track("booking_celebration", { draw: on });
   }
 
@@ -6044,7 +6061,7 @@ window.DSQXCar3D = function (stage, hooks) {
     tools();
     booked = ss("dsqx_booked") === "1";
     wizard(); floating(); exitPrompt();
-    document.addEventListener("dsqx:booked", function (e) { celebrate(e.detail || {}); });
+    document.addEventListener("dsqx:booked", function (e) { try { celebrate(e.detail || {}); } catch (err) { try { console.warn("celebration skipped", err); } catch (x) { } } });   // the plain confirmation stays whatever happens
     $$('a[href="#book-60"]').forEach(function (a) { a.addEventListener("click", function () { track("cta_click", { location: a.className.indexOf("sqa") > -1 ? "assistant_bar" : "link" }); }); });
   }
   window.DSQX_boost = { celebrate: celebrate };
