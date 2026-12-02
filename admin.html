@@ -16957,15 +16957,17 @@ document.addEventListener('click',e=>{
   function loopHTML() {
     if (!LP.loaded) { loopLoad(); return `<div class="dsqm-card"><p class="dsqm-p">Loading…</p></div>`; }
     const c = LP.cfg, subs = S.contacts.filter(x => x.status === "subscribed"), lists = loopLists(), st = c.listTag === "__monthly_new__" ? (LP.stM || null) : (LP.st && LP.st.listTag === c.listTag ? LP.st : null);
-    const MON = c.listTag === "__monthly_new__", size = MON ? subs.filter(x => (x.tags || []).some(t => /^new-\d{4}-\d{2}$/.test(t))).length : c.listTag === "__all__" ? subs.length : subs.filter(x => (x.tags || []).includes(c.listTag)).length, done = st ? (st.doneKeys || []).length : 0;
+    const LAUNCH_SRC = ["students", "bookings", "draw"], launchN = subs.filter(x => (x.sources || []).some(k => LAUNCH_SRC.includes(k))).length, LAU = c.listTag === "__app_launch__", MON = c.listTag === "__monthly_new__", size = LAU ? launchN : MON ? subs.filter(x => (x.tags || []).some(t => /^new-\d{4}-\d{2}$/.test(t))).length : c.listTag === "__all__" ? subs.length : subs.filter(x => (x.tags || []).includes(c.listTag)).length, done = st ? (st.doneKeys || []).length : 0;
     const pct = size ? Math.min(100, Math.round(done / size * 100)) : 0, days = c.perDay ? Math.ceil(Math.max(0, size - done) / c.perDay) : 0;
     const tpls = allTemplates(), on = !!c.enabled, curM = new Date().toISOString().slice(0, 7);
     return `<div class="dsqm-card"><header><h3><i class="bi bi-arrow-repeat"></i>Daily email loop</h3><span class="dsqm-hint">One email, sent to a list a set number a day, round after round</span></header>
       <p class="dsqm-p">Pick an email and a list. Every day it sends to the <b>next ${c.perDay || 100}</b> people who haven't had it yet. When it reaches the end of the list it can start again from the beginning (auto-loop) or stop so you can load a new list. <b>Unsubscribed people are never emailed</b>, every email has an unsubscribe link, and nobody is emailed again within the “don't re-email within” days. Nothing is sent until you switch it on.</p>
       <div class="dsqm-grid2">
         <label class="dsqm-f"><span>1 · Which email?</span><select class="dsq-inp" id="lp-tpl"><option value="">— choose —</option><option value="__current__"${c.tplName === "__current__" ? " selected" : ""}>The email I'm editing now (Create email tab)</option>${tpls.map(t => `<option value="${h(t.id)}"${c.tplName === t.id ? " selected" : ""}>${h(t.name)}</option>`).join("")}</select></label>
-        <label class="dsqm-f"><span>2 · Which list?</span><select class="dsq-inp" id="lp-list"><option value="">— choose —</option><option value="__monthly_new__"${c.listTag === "__monthly_new__" ? " selected" : ""}>📅 New students, month by month (rolling)</option><option value="__all__"${c.listTag === "__all__" ? " selected" : ""}>Everyone subscribed (${subs.length})</option>${lists.map(([t, n]) => `<option value="${h(t)}"${c.listTag === t ? " selected" : ""}>${h(t)} (${n})</option>`).join("")}</select></label>
+        <label class="dsqm-f"><span>2 · Which list?</span><select class="dsq-inp" id="lp-list"><option value="">— choose —</option><option value="__monthly_new__"${c.listTag === "__monthly_new__" ? " selected" : ""}>📅 New students, month by month (rolling)</option><option value="__app_launch__"${c.listTag === "__app_launch__" ? " selected" : ""}>📱 App launch: every student &amp; enquirer, newest first, once each (${launchN})</option><option value="__all__"${c.listTag === "__all__" ? " selected" : ""}>Everyone subscribed (${subs.length})</option>${lists.map(([t, n]) => `<option value="${h(t)}"${c.listTag === t ? " selected" : ""}>${h(t)} (${n})</option>`).join("")}</select></label>
       </div>
+      ${LAU ? `<div class="dsqm-p" style="border:1px solid #F5C518;background:rgba(245,197,24,.08);border-radius:10px;padding:10px 12px;margin:0 0 10px"><b>📱 App launch.</b> Emails <b>every student and everyone who asked about or booked lessons</b>, <b>newest first</b>, ${c.perDay || 60} a day, <b>each person once</b>. When everyone has had it, it does <b>not</b> start again: every day it adds new students and booking enquiries as they join, and emails them. Never emailed: anyone unsubscribed, instructors, ADI enquiries, or imported lists. Every email has an unsubscribe link.</div>` : ""}
+      <div class="dsqm-actions" style="justify-content:flex-start;margin:0 0 10px"><button type="button" class="btn-p" data-lp="launch"><i class="bi bi-phone-fill"></i>Set up the app launch (60 a day, newest first)</button><span class="dsqm-hint">Fills in boxes 1–3 for you. It stays OFF until you switch it on below.</span></div>
       ${MON ? `<div class="dsqm-p" style="border:1px solid #60a5fa;background:rgba(96,165,250,.08);border-radius:10px;padding:10px 12px;margin:0 0 10px"><b>📅 New students, month by month.</b> Every new student (Student Portal sign-up, or a website booking that was assigned) is added automatically with a month tag. The <b>oldest month is at the top</b>: those students get the email first, ${c.perDay || 30} a day. When everyone in a finished month has had it, that month is <b>removed from the queue</b> (nobody's record is deleted) and the next month moves up. <b>Next month, choose that month's new email in box 1</b>: it is kept for the month it was chosen in (${h(curM)}), and older months keep their own. Unsubscribed people are never emailed.<br><label style="display:inline-flex;gap:6px;align-items:center;margin-top:6px">Keep the last <input class="dsq-inp" type="number" min="1" max="12" id="lp-keep" value="${h(c.keepMonths || 3)}" style="width:60px"> months in the queue</label>${c.monthlyDesigns && Object.keys(c.monthlyDesigns).length ? `<div style="margin-top:6px;font-size:.78rem">Emails chosen: ${Object.keys(c.monthlyDesigns).sort().map(k => h(k) + " → <b>" + h((c.monthlyDesigns[k] || {}).subject || "") + "</b>").join(" · ")}</div>` : ""}${LP.stM && (LP.stM.retired || []).length ? `<div style="margin-top:6px;font-size:.78rem">Finished and removed: ${LP.stM.retired.slice(0, 6).map(x => h(x.month) + " (" + x.students + ")").join(", ")}</div>` : ""}</div>` : ""}
       <div class="dsqm-actions" style="justify-content:flex-start;margin:6px 0 12px"><button type="button" class="btn-s" data-paste><i class="bi bi-clipboard-plus"></i>Add a new list (paste emails / CSV, give it a tag)</button><button type="button" class="btn-s" data-import><i class="bi bi-box-arrow-in-down"></i>Import from my enquiries &amp; students</button></div>
       <div class="dsqm-grid2">
@@ -17006,6 +17008,11 @@ document.addEventListener('click',e=>{
     const c = LP.cfg;
     if (k === "dry") return loopCall({ dry: true });
     if (k === "test") { const to = ($("#lp-test").value || "").trim(); if (!to) { toast("Enter an email address for the test", "warn"); return; } return loopCall({ test_to: to });
+    }
+    if (k === "launch") {
+      const t = allTemplates().find(x => x.id === "pre-app-launch-students"); if (!t) { toast("The app-launch email template was not found", "error"); return; }
+      Object.assign(c, { design: JSON.parse(JSON.stringify(t.design)), tplName: t.id, listTag: "__app_launch__", perDay: 60, perDayTouched: true, hour: c.hour || 10, cooldownDays: 30, autoLoop: false, enabled: false });
+      loopSave().then(() => { toast("✅ App launch set up: 60 a day, newest first. Preview it, send yourself a test, then switch the loop ON.", "success", 7000); render(); }); return;
     }
     if (k === "restart") { if (!confirm("Start the list again from the top? Everyone on it becomes eligible again (still respecting the re-email gap).")) return; LP.st = Object.assign({}, LP.st || {}, { doneKeys: [], finished: false, lastRunDate: "", listTag: c.listTag }); const r = await db().from("growth_settings").upsert({ key: "emailloop_state", value: LP.st, updated_at: new Date().toISOString() }, { onConflict: "key" }); if (r.error) toast("Couldn't restart: " + r.error.message, "error"); LP.out = "Restarted from the top."; return render(); }
     if (k === "now") {
@@ -17472,7 +17479,57 @@ document.addEventListener('click',e=>{
     signoff: "Thank you for being part of DriveSQ,\nThe DriveSQ team", footerNote: "You're getting this because you're a DriveSQ instructor." } },
   {"id": "pre-voucher-notbooked", "name": "£10 voucher: asked but hasn't booked", "group": "Offers & newsletters", "premade": true, "design": {"name": "£10 voucher: asked but hasn't booked", "theme": "bold", "banner": "voucher", "subject": "{{first_name}}, here's £10 off your first 10 hours 🚗", "preheader": "Your DriveSQ voucher is inside. Use code DRIVE10 within 14 days.", "headline": "Your **£10 voucher** is here", "greeting": "Hi {{first_name}},", "body": "You asked us about driving lessons, and we'd love to help you get started. To make it that bit easier, here's a **£10 voucher** towards your first 10-hour block.\n\n**What you get**\n- **10 hours of lessons for £320** instead of £330, manual or automatic\n- **Pick-up near you** with a friendly local instructor\n- **Free Student Portal:** 700+ theory questions and 14 mock tests\n\n**How to claim it in 30 seconds**\n- Tap the button below to message us on WhatsApp. Your code is already in the message\n- We match you with an instructor near you\n- Pay £320 for your 10-hour block and book your first lesson", "highlightValue": "£10 OFF", "highlightLabel": "code DRIVE10 · your first 10-hour block · pay just £320 · valid for 14 days", "buttonText": "Claim my £10 voucher", "buttonUrl": "https://wa.me/447352932003?text=Hi%20DriveSQ%2C%20I%27d%20like%20to%20use%20my%20%C2%A310%20voucher%20(code%20DRIVE10)%20for%20a%2010-hour%20block", "secondaryText": "Prefer to book online? [Book your lessons here](https://www.drivesq.co.uk/#book-60) and tell us code **DRIVE10** when we call you.", "signoff": "See you on the road,\nThe DriveSQ team", "footerNote": "Voucher terms: one per person, valid for 14 days from the date of this email, for a 10-hour block at £330 paid in advance (manual or automatic). It cannot be combined with other offers, including the student offer, and has no cash value. You are receiving this because you asked DriveSQ about driving lessons."}},
   {"id": "pre-voucher-cancelled", "name": "£10 voucher: cancelled, welcome back", "group": "Offers & newsletters", "premade": true, "design": {"name": "£10 voucher: cancelled, welcome back", "theme": "bold", "banner": "voucher", "subject": "{{first_name}}, we've saved you £10 on your first 10 hours 🚗", "preheader": "Plans change. Here's a £10 voucher to welcome you back. Code DRIVE10, valid 14 days.", "headline": "Your **£10 voucher** is here", "greeting": "Hi {{first_name}},", "body": "Plans change, and we completely understand. If you're ready to give driving another go, we'd love to have you back, and here's a **£10 voucher** to welcome you.\n\n**What you get**\n- **10 hours of lessons for £320** instead of £330, manual or automatic\n- **Pick-up near you** with a friendly local instructor\n- **Free Student Portal:** 700+ theory questions and 14 mock tests\n\n**How to claim it in 30 seconds**\n- Tap the button below to message us on WhatsApp. Your code is already in the message\n- We match you with an instructor near you\n- Pay £320 for your 10-hour block and book your first lesson", "highlightValue": "£10 OFF", "highlightLabel": "code DRIVE10 · your first 10-hour block · pay just £320 · valid for 14 days", "buttonText": "Claim my £10 voucher", "buttonUrl": "https://wa.me/447352932003?text=Hi%20DriveSQ%2C%20I%27d%20like%20to%20use%20my%20%C2%A310%20voucher%20(code%20DRIVE10)%20for%20a%2010-hour%20block", "secondaryText": "Prefer to book online? [Book your lessons here](https://www.drivesq.co.uk/#book-60) and tell us code **DRIVE10** when we call you.", "signoff": "See you on the road,\nThe DriveSQ team", "footerNote": "Voucher terms: one per person, valid for 14 days from the date of this email, for a 10-hour block at £330 paid in advance (manual or automatic). It cannot be combined with other offers, including the student offer, and has no cash value. You are receiving this because you booked or asked about lessons with DriveSQ."}}];
-  const PREMADE = () => PREMADE_BASE().concat(PREMADE_EXTRA(), UNI_OUTREACH);
+  /* ==== APP-LAUNCH START ==== */
+  const APP_LAUNCH = [
+ {
+  "id": "pre-app-launch-students",
+  "name": "App launch: students (free app + £35 draw)",
+  "group": "Offers & newsletters",
+  "premade": true,
+  "design": {
+   "name": "App launch: students (free app + £35 draw)",
+   "theme": "night",
+   "banner": "drive",
+   "subject": "{{first_name}}, get the free DriveSQ app (and a chance to win £35)",
+   "preheader": "Confirm lessons in one tap, book, practise theory and get practical guides, all free in the app.",
+   "headline": "Your lessons, **all in one free app**",
+   "greeting": "Hi {{first_name}},",
+   "body": "DriveSQ now has its own app, free for every learner. Here is what you can do in it:\n\n- ✅ **Confirm your lessons** in one tap, and get a reminder before each one\n- 📅 **Book or request lessons** and message your instructor\n- 📚 **Learning resources:** 700+ theory questions and 14 mock tests\n- 🚗 **Practical guides:** manoeuvres, routines and test routes\n- 📈 **Track your progress** all the way to test day\n\n**How to log in:** open the app and enter **the phone number you booked with**. No password needed.\n\n🎁 **Chance to win a £35 lesson voucher.** Log in, add your email address in the app and tick the draw box to be entered. It is free and optional. [Read the draw rules](https://www.drivesq.co.uk/free-hour-draw.html).",
+   "highlightValue": "Free",
+   "highlightLabel": "on the App Store · or use it online",
+   "buttonText": "Download on the App Store",
+   "buttonUrl": "https://apps.apple.com/gb/app/id6840467373",
+   "secondaryText": "On Android? Use it in your browser: [drivesq.co.uk/student.html](https://www.drivesq.co.uk/student.html). Questions? Reply to this email or [WhatsApp us](https://wa.me/447352932003).",
+   "signoff": "See you on the road,\nThe DriveSQ team",
+   "footerNote": "You're getting this email because you booked or asked about driving lessons with DriveSQ."
+  }
+ },
+ {
+  "id": "pre-app-launch-instructors",
+  "name": "App launch: instructors (DriveSQ Portal app)",
+  "group": "Instructors",
+  "premade": true,
+  "design": {
+   "name": "App launch: instructors (DriveSQ Portal app)",
+   "theme": "night",
+   "banner": "none",
+   "subject": "{{first_name}}, the DriveSQ Portal app is live on the App Store",
+   "preheader": "New student alerts, lesson reminders and lesson confirmations on your phone.",
+   "headline": "The **DriveSQ Portal** app is live",
+   "greeting": "Hi {{first_name}},",
+   "body": "The DriveSQ Portal app is now on the App Store, free for instructors.\n\n- 🔔 **New student alerts and lesson reminders** with the DriveSQ sound\n- ✅ **See which lessons your students have confirmed**\n- 📅 **Calendar, students, map and referrals** in one place\n- 💬 **Message your students** and get their lesson requests\n\n**Please ask your students to download it too.** When they confirm lessons and request bookings in the app, you spend less time chasing.\n\nLog in with your usual instructor details.",
+   "highlightValue": "",
+   "highlightLabel": "",
+   "buttonText": "Download on the App Store",
+   "buttonUrl": "https://apps.apple.com/gb/app/id6840467373",
+   "secondaryText": "Questions? Reply to this email or [WhatsApp us](https://wa.me/447352932003).",
+   "signoff": "Thank you for being part of DriveSQ,\nThe DriveSQ team",
+   "footerNote": "You're getting this because you're a DriveSQ instructor."
+  }
+ }
+];
+  /* ==== APP-LAUNCH END ==== */
+  const PREMADE = () => PREMADE_BASE().concat(PREMADE_EXTRA(), UNI_OUTREACH, APP_LAUNCH);
   function templatesHTML() {
     const card = t => `<article class="dsqm-tpl" data-tpl="${h(t.id)}"><div class="dsqm-tpl__thumb"><iframe tabindex="-1" aria-hidden="true" sandbox="allow-same-origin" data-thumb="${h(t.id)}"></iframe></div>
       <div class="dsqm-tpl__b"><b>${h(t.name)}</b><small>${t.premade ? "Ready-made" : "Saved " + fmtDT(t.updated_at || t.created_at)}</small></div>

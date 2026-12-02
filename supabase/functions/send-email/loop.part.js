@@ -81,6 +81,37 @@ async function monthlyNew(sb, req, body, cfg, fallbackDesign, base, now, lp, tod
   return { ok: true, sent, failed, roundNote: notes.join(". "), ...info, queue: undefined, remainingAfter: undefined };
 }
 
+
+// ===================== APP LAUNCH LIST ("__app_launch__") =====================
+// One email to every CUSTOMER or ENQUIRER on the database (students, website bookings, draw entries): newest sign-up first, perDay a day, each person ONCE.
+// When everyone has had it the list does NOT restart: every day it looks for people who joined since, and sends to them. Each run also adds new students /
+// booking e-mails to the contacts first. Never emailed: anyone unsubscribed or bounced, instructors-only contacts, ADI enquirers, bought or imported lists.
+const LAUNCH = "__app_launch__", LAUNCH_SRC = ["students", "bookings", "draw"];
+async function launchPull(sb, table, cols) {
+  const out = [];
+  for (let from = 0; from < 40000; from += 1000) { const { data, error } = await sb.from(table).select(cols).range(from, from + 999); if (error || !data) break; out.push(...data); if (data.length < 1000) break; }
+  return out;
+}
+async function launchSync(sb, rows, dry) {
+  const have = new Set((rows || []).map((c) => c.email_key || norm(c.email))), dates = new Map(), found = new Map();
+  const see = (email, name, iso, src, note) => {
+    const e = norm(email); if (!EMAIL_RE.test(e)) return;
+    const t = iso ? Date.parse(iso) || 0 : 0; if (t > (dates.get(e) || 0)) dates.set(e, t);
+    if (!found.has(e)) found.set(e, { email: e, name: name || null, sources: [], note });
+    const f = found.get(e); if (!f.sources.includes(src)) f.sources.push(src);
+  };
+  try { (await launchPull(sb, "student_accounts", "full_name,email,created_at")).forEach((x) => see(x.email, x.full_name, x.created_at, "students", "DriveSQ student (soft opt-in: existing customer)")); } catch (_) { /* table missing: skip */ }
+  try { (await launchPull(sb, "waiting_list", "student_name,notes,created_at")).forEach((x) => { const m = String(x.notes || "").match(/Email:\s*([^\s,]+@[^\s,]+)/i); if (m) see(m[1], x.student_name, x.created_at, "bookings", "Asked about / booked driving lessons (soft opt-in)"); }); } catch (_) { /* skip */ }
+  const fresh = Array.from(found.values()).filter((f) => !have.has(f.email));   // new people only: an existing contact (and an unsubscribed one) is never touched
+  let added = 0;
+  if (!dry) for (let i = 0; i < fresh.length; i += 100) {
+    const chunk = fresh.slice(i, i + 100).map((f) => ({ email: f.email, name: f.name, sources: f.sources, tags: ["app-launch"], status: "subscribed", consent_note: f.note }));
+    const r = await sb.from("email_contacts").insert(chunk);
+    if (!r.error) added += chunk.length; else for (const row of chunk) { const r2 = await sb.from("email_contacts").insert([row]); if (!r2.error) added++; }
+  }
+  return { dates, customers: new Set(found.keys()), fresh: fresh.length, added, pending: dry ? fresh : [] };
+}
+
 const LOOP_MAX_PER_DAY = 1000, LOOP_MIN_COOLDOWN = 7;
 async function loop(sb, req, body) {
   const now = new Date(), lp = londonParts(now), today = `${lp.y}-${String(lp.m).padStart(2, "0")}-${String(lp.d).padStart(2, "0")}`;
@@ -111,13 +142,18 @@ async function loop(sb, req, body) {
   }
   if (!cfg.enabled && !body.dry && !body.force) return { ok: true, off: true, message: "Email loop is switched off" };
 
-  const { data: rows } = await sb.from("email_contacts").select("id,email,email_key,name,status,tags,last_sent_at,created_at").order("created_at", { ascending: true }).limit(20000);
+  const isLaunch = cfg.listTag === LAUNCH, loadRows = () => sb.from("email_contacts").select("id,email,email_key,name,status,sources,tags,last_sent_at,created_at").order("created_at", { ascending: true }).limit(20000);
+  let { data: rows } = await loadRows();
   const key = (c) => c.email_key || norm(c.email);
-  const inList = (rows || []).filter((c) => c.status === "subscribed" && EMAIL_RE.test(norm(c.email)) && !(c.tags || []).includes("opt_out_all") && (cfg.listTag === "__all__" || (c.tags || []).includes(cfg.listTag)));
+  let launch = null;
+  if (isLaunch) { launch = await launchSync(sb, rows || [], !!body.dry); if (launch.added) ({ data: rows } = await loadRows()); else if (launch.pending.length) rows = (rows || []).concat(launch.pending.map((f) => ({ id: null, email: f.email, email_key: f.email, name: f.name, status: "subscribed", sources: f.sources, tags: ["app-launch"], last_sent_at: null, created_at: new Date().toISOString() }))); }   // (a preview counts the people who WOULD be added; nothing is saved)   // new students / booking e-mails join the list first
+  const isCustomer = (c) => launch.customers.has(key(c)) || (c.sources || []).some((x) => LAUNCH_SRC.includes(x));
+  const inList = (rows || []).filter((c) => c.status === "subscribed" && EMAIL_RE.test(norm(c.email)) && !(c.tags || []).includes("opt_out_all") && (isLaunch ? isCustomer(c) : (cfg.listTag === "__all__" || (c.tags || []).includes(cfg.listTag))));
+  if (isLaunch) { const when = (c) => launch.dates.get(key(c)) || Date.parse(c.created_at) || 0; inList.sort((a, b) => when(b) - when(a)); }   // newest sign-up first
   const done = new Set(st.doneKeys || []), notDone = inList.filter((c) => !done.has(key(c)));
   const tooSoon = (c) => c.last_sent_at && now.getTime() - new Date(c.last_sent_at).getTime() < cooldownMs;
   const batch = [], skipKeys = []; let waiting = 0, earliest = null;
-  for (const c of notDone) { if (tooSoon(c)) { waiting++; skipKeys.push(key(c)); continue; } if (batch.length < perDay) batch.push(c); }
+  for (const c of notDone) { if (tooSoon(c)) { waiting++; if (!isLaunch) skipKeys.push(key(c)); continue; } if (batch.length < perDay) batch.push(c); }   // (the app-launch list never marks someone done without emailing them: they just wait their turn)
   const info = { listTag: cfg.listTag, round: st.round || 1, listSize: inList.length, doneThisRound: inList.length - notDone.length, remaining: notDone.length, wouldSend: batch.length, waitingCooldown: waiting, perDay, cooldownDays: Math.round(cooldownMs / 864e5), autoLoop: !!cfg.autoLoop, enabled: !!cfg.enabled, finished: !!st.finished, skippedRecent: waiting };
   if (body.dry) return { ok: true, dry: true, ...info, sample: batch.slice(0, 5).map((c) => String(c.email).replace(/^(.).*(@.*)$/, "$1***$2")) };
   if (st.finished && !body.force) return { ok: true, finished: true, ...info, message: "Round finished. Turn on auto-loop, use a new list or press Start again." };
@@ -129,7 +165,7 @@ async function loop(sb, req, body) {
     for (const c of chunk) {
       const e = norm(c.email), u = await unsubUrl(e, base), cc = { name: c.name || "", email: e };
       mails.push({ from: FROM, to: [e], subject: personalise(d.subject, cc), html: personalise(build(d), cc).split("{{unsubscribe_url}}").join(u), text: personalise(text(d), cc).split("{{unsubscribe_url}}").join(u),
-        headers: { "List-Unsubscribe": `<${u}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }, tags: [{ name: "campaign", value: "loop" }], ...(REPLY_TO ? { reply_to: REPLY_TO } : {}) });
+        headers: { "List-Unsubscribe": `<${u}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }, tags: [{ name: "campaign", value: isLaunch ? "app-launch" : "loop" }], ...(REPLY_TO ? { reply_to: REPLY_TO } : {}) });
     }
     const rs = await resendBatch(mails);
     const okIds = [];
@@ -139,8 +175,8 @@ async function loop(sb, req, body) {
   const sent = out.filter((r) => r.status === "sent").length, failed = out.length - sent;
   st.doneKeys = Array.from(done); st.lastRunDate = today; st.totalSent = (st.totalSent || 0) + sent; st.listTag = cfg.listTag;
   const roundDone = inList.length > 0 && inList.every((c) => done.has(key(c)));
-  let roundNote = "";
-  if (roundDone) { if (cfg.autoLoop) { roundNote = `Round ${st.round} finished. Starting round ${st.round + 1} from the beginning.`; st.round = (st.round || 1) + 1; st.doneKeys = []; } else { st.finished = true; roundNote = `Round ${st.round} finished. Stopped (auto-loop is off).`; } }
+  let roundNote = isLaunch && roundDone ? "Everyone has had the app email. New students are added and emailed as they join." : "";
+  if (roundDone && !isLaunch) { if (cfg.autoLoop) { roundNote = `Round ${st.round} finished. Starting round ${st.round + 1} from the beginning.`; st.round = (st.round || 1) + 1; st.doneKeys = []; } else { st.finished = true; roundNote = `Round ${st.round} finished. Stopped (auto-loop is off).`; } }
   st.history = [{ date: today, sent, failed, round: info.round }].concat(st.history || []).slice(0, 30);
   await sb.from("growth_settings").upsert({ key: "emailloop_state", value: st, updated_at: now.toISOString() }, { onConflict: "key" });
   return { ok: true, sent, failed, roundNote, ...info, remainingAfter: inList.length - (roundDone && cfg.autoLoop ? 0 : done.size) };
