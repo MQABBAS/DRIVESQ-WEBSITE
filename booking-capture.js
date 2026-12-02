@@ -355,6 +355,7 @@
   }
   function init() {
     scan(document);
+    if (!window.__dsqAppbar && !document.querySelector('script[src*="dsq-appbar.js"]')) { var ab = document.createElement('script'); ab.src = '/dsq-appbar.js?v=20261205'; ab.async = true; document.head.appendChild(ab); }   // App Store strip at the top of every booking form
     if (!window.__dsqAssist) { var as = document.createElement('script'); as.src = '/dsq-assist.js?v=20261111'; as.defer = true; document.head.appendChild(as); }
     if (document.querySelector('#dsqInlineBookForm') && !document.querySelector('[data-dsqx-bc]') && !window.__dsqBookCard) {
       var bc = document.createElement('script'); bc.src = '/dsq-bookcard.js?v=20261201'; bc.defer = true; bc.onload = function () { stickyBook(); }; document.head.appendChild(bc);
