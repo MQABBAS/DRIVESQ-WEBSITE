@@ -81,7 +81,10 @@
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
   /* 1. Admin → Website Bookings. Full record first; if a column is refused, retry without it. */
+  /* instructor-recruitment pages: anything sent from them is a job enquiry, never a learner booking (it must not reach the waiting list / auto-assign) */
+  var RECRUIT = /^\/(join-driving-instructor|become-(a-)?driving-instructor|driving-instructor-(jobs|training)|driving-school-franchise|independent-vs-franchise|adi-vs-pdi|adi-part-3|instructor-franchise)/i.test(location.pathname);
   function saveToAdmin(d) {
+    if (RECRUIT) return fetch('https://vwvbfqrlumvoabzkjxoa.supabase.co/functions/v1/whatsapp', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'adi_enquiry', name: d.name || '', phone: d.phone || '', email: d.email || '', stage: 'Sent through a website form', postcode: d.postcode || '', message: String(d.notes || '').slice(0, 500), consent: true, source: 'join-page:' + location.pathname.slice(1, 60) }) }).then(function (r) { return r.ok; }, function () { return false; });
     var notes = [
       '[WEB] ' + (d.formName || 'Booking form') + ' — ' + d.page,
       d.ref ? 'Ref: ' + d.ref : '',

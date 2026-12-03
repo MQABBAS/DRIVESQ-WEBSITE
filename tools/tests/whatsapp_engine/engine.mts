@@ -81,6 +81,7 @@ await hook({ from: "44" + ll.student_phone.slice(1), p: "STU_LEFT:" + fLL.id });
 ok(ll.flag_color === "red" && ll.reply_status === "left" && /Student confirmed left/.test(ll.admin_notes) && fLL.state === "done", "student 'Gone elsewhere' -> red + left + 'Student confirmed left'");
 
 console.log("== 7. Nobody answers: both asked together, every 4 days, max 2 a week each, then the admin is told ==");
+DB.wa_log = (DB.wa_log || []).filter((l) => !/checkin/.test(l.template || ""));   // (the weekly limit is per PERSON now, so earlier scenarios' check-ins must not count here)
 DB.waiting_list = [W("Quiet Quin", "M13 9AA")]; await call({ action: "auto_assign", cron: true }); const qq = DB.referrals.find((x) => x.student_name === "Quiet Quin"); await hook({ from: "44" + DB.instructors.find((i) => i.id === qq.instructor_id).phone.replace(/^0/, "").replace(/\s/g, ""), p: "ACCEPT:" + qq.id });
 const fQ = DB.student_followups.find((f) => f.referral_id === String(qq.id)); const s0 = sent("dsq_student_checkin").length, i0 = sent("dsq_instructor_checkin").length;
 fQ.next_due = new Date(Date.now() - 1000).toISOString(); await call({ action: "auto_assign", cron: true });
@@ -520,7 +521,7 @@ console.log("== 32f. ADI Part 3 / instructor training is NEVER assigned to an in
   ok(!DB.waiting_list.some((w) => /Zoe Park/.test(w.student_name)) && rc.results.some((x) => x.result === "adi"), "'Read recent chats' skips an ADI training chat");
   // (e) a booking that mentions ADI in its notes (e.g. pasted by hand) is never offered to an instructor
   DB.waiting_list = [W("Adi Hopeful", "M13 9AA", "[WEB] ADI Part 3 training enquiry", { student_phone: "07844999000" })]; DB.auto_assign_jobs = []; DB.wa_log = []; CALLS.length = 0; await call({ action: "auto_assign", cron: true });
-  ok(DB.auto_assign_jobs.length === 0 && !CALLS.some((c) => c.wa && c.wa.template && /student_offer|new_student/.test(c.wa.template.name)), "a waiting-list entry that mentions ADI training is never picked up by auto-assign");
+  ok(DB.auto_assign_jobs.every((j) => j.state === "closed") && !CALLS.some((c) => c.wa && c.wa.template && /student_offer|new_student/.test(c.wa.template.name)), "a waiting-list entry that mentions ADI training is never picked up by auto-assign");
   // (f) normal student chats still work
   cfgOf().aiSend = true; DB.waiting_list = []; DB.wa_log = []; globalThis.CLASSIFY_Q = [lb("booking", 0.9)]; globalThis.CLAUDE_Q = [{ content: [{ type: "text", text: "Thanks! What is your postcode?" }] }]; CALLS.length = 0;
   await hook({ from: "447920000514" }, "Hi I'd like manual driving lessons please");
@@ -743,7 +744,7 @@ cfgOf().mode = "assign"; cfgOf().balanceAuto = false; await call({ action: "auto
 delete cfgOf().balanceAuto; DB.wa_log = []; unpin(); pinDate("2026-11-24T22:30:00Z"); await call({ action: "auto_assign", cron: true });
 ok(sent("dsq_instructor_balance").length === 0, "balance reminders never go out at night (only 9am-6pm UK)");
 unpin(); pinDate("2026-11-22T11:00:00Z"); await call({ action: "auto_assign", cron: true }); ok(sent("dsq_instructor_balance").length === 0, "...or on a Sunday");
-unpin(); pinDate("2026-11-24T11:00:00Z"); DB.wa_log = []; for (let n = 0; n < 8; n++) DB.wa_log.push({ to_phone: "447700900001", direction: "out", status: "sent", template: "x", created_at: new Date().toISOString() });
+unpin(); pinDate("2026-11-24T11:00:00Z"); DB.wa_log = []; for (let n = 0; n < 8; n++) DB.wa_log.push({ to_phone: "447700900001", direction: "out", status: "sent", template: "dsq_student_offer", created_at: new Date().toISOString() });
 await call({ action: "auto_assign", cron: true }); ok(sent("dsq_instructor_balance").length === 0, "an instructor who already had 8 messages today gets no reminder (daily limit)");
 console.log("== 34b. Weekly billing digest to the admin ==");
 DB.wa_log = []; DB.admin_attention = []; DB.growth_settings = DB.growth_settings.filter((k) => k.key !== "billing_digest_last"); DB.admin_attention = []; unpin(); pinDate("2026-11-23T10:00:00Z"); // Monday 10am
@@ -1115,7 +1116,7 @@ globalThis.GRAPH.wabas = [globalThis.GRAPH.wabas[0]]; dg = await call({ action: 
 delete globalThis.GRAPH;
 
 console.log("== 42. Version stamp ==");
-const stv = await call({ action: "status" }); ok(stv.ok && stv.version === "2026-12-01-hardening", "the status call reports the function version (" + stv.version + ")");
+const stv = await call({ action: "status" }); ok(stv.ok && stv.version === "2026-12-03-engine-audit", "the status call reports the function version (" + stv.version + ")");
 
 console.log("== 43. Headers on the templates ==");
 globalThis.GRAPH = { wabas: [{ id: "W2", name: "DriveSQ", phones: [{ id: "123", display_phone_number: "+44 7352 932003", verified_name: "drivesq" }], templates: [] }] };

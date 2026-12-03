@@ -128,7 +128,21 @@ console.log("== S9. ADI chat: no student booking, even if ADI was said earlier i
   // the website-style note check in auto-assign
   reset(); DB.waiting_list = [{ id: "wa1", student_name: "Trainee Tina", student_phone: "07844000999", postcode: "M13 9AA", lesson_type: "Manual", status: "waiting", created_at: new Date(Date.now() - 3600e3).toISOString(), notes: "[WEB] Email: x@x.com\nI want to become an instructor and teach people to drive" }, { id: "wa2", student_name: "Normal Nina", student_phone: "07844000998", postcode: "M13 9AA", lesson_type: "Manual", status: "waiting", created_at: new Date(Date.now() - 3600e3).toISOString(), notes: "[WEB] Email: x@x.com\nmy instructor friend said call you" }];
   await call({ action: "auto_assign", cron: true });
-  ok(!DB.auto_assign_jobs.some((j) => String(j.waiting_id) === "wa1") && DB.auto_assign_jobs.some((j) => String(j.waiting_id) === "wa2"), "auto-assign never takes an instructor-training enquiry, but takes the ordinary student"); }
+  ok(!DB.auto_assign_jobs.some((j) => String(j.waiting_id) === "wa1" && j.state !== "closed") && DB.auto_assign_jobs.some((j) => String(j.waiting_id) === "wa2" && j.state !== "closed"), "auto-assign never takes an instructor-training enquiry, but takes the ordinary student");
+  // instructors who want to JOIN, and anything from a recruitment page, are parked, never offered
+  const mk = (id, name, notes) => ({ id, student_name: name, student_phone: "0784400" + (1000 + Number(id.slice(2))), postcode: "M13 9AA", lesson_type: "Manual", status: "waiting", created_at: new Date(Date.now() - 3600e3).toISOString(), notes });
+  for (const [id, txt] of [["jn1", "[WEB] Email: j@x.com\nHi I'm a qualified driving instructor and want to join your team"], ["jn2", "[WEB] Join DriveSQ\nPage: /join-driving-instructor-manchester.html"], ["jn3", "[WEB] Email: j@x.com\nDo you have instructor vacancies? Looking for pupils"], ["jn4", "[WEB] Email: j@x.com\nPage: /driving-school-franchise.html\nfranchise"]]) {
+    reset(); DB.waiting_list = [mk(id, "Join " + id, txt), mk("jn9", "Normal Ned", "[WEB] Email: n@x.com\nPage: /driving-lessons-manchester.html")];
+    await call({ action: "auto_assign", cron: true });
+    ok(!DB.auto_assign_jobs.some((j) => String(j.waiting_id) === id && j.state !== "closed"), "instructor applicant is never offered to an instructor: " + id);
+    ok(DB.auto_assign_jobs.some((j) => String(j.waiting_id) === "jn9" && j.state !== "closed"), "a normal learner is still assigned: " + id);
+    ok(DB.admin_attention.some((a) => /Instructor enquiry/i.test(a.title)) && !CALLS.some((c) => c.wa && c.wa.template && /student_offer/.test(c.wa.template.name) && String((c.wa.to||"")).includes("1" + id.slice(2))), "owner is told once: " + id);
+  }
+  // wording that must NOT be taken for an instructor application
+  for (const [id, txt] of [["lr1", "[WEB] Email: a@x.com\nI need an instructor, my last one cancelled"], ["lr2", "[WEB] Email: a@x.com\nLooking for a female instructor please"]]) {
+    reset(); DB.waiting_list = [mk(id, "Learner " + id, txt)]; await call({ action: "auto_assign", cron: true });
+    ok(DB.auto_assign_jobs.some((j) => String(j.waiting_id) === id && j.state !== "closed"), "ordinary learner wording is still assigned: " + id);
+  } }
 
 console.log("== S10. Claude cost: the daily cap comes before the quiet branch ==");
 { reset(); const S = "447911000040"; DB.wa_log.push({ id: "b0", direction: "out", to_phone: S, template: "ai_booked", body: "booked", status: "sent", created_at: new Date(Date.now() - 2 * 36e5).toISOString() });
