@@ -754,6 +754,18 @@ ok(balCall.wa.template.components.some((c) => c.type === "button" && /^BAL_PAID:
 await call({ action: "auto_assign", cron: true }); ok(sent("dsq_instructor_balance").length === 1, "the next run does not repeat it (once a week)");
 DB.wa_log.forEach((l) => { if (l.template === "dsq_instructor_balance") l.created_at = new Date(Date.now() - 8 * 864e5).toISOString(); }); await call({ action: "auto_assign", cron: true });
 ok(sent("dsq_instructor_balance").length === 2, "8 days later it is sent again");
+// per-instructor limits: each instructor can have their own number of students / £ amount / repeat days, or none
+{ const run1 = async (rules) => { cfgOf().balanceRules = rules; DB.wa_log = []; CALLS.length = 0; await call({ action: "auto_assign", cron: true }); return sent("dsq_instructor_balance").length; };
+  ok(await run1({ i1: { limit: 5, amount: 100 } }) === 0, "Dawood's own limit is 5 students or £100: 3 students / £75 is under it, so NO balance message (even though the general limit is 2)");
+  ok(await run1({ i1: { limit: 5, amount: 70 } }) === 1, "his own £70 limit: £75 is over it, so the message is sent");
+  ok(await run1({ i1: { limit: 3 } }) === 1 && await run1({ i1: { limit: 4 } }) === 0, "his own student limit of 3 triggers at 3 unpaid students; 4 does not");
+  ok(await run1({ i1: { off: true } }) === 0 && DB.admin_attention.every((x) => !(x.waiting_id === "unpaid-i1" && !x.resolved)), "switched off for this instructor: no message and no alert");
+  ok(await run1({ i3: { limit: 1 } }) === 1, "another instructor's rule does not change Dawood's (he still uses the general limit of 2)");
+  cfgOf().balanceRules = { i1: { repeat: 2 } }; DB.wa_log = [{ template: "dsq_instructor_balance", instructor_id: "i1", status: "sent", created_at: new Date(Date.now() - 3 * 864e5).toISOString(), direction: "out", to_phone: "447700900001" }]; CALLS.length = 0; await call({ action: "auto_assign", cron: true });
+  ok(sent("dsq_instructor_balance").length === 2, "his own repeat is every 2 days: sent 3 days ago, so it goes again (the general setting would wait 7)");
+  cfgOf().balanceRules = { i1: { auto: false } }; DB.wa_log = []; CALLS.length = 0; await call({ action: "auto_assign", cron: true });
+  ok(sent("dsq_instructor_balance").length === 0 && DB.admin_attention.some((x) => x.waiting_id === "unpaid-i1" && !x.resolved), "auto-message off for him only: no WhatsApp, but you still get the alert");
+  delete cfgOf().balanceRules; DB.wa_log = []; DB.admin_attention = []; }
 await hook({ from: "447700900001", p: "BAL_PAID:i1" }); ok(DB.admin_attention.some((a) => a.kind === "balance_paid"), "'I've paid' tapped -> you get an item to check the bank (nothing marked paid automatically)");
 cfgOf().mode = "suggest"; DB.wa_log = []; await call({ action: "auto_assign", cron: true }); ok(sent("dsq_instructor_balance").length === 0, "in suggest mode nothing is sent");
 cfgOf().mode = "assign"; cfgOf().balanceAuto = false; await call({ action: "auto_assign", cron: true }); ok(sent("dsq_instructor_balance").length === 0, "switched off in settings -> nothing is sent");
@@ -1132,7 +1144,7 @@ globalThis.GRAPH.wabas = [globalThis.GRAPH.wabas[0]]; dg = await call({ action: 
 delete globalThis.GRAPH;
 
 console.log("== 42. Version stamp ==");
-const stv = await call({ action: "status" }); ok(stv.ok && stv.version === "2026-12-03-referral-reader", "the status call reports the function version (" + stv.version + ")");
+const stv = await call({ action: "status" }); ok(stv.ok && stv.version === "2026-12-03-balance-rules", "the status call reports the function version (" + stv.version + ")");
 
 console.log("== 43. Headers on the templates ==");
 globalThis.GRAPH = { wabas: [{ id: "W2", name: "DriveSQ", phones: [{ id: "123", display_phone_number: "+44 7352 932003", verified_name: "drivesq" }], templates: [] }] };

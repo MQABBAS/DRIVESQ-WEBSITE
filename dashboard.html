@@ -5214,6 +5214,30 @@ function deleteStudentFromList(name){
   document.getElementById('esSName').value=p.name||name;
   removeStudentFromRoster();
 }
+/* Safety copy taken just before an instructor deletes a student: the admin can restore it from Admin > Referrals > Deleted students.
+   Stored in growth_settings key deleted_students (newest first, last 80 kept). Throws if it cannot be saved, so the delete is stopped. */
+async function saveDeletedStudentSnapshot(profileId,name,accId,lessonIds){
+  const grab=async(q)=>{try{const r=await q;return (r&&r.data)||[];}catch(e){return [];}};
+  const prof=await sb.from('student_profiles').select('*').eq('id',profileId).maybeSingle();
+  if(!prof||!prof.data)throw new Error('Could not read the student profile to back it up');
+  const snap={
+    sid:'del_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
+    at:new Date().toISOString(),name:name,instructor_id:instr.id,instructor_name:instr?.name||instr?.full_name||'',
+    profile:prof.data,
+    account:accId?((await grab(sb.from('student_accounts').select('*').eq('id',accId)))[0]||null):null,
+    lessons:lessonIds.length?await grab(sb.from('lessons').select('*').in('id',lessonIds)):[],
+    confirmations:lessonIds.length?await grab(sb.from('lesson_confirmations').select('*').in('lesson_id',lessonIds)):[],
+    reminders:lessonIds.length?await grab(sb.from('lesson_reminders').select('*').in('lesson_id',lessonIds)):[],
+    progress:accId?await grab(sb.from('student_progress').select('*').eq('student_account_id',accId)):[],
+    messages:accId?await grab(sb.from('student_messages').select('*').eq('student_account_id',accId)):[],
+    reschedules:accId?await grab(sb.from('reschedule_requests').select('*').eq('student_account_id',accId)):[]
+  };
+  const cur=await sb.from('growth_settings').select('value').eq('key','deleted_students').maybeSingle();
+  const list=Array.isArray(cur&&cur.data&&cur.data.value)?cur.data.value:[];
+  const next=[snap].concat(list).slice(0,80);
+  const w=await sb.from('growth_settings').upsert({key:'deleted_students',value:next,updated_at:new Date().toISOString()},{onConflict:'key'});
+  if(w&&w.error)throw new Error('Could not save a restore copy ('+w.error.message+'). Nothing was deleted.');
+}
 async function removeStudentFromRoster(){
   const id=document.getElementById('editStudentId').value;const name=document.getElementById('esSName').value.trim();
   if(!id){showToast('No saved profile to remove.');return;}
@@ -5226,6 +5250,8 @@ async function removeStudentFromRoster(){
     // 2. Find lesson IDs
     const{data:lessons}=await sb.from('lessons').select('id').eq('instructor_id',instr.id).ilike('student_name',name);
     const lessonIds=(lessons||[]).map(l=>l.id);
+    // 2b. Safety copy so the admin can restore this student later. If the copy cannot be saved, nothing is deleted.
+    await saveDeletedStudentSnapshot(id,name,accId,lessonIds);
     // 3. Delete child rows — swallow errors for tables that may not exist
     if(lessonIds.length){
       await sb.from('lesson_confirmations').delete().in('lesson_id',lessonIds).catch(()=>{});
@@ -5248,7 +5274,7 @@ async function removeStudentFromRoster(){
     sb.from('admin_messages').insert([{
       instructor_id:instr.id,
       subject:`🗑️ Student deleted: ${name}`,
-      body:`${instrName} has permanently deleted student "${name}" from their roster.\n\nLesson records, account data and messages have been removed. The student profile is preserved in the database with status "deleted_by_instructor" for your audit records.\n\nDeleted at: ${new Date().toLocaleString('en-GB')}`,
+      body:`${instrName} has permanently deleted student "${name}" from their roster.\n\nLesson records, account data and messages have been removed. The student profile is preserved in the database with status "deleted_by_instructor" for your audit records. A full copy is saved: restore it from Admin > Referrals > Deleted students.\n\nDeleted at: ${new Date().toLocaleString('en-GB')}`,
       message_type:'general',is_read:false,dismissed:false,created_at:new Date().toISOString()
     }]).catch(()=>{});
     // 7. Remove from in-memory arrays immediately so column refreshes at once

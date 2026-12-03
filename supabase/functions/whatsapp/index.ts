@@ -18,7 +18,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 /* bump this whenever the function changes: the admin screen compares it and warns when the copy deployed in Supabase is out of date */
-const FN_VERSION = "2026-12-03-referral-reader";
+const FN_VERSION = "2026-12-03-balance-rules";
 const env = (k: string) => Deno.env.get(k) || "";
 const SUPABASE_URL = env("SUPABASE_URL") || "https://vwvbfqrlumvoabzkjxoa.supabase.co";
 const SERVICE_KEY = env("SUPABASE_SERVICE_ROLE_KEY") || env("SERVICE_ROLE_KEY");
@@ -234,6 +234,7 @@ const DEFAULT_CFG = {
   aiFacts: "",                    // facts the assistant may state to students (empty = the built-in facts from your terms). Anything not written here, it says the team will confirm
   balanceAmount: 0,                // £: also alert you and WhatsApp the instructor when what they owe reaches this amount, even before the student count is reached. 0 = off
   balanceRepeatDays: 7,            // balance reminder to the same instructor at most once every this many days
+  balanceRules: {},                // per-instructor overrides: { "<instructor id>": { limit, amount, repeat, auto, off } }. A blank value uses the settings above; off:true = no balance alerts and no soft limit for that instructor
   balanceHours: [9, 18],           // balance reminders only inside these UK hours (never on Sundays)
   digestDay: 0,                    // weekly billing summary day: 0 Monday ... 6 Sunday
   digestMinAmount: 0,              // only send the weekly summary when at least this much is owed
@@ -468,21 +469,26 @@ async function sendAcks(sb: any, cfg: any) {
   return out;
 }
 
+/* the balance rule for ONE instructor: their own numbers where the admin set them, otherwise the general settings */
+function balRule(cfg: any, id: any) {
+  const o = ((cfg.balanceRules || {})[String(id)]) || {}, pick = (k: string, g: any) => (o[k] !== undefined && o[k] !== null && o[k] !== "" && Number.isFinite(+o[k]) && +o[k] >= 0) ? +o[k] : g;
+  return { off: o.off === true, limit: pick("limit", cfg.unpaidLimit), amount: pick("amount", cfg.balanceAmount), repeat: Math.max(1, pick("repeat", cfg.balanceRepeatDays || 7)), auto: o.auto === false ? false : cfg.balanceAuto !== false, custom: !!Object.keys(o).length };
+}
 /* referral instructors with too many booked-but-unpaid students: tell the admin once (the item clears itself when the fees are marked paid) */
 async function checkUnpaid(sb: any, cfg: any, cd: any) {
-  if (!(cfg.unpaidLimit > 0) && !(cfg.balanceAmount > 0)) return [];
+  if (!(cfg.unpaidLimit > 0) && !(cfg.balanceAmount > 0) && !Object.values(cfg.balanceRules || {}).some((r: any) => +r.limit > 0 || +r.amount > 0)) return [];
   const out: any[] = [];
   for (const i of cd.instrs) {
     if (String(i.instructor_model || "").toLowerCase() !== "referral") continue;
-    const st = cd.stats[i.id] || {}, n = st.unpaidBooked || 0, amt = Math.round((st.unpaidAmount || 0) * 100) / 100, key = "unpaid-" + i.id;
-    if ((cfg.unpaidLimit > 0 && n >= cfg.unpaidLimit) || (cfg.balanceAmount > 0 && amt >= cfg.balanceAmount)) {
+    const R = balRule(cfg, i.id), st = cd.stats[i.id] || {}, n = st.unpaidBooked || 0, amt = Math.round((st.unpaidAmount || 0) * 100) / 100, key = "unpaid-" + i.id;
+    if (!R.off && ((R.limit > 0 && n >= R.limit) || (R.amount > 0 && amt >= R.amount))) {
       await attention(sb, cfg, { kind: "unpaid_fees", title: `${i.full_name} has ${n} booked students not paid for (£${amt})`, detail: `New students go to other instructors first until these are marked paid. Send them a statement, or just the balance: £${amt}.`, waiting_id: key, instructor_id: String(i.id) });
       out.push({ instructor: i.full_name, unpaid: n, amount: amt });
       // the balance goes to the instructor by WhatsApp, at most once every 7 days, only while auto-assign is ON and sending for real
       const hb = londonHour(), dowB = new Date().getDay();   // balance reminders only in the working day (9am to 6pm UK, not Sundays) so they are never intrusive
-      if (cfg.balanceAuto !== false && cfg.messageInstructor !== false && cfg.enabled && cfg.mode === "assign" && waNumber(i.phone) && amt > 0 && hb >= (cfg.balanceHours?.[0] ?? 9) && hb < (cfg.balanceHours?.[1] ?? 18) && dowB !== 0 && !(await tooManyToday(sb, cfg, i.phone, "instructor"))) {
+      if (R.auto && cfg.messageInstructor !== false && cfg.enabled && cfg.mode === "assign" && waNumber(i.phone) && amt > 0 && hb >= (cfg.balanceHours?.[0] ?? 9) && hb < (cfg.balanceHours?.[1] ?? 18) && dowB !== 0 && !(await tooManyToday(sb, cfg, i.phone, "instructor"))) {
         const { data: pastB } = await sb.from("wa_log").select("instructor_id,created_at,status").eq("template", "dsq_instructor_balance");
-        const recent = (pastB || []).some((x: any) => String(x.instructor_id) === String(i.id) && Date.now() - new Date(x.created_at).getTime() < (x.status === "failed" ? 24 * 3600e3 : Math.max(1, cfg.balanceRepeatDays || 7) * 864e5));   // sent: once a week. failed (e.g. the template is not approved yet): try again tomorrow, not every 2 minutes
+        const recent = (pastB || []).some((x: any) => String(x.instructor_id) === String(i.id) && Date.now() - new Date(x.created_at).getTime() < (x.status === "failed" ? 24 * 3600e3 : R.repeat * 864e5));   // sent: once a week (or the number of days set for this instructor). failed (e.g. the template is not approved yet): try again tomorrow, not every 2 minutes
         if (!recent) {
           const rb = await sendTemplate(sb, { to: i.phone, template: "dsq_instructor_balance", lang: "en_GB", params: [first(i.full_name), String(n), String(Math.round(amt * 100) % 100 === 0 ? Math.round(amt) : amt.toFixed(2))], buttons: ["BAL_PAID:" + i.id], instructor_id: String(i.id) });
           if (rb.ok) { try { await sb.from("admin_activity_log").insert([{ area: "auto_assign", action: "balance_sent", summary: `💷 Balance reminder sent to ${i.full_name}: ${n} booked students, £${amt} unpaid (WhatsApp)`, actor_role: "system", actor_name: "Auto-assign", instructor_id: String(i.id) }]); } catch (_) { /* log only */ } }
@@ -579,7 +585,8 @@ async function rank(sb: any, cfg: any, b: any, cd: any, exclude: string[], reser
     const dl = tnum(r.tr, "maxDay", cfg.dailyLimit), wl = tnum(r.tr, "maxWeek", cfg.weeklyLimit);
     if (!owed && dl > 0 && r.st.today >= dl) over.push(`already given ${r.st.today} today`);
     if (!owed && wl > 0 && r.st.bookedWeek >= wl) over.push(`already ${r.st.bookedWeek} booked this week`);
-    if (cfg.unpaidLimit > 0 && String(r.i.instructor_model || "").toLowerCase() === "referral" && (r.st.unpaidBooked || 0) >= cfg.unpaidLimit) over.push(`${r.st.unpaidBooked} booked students not paid yet (£${Math.round(r.st.unpaidAmount || 0)})`);
+    const BR = balRule(cfg, r.i.id);
+    if (!BR.off && BR.limit > 0 && String(r.i.instructor_model || "").toLowerCase() === "referral" && (r.st.unpaidBooked || 0) >= BR.limit) over.push(`${r.st.unpaidBooked} booked students not paid yet (£${Math.round(r.st.unpaidAmount || 0)})`);
     const lim = tnum(r.tr, "maxMiles", cfg.confirmMiles), modeI = String(r.tr.sendMode || ""), wantsDirect = modeI === "direct" || (modeI !== "ask" && String(r.i.instructor_model || "").toLowerCase() === "franchise"), sendDirect = wantsDirect && cfg.directMiles > 0 && r.dist <= cfg.directMiles;   // details straight away (no Accept needed): franchise by default, or chosen per instructor
     const pkgPrio = !!r.ent.priority && !over.length && r.dist <= Math.min(r.ent.radius, lim);   // Platinum-style priority: only inside the package radius, only when not over a soft limit, and never past the instructor's own distance limit
     out.push({ sendDirect, pkgPrio, pkgName: r.ent.src || "", pkgRadius: r.ent.radius, limit: lim, id: r.i.id, name: r.i.full_name, phone: r.i.phone, model: String(r.i.instructor_model || "").toLowerCase(), dist: Math.round(r.dist * 10) / 10, score: 0, tier: over.length ? 1 : 0, over, owed, short, min: r.ent.min || 0, prio: Math.max(-2, Math.min(2, +r.tr.priority || 0)), idle: Math.round(idleDays(r.i, r.st, r.ent)), boost: fb, eff: Math.round((r.dist - (Math.max(-2, Math.min(2, +r.tr.priority || 0))) * (cfg.priorityMiles || 0) - (owed ? short * (cfg.shortfallMiles || 0) : 0) - fb) * 10) / 10, today: r.st.today, bookedWeek: r.st.bookedWeek, week: r.st.week, female: !!r.tr.female, rate: r.st.total >= 5 ? Math.round(r.st.booked / r.st.total * 100) : null, instr: r.i });

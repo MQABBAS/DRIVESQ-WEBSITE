@@ -209,7 +209,7 @@ Undo for step 4: `create policy "tmp_open_admins" on admins for all using (true)
 
 The WhatsApp messages pop-up shows the latest 200 messages. When a chat has more, **⬆ Load the full history** appears at the top and loads up to 3,000 (oldest first). Needs the function version `2026-11-28-fullhistory`; before it is deployed the button simply does not appear.
 
-## WhatsApp accuracy (function 2026-12-03-referral-reader)
+## WhatsApp accuracy (function 2026-12-03-balance-rules)
 
 Three switches in Settings → WhatsApp reading (all ON by default, each can be switched off):
 
