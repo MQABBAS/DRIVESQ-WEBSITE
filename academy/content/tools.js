@@ -32,6 +32,12 @@ ACAD.add('tools', [
     { id: 'stopping', t: 'Stopping distance calculator', tool: 'stopping', b: [['p', 'Choose a speed and road condition to see your thinking, braking and total stopping distance.']] },
     { id: 'planner', t: 'Theory revision planner', tool: 'planner', b: [['p', 'Enter your test date and we will spread the 14 topics across the weeks you have.']] }
   ] },
+  { id: 'smart', t: 'Smart learning tools (DriveSQ exclusives)', d: 'Tools that adapt to you.', pages: [
+    { id: 'smartrev', t: 'Smart revision (spaced repetition)', tool: 'smartrev', b: [['p', 'We choose your next 10 questions for you. Questions you miss return sooner, and the ones you know come back later, so you spend your time where it helps most.']] },
+    { id: 'readiness', t: 'Theory readiness score', tool: 'readiness', b: [['p', 'See how ready you are, based on your mock tests and Smart revision on this device, with a clear list of what to do next.']] },
+    { id: 'signquiz', t: 'Road sign trainer', tool: 'signquiz', b: [['p', 'Name the sign from its picture. Quick, repeatable practice with the meaning shown after each answer.']] },
+    { id: 'faultmarker', t: 'Mock driving test fault marker', tool: 'faultmarker', b: [['p', 'For learners and instructors: log minor, serious and dangerous faults during a mock drive and see the test result straight away.']] }
+  ] },
   { id: 'revision', t: 'Revision tools', d: 'Flashcards, checklists and a glossary.', pages: [
     { id: 'flashcards', t: 'Theory flashcards', tool: 'flashcards', b: [['p', 'Flip through questions by topic. Think about the answer first, then tap the card.']] },
     { id: 'testday', t: 'Driving test day checklist', tool: 'testday', b: [['p', 'Tick things off as you do them. Your ticks are saved on this device.']] },
