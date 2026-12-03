@@ -1,5 +1,5 @@
 import fs from "fs";
-const src = fs.readFileSync(new URL("../../supabase/functions/send-email/loop.part.js", import.meta.url), "utf8");
+const src = fs.readFileSync(new URL("../../supabase/functions/send-email/loop.part.js", import.meta.url), "utf8") + fs.readFileSync(new URL("../../supabase/functions/send-email/lifecycle.part.js", import.meta.url), "utf8");
 const LONDON = "Europe/London";
 const londonParts = (d = new Date()) => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: LONDON, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(d).map((x) => [x.type, x.value])); return { y: +p.year, m: +p.month, d: +p.day, h: +p.hour % 24 }; };
 const norm = (e) => String(e || "").trim().toLowerCase(), EMAIL_RE = /^[^\s@<>()]+@[^\s@<>()]+\.[^\s@<>()]{2,}$/;

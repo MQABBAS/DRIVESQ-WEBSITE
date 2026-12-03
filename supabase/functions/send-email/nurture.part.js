@@ -47,7 +47,7 @@ async function nurture(sb, req, body) {
     const to = norm(String(body.test_to)); if (!EMAIL_RE.test(to)) return { ok: false, error: "That test email address doesn't look right" };
     const step = [1, 2, 3].includes(+body.step) ? +body.step : 1, d = nurtureDesign(step, "Sara", body.test_assigned === false ? null : { full_name: "Dawood Khan", phone: "07700900001" }, "M19");
     const u = await unsubUrl(to, base), c = { name: "Sara", email: to };
-    const res = await resendBatch([{ from: FROM, to: [to], subject: "[TEST] " + d.subject, html: personalise(build(d), c).split("{{unsubscribe_url}}").join(u), text: personalise(text(d), c).split("{{unsubscribe_url}}").join(u), headers: { "List-Unsubscribe": `<${u}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }, ...(REPLY_TO ? { reply_to: REPLY_TO } : {}) }]);
+    const res = await resendBatch([{ from: FROM, to: [to], subject: "[TEST] " + d.subject, html: personalise(build(d), { name: niceFirst(c.name), email: c.email }).split("{{unsubscribe_url}}").join(u), text: lcRaw(text(d), c.name, c.email).split("{{unsubscribe_url}}").join(u), headers: { "List-Unsubscribe": `<${u}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }, ...(REPLY_TO ? { reply_to: REPLY_TO } : {}) }]);
     return { ok: res[0].status === "sent", test: true, step, to, status: res[0].status, error: res[0].error || null };
   }
   if (!cfg.enabled && !body.dry) return { ok: true, off: true, message: "Follow-up emails are switched off in admin" };
@@ -69,7 +69,7 @@ async function nurture(sb, req, body) {
   const jobs = [], seen = new Set(), skipped = { noEmail: 0, booked: 0, closed: 0, account: 0, unsubscribed: 0, cancelled: 0, notDue: 0 };
   for (const w of wl || []) {
     if (w.status === "cancelled" || w.status === "removed") { skipped.cancelled++; continue; }
-    const m = String(w.notes || "").match(/^Email:\s*(\S+@\S+)/mi), e = m ? norm(m[1]) : "";
+    const e = lcEmailFromNotes(w.notes);
     if (!EMAIL_RE.test(e)) { skipped.noEmail++; continue; }
     if (seen.has(e)) continue; seen.add(e);
     const ph = p10(w.student_phone);
@@ -92,7 +92,7 @@ async function nurture(sb, req, body) {
     const chunk = jobs.slice(i, i + 50), mails = [], at = [];
     for (const j of chunk) {
       const u = await unsubUrl(j.e, base), c = { name: j.w.student_name, email: j.e };
-      mails.push({ from: FROM, to: [j.e], subject: j.d.subject, html: personalise(build(j.d), c).split("{{unsubscribe_url}}").join(u), text: personalise(text(j.d), c).split("{{unsubscribe_url}}").join(u),
+      mails.push({ from: FROM, to: [j.e], subject: j.d.subject, html: personalise(build(j.d), { name: niceFirst(c.name), email: c.email }).split("{{unsubscribe_url}}").join(u), text: lcRaw(text(j.d), c.name, c.email).split("{{unsubscribe_url}}").join(u),
         headers: { "List-Unsubscribe": `<${u}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }, tags: [{ name: "campaign", value: "followup_" + j.step }], ...(REPLY_TO ? { reply_to: REPLY_TO } : {}) });
       const res = { student: j.w.student_name, email: j.e, step: j.step, status: "pending" }; out.push(res); at.push({ res, j });
     }
@@ -143,7 +143,7 @@ async function welcome(sb, req, body) {
   if (body.test_to) {
     const to = norm(String(body.test_to)); if (!EMAIL_RE.test(to)) return { ok: false, error: "That test email address doesn't look right" };
     const d = welcomeDesign("Ref: DSQ-TEST1\nGearbox: Manual\nPackage: 10-hour block\nPostcode: M14 5AB\nStart: This week"), u = await unsubUrl(to, base), c = { name: "Sara", email: to };
-    const res = await resendBatch([{ from: FROM, to: [to], subject: "[TEST] " + personalise(d.subject, c), html: personalise(build(d), c).split("{{unsubscribe_url}}").join(u), text: personalise(text(d), c).split("{{unsubscribe_url}}").join(u), headers: { "List-Unsubscribe": `<${u}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }, ...(REPLY_TO ? { reply_to: REPLY_TO } : {}) }]);
+    const res = await resendBatch([{ from: FROM, to: [to], subject: "[TEST] " + lcRaw(d.subject, c.name, c.email), html: personalise(build(d), { name: niceFirst(c.name), email: c.email }).split("{{unsubscribe_url}}").join(u), text: lcRaw(text(d), c.name, c.email).split("{{unsubscribe_url}}").join(u), headers: { "List-Unsubscribe": `<${u}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }, ...(REPLY_TO ? { reply_to: REPLY_TO } : {}) }]);
     return { ok: res[0].status === "sent", test: true, to, status: res[0].status, error: res[0].error || null };
   }
   if (!cfg.enabled && !body.dry) return { ok: true, off: true, message: "Welcome emails are switched off" };
@@ -151,7 +151,7 @@ async function welcome(sb, req, body) {
   const { data: wl } = await sb.from("waiting_list").select("id,student_name,notes,status,created_at").gte("created_at", since).order("created_at", { ascending: true }).limit(500);
   const { data: contacts } = await sb.from("email_contacts").select("email_key,status").limit(10000);
   const unsub = new Set((contacts || []).filter((r) => r.status && r.status !== "subscribed").map((r) => r.email_key));
-  const emailOf = (w) => { const m = String(w.notes || "").match(/^Email:\s*(\S+@\S+)/mi); return m ? norm(m[1]) : ""; };
+  const emailOf = (w) => lcEmailFromNotes(w.notes);
   const welcomed = new Set(); (wl || []).forEach((w) => { if (/Welcome email sent/.test(w.notes || "")) { const e = emailOf(w); if (e) welcomed.add(e); } });   // one welcome per address
   const jobs = [], skipped = { noEmail: 0, already: 0, unsubscribed: 0, notWeb: 0, cancelled: 0, failedBefore: 0 };
   for (const w of wl || []) {
@@ -170,7 +170,7 @@ async function welcome(sb, req, body) {
     const chunk = real.slice(i, i + 50), mails = [];
     for (const j of chunk) {
       const u = await unsubUrl(j.e, base), c = { name: j.w.student_name, email: j.e };
-      mails.push({ from: FROM, to: [j.e], subject: personalise(j.d.subject, c), html: personalise(build(j.d), c).split("{{unsubscribe_url}}").join(u), text: personalise(text(j.d), c).split("{{unsubscribe_url}}").join(u),
+      mails.push({ from: FROM, to: [j.e], subject: lcRaw(j.d.subject, c.name, c.email), html: personalise(build(j.d), { name: niceFirst(c.name), email: c.email }).split("{{unsubscribe_url}}").join(u), text: lcRaw(text(j.d), c.name, c.email).split("{{unsubscribe_url}}").join(u),
         headers: { "List-Unsubscribe": `<${u}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }, tags: [{ name: "campaign", value: "booking_welcome" }], ...(REPLY_TO ? { reply_to: REPLY_TO } : {}) });
     }
     const rs = await resendBatch(mails);

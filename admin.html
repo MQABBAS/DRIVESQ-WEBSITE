@@ -3917,6 +3917,7 @@ alter table lessons add column if not exists instructor_pay_settled boolean defa
 <script src="/admin-whatsapp.js?v=20261208"></script>
 <script src="/admin-autoassign.js?v=20261228"></script>
 <script src="/admin-autohub.js?v=20261226"></script>
+<script src="/admin-lifecycle.js?v=20261203"></script>
 <script src="/dsq-log.js?v=20261126"></script>
 <script src="/admin-insights.js?v=20261126"></script>
 <script id="dsq-sb-catch-shim">/* Supabase query builders have no .catch(); calls like sb.from(x).insert(y).catch(()=>{}) would throw and abort the action. */
@@ -16938,7 +16939,7 @@ document.addEventListener('click',e=>{
   function missingHTML() { return `<div class="dsqm-card dsqm-empty"><div>🛠️</div><b>One-time setup needed</b><p>The email tables aren't in Supabase yet. Open <b>Setup</b> and follow the steps — it takes about 10 minutes.</p><button type="button" class="btn-p" data-tab="setup"><i class="bi bi-gear-fill"></i>Open setup</button></div>`; }
 
   /* ===================== DAILY EMAIL LOOP: one email, one list, N a day, round after round ===================== */
-  const LP = { cfg: { enabled: false, listTag: "", perDay: 100, hour: 10, cooldownDays: 30, autoLoop: true, design: null, tplName: "" }, st: null, out: "", loaded: false };
+  const LP = { cfg: { enabled: false, listTag: "", perDay: 100, afterPerDay: 15, hour: 10, cooldownDays: 30, autoLoop: true, design: null, tplName: "" }, st: null, out: "", loaded: false };
   async function loopLoad() {
     try {
       const r = await db().from("growth_settings").select("key,value").in("key", ["emailloop", "emailloop_state", "emailloop_monthly_state"]);
@@ -16957,7 +16958,7 @@ document.addEventListener('click',e=>{
   function loopHTML() {
     if (!LP.loaded) { loopLoad(); return `<div class="dsqm-card"><p class="dsqm-p">Loading…</p></div>`; }
     const c = LP.cfg, subs = S.contacts.filter(x => x.status === "subscribed"), lists = loopLists(), st = c.listTag === "__monthly_new__" ? (LP.stM || null) : (LP.st && LP.st.listTag === c.listTag ? LP.st : null);
-    const LAUNCH_SRC = ["students", "bookings", "draw"], launchN = subs.filter(x => (x.sources || []).some(k => LAUNCH_SRC.includes(k))).length, LAU = c.listTag === "__app_launch__", MON = c.listTag === "__monthly_new__", size = LAU ? launchN : MON ? subs.filter(x => (x.tags || []).some(t => /^new-\d{4}-\d{2}$/.test(t))).length : c.listTag === "__all__" ? subs.length : subs.filter(x => (x.tags || []).includes(c.listTag)).length, done = st ? (st.doneKeys || []).length : 0;
+    const LAUNCH_SRC = ["students", "bookings"], launchN = subs.filter(x => (x.sources || []).some(k => LAUNCH_SRC.includes(k))).length, LAU = c.listTag === "__app_launch__", MON = c.listTag === "__monthly_new__", size = LAU ? launchN : MON ? subs.filter(x => (x.tags || []).some(t => /^new-\d{4}-\d{2}$/.test(t))).length : c.listTag === "__all__" ? subs.length : subs.filter(x => (x.tags || []).includes(c.listTag)).length, done = st ? (st.doneKeys || []).length : 0;
     const pct = size ? Math.min(100, Math.round(done / size * 100)) : 0, days = c.perDay ? Math.ceil(Math.max(0, size - done) / c.perDay) : 0;
     const tpls = allTemplates(), on = !!c.enabled, curM = new Date().toISOString().slice(0, 7);
     return `<div class="dsqm-card"><header><h3><i class="bi bi-arrow-repeat"></i>Daily email loop</h3><span class="dsqm-hint">One email, sent to a list a set number a day, round after round</span></header>
@@ -16972,6 +16973,7 @@ document.addEventListener('click',e=>{
       <div class="dsqm-actions" style="justify-content:flex-start;margin:6px 0 12px"><button type="button" class="btn-s" data-paste><i class="bi bi-clipboard-plus"></i>Add a new list (paste emails / CSV, give it a tag)</button><button type="button" class="btn-s" data-import><i class="bi bi-box-arrow-in-down"></i>Import from my enquiries &amp; students</button></div>
       <div class="dsqm-grid2">
         <label class="dsqm-f"><span>3 · Emails per day (max 1000; Resend free plan allows 100)</span><input class="dsq-inp" type="number" min="1" max="1000" id="lp-per" value="${h(c.perDay)}"></label>
+        <label class="dsqm-f"><span>After everyone has had it: emails per day to NEW students only</span><input class="dsq-inp" type="number" min="0" max="1000" id="lp-after" value="${h(c.afterPerDay == null ? 15 : c.afterPerDay)}"></label>
         <label class="dsqm-f"><span>Send from (UK hour, 0–21)</span><input class="dsq-inp" type="number" min="0" max="21" id="lp-hour" value="${h(c.hour)}"></label>
         <label class="dsqm-f"><span>Don't re-email anyone within (days, min 7)</span><input class="dsq-inp" type="number" min="7" max="365" id="lp-cool" value="${h(c.cooldownDays)}"></label>
         <label class="dsqm-check" style="align-self:end"><input type="checkbox" id="lp-auto"${c.autoLoop ? " checked" : ""}><span><b>Auto-loop</b> — when everyone has had it, start again from the top</span></label>
@@ -16979,7 +16981,8 @@ document.addEventListener('click',e=>{
       <div style="margin:12px 0;padding:12px;border-radius:10px;border:1px solid ${on ? "#4ade80" : "var(--bdr)"};background:${on ? "rgba(74,222,128,.08)" : "var(--dk2)"}">
         <label style="display:flex;gap:8px;align-items:center;cursor:pointer;font-weight:700"><input type="checkbox" id="lp-on"${on ? " checked" : ""}> Daily loop is <span style="color:${on ? "#4ade80" : "#f59e0b"}">${on ? "ON" : "OFF"}</span></label>
         <div class="dsqm-p" style="margin:6px 0 0">${size ? `Round ${st ? st.round || 1 : 1}: <b>${done}</b> of <b>${size}</b> done (${pct}%) · about <b>${days}</b> more day${days === 1 ? "" : "s"}${st && st.finished ? " · <b>round finished — stopped</b>" : ""}${st ? " · " + (st.totalSent || 0) + " sent in total" : ""}` : "Choose a list to see progress."}</div>
-        <div style="height:8px;border-radius:5px;background:var(--bdr);margin-top:8px;overflow:hidden"><div style="height:100%;width:${pct}%;background:#4ade80"></div></div></div>
+        <div style="height:8px;border-radius:5px;background:var(--bdr);margin-top:8px;overflow:hidden"><div style="height:100%;width:${pct}%;background:#4ade80"></div></div>${LAU && st && st.launchDoneAt ? `<div class="dsqm-p" style="margin:8px 0 0;color:#4ade80"><b>✅ Everyone on the database has had the app email</b> (finished ${h(st.launchDoneAt)}). It now sends only <b>${h(c.afterPerDay == null ? 15 : c.afterPerDay)} a day</b>, to new students who joined since.</div>` : ""}</div>
+      <div id="dsq-lc-mount" data-dsq-lc></div>
       <div class="dsqm-actions" style="justify-content:flex-start;flex-wrap:wrap">
         <button type="button" class="btn-s" data-lp="dry"><i class="bi bi-eye"></i>Preview today's batch</button>
         <input class="dsq-inp" id="lp-test" type="email" placeholder="your email" style="width:200px"><button type="button" class="btn-s" data-lp="test"><i class="bi bi-send"></i>Send me a test</button>
@@ -17011,7 +17014,7 @@ document.addEventListener('click',e=>{
     }
     if (k === "launch") {
       const t = allTemplates().find(x => x.id === "pre-app-launch-students"); if (!t) { toast("The app-launch email template was not found", "error"); return; }
-      Object.assign(c, { design: JSON.parse(JSON.stringify(t.design)), tplName: t.id, listTag: "__app_launch__", perDay: 60, perDayTouched: true, hour: c.hour || 10, cooldownDays: 30, autoLoop: false, enabled: false });
+      Object.assign(c, { design: JSON.parse(JSON.stringify(t.design)), tplName: t.id, listTag: "__app_launch__", perDay: 60, afterPerDay: 15, perDayTouched: true, hour: c.hour || 10, cooldownDays: 30, autoLoop: false, enabled: false });
       loopSave().then(() => { toast("✅ App launch set up: 60 a day, newest first. Preview it, send yourself a test, then switch the loop ON.", "success", 7000); render(); }); return;
     }
     if (k === "restart") { if (!confirm("Start the list again from the top? Everyone on it becomes eligible again (still respecting the re-email gap).")) return; LP.st = Object.assign({}, LP.st || {}, { doneKeys: [], finished: false, lastRunDate: "", listTag: c.listTag }); const r = await db().from("growth_settings").upsert({ key: "emailloop_state", value: LP.st, updated_at: new Date().toISOString() }, { onConflict: "key" }); if (r.error) toast("Couldn't restart: " + r.error.message, "error"); LP.out = "Restarted from the top."; return render(); }
@@ -17029,6 +17032,7 @@ document.addEventListener('click',e=>{
     } else if (el.id === "lp-list") { c.listTag = el.value; if (el.value === "__monthly_new__" && (c.perDay || 100) > 30 && !c.perDayTouched) c.perDay = 30; }
     else if (el.id === "lp-keep") c.keepMonths = Math.min(12, Math.max(1, parseInt(el.value, 10) || 3));
     else if (el.id === "lp-per") { c.perDay = Math.min(1000, Math.max(1, parseInt(el.value, 10) || 100)); c.perDayTouched = true; }
+    else if (el.id === "lp-after") c.afterPerDay = Math.min(1000, Math.max(0, parseInt(el.value, 10) || 0));
     else if (el.id === "lp-hour") c.hour = Math.min(21, Math.max(0, parseInt(el.value, 10) || 0));
     else if (el.id === "lp-cool") c.cooldownDays = Math.min(365, Math.max(7, parseInt(el.value, 10) || 30));
     else if (el.id === "lp-auto") c.autoLoop = el.checked;
@@ -17598,7 +17602,7 @@ document.addEventListener('click',e=>{
       <section class="dsqm-card dsqm-import">
         <header><h3><i class="bi bi-cloud-download-fill"></i>Bring in every email from admin</h3></header>
         <p class="dsqm-p">Collects email addresses already in DriveSQ admin and adds them here (no duplicates — anyone who unsubscribed stays unsubscribed).</p>
-        <div class="dsqm-srcs">${["students", "bookings", "draw", "instructors"].map(k => `<label class="dsqm-srcbox"><input type="checkbox" value="${k}" ${k !== "instructors" ? "checked" : ""}><span><b>${SOURCES[k]}</b><small>${bySrc(k)} in contacts</small></span></label>`).join("")}</div>
+        <div class="dsqm-srcs">${["students", "bookings", "draw", "instructors"].map(k => `<label class="dsqm-srcbox"><input type="checkbox" value="${k}" ${k !== "instructors" && k !== "draw" ? "checked" : ""}><span><b>${SOURCES[k]}</b><small>${bySrc(k)} in contacts</small></span></label>`).join("")}</div>
         <button type="button" class="btn-p" data-import><i class="bi bi-arrow-repeat"></i>Import now</button>
       </section>
       <section class="dsqm-card">
@@ -17630,7 +17634,7 @@ document.addEventListener('click',e=>{
     try {
       if (want.includes("students")) { const r = await db().from("student_accounts").select("full_name,email,phone"); (r.data || []).forEach(x => add(x.email, x.full_name, x.phone, "students", "DriveSQ student — soft opt-in")); }
       if (want.includes("bookings")) { const r = await db().from("waiting_list").select("student_name,student_phone,notes"); (r.data || []).forEach(x => { const m = String(x.notes || "").match(/Email:\s*([^\s,]+@[^\s,]+)/i); if (m) add(m[1], x.student_name, x.student_phone, "bookings", "Booked / asked about lessons — soft opt-in"); }); }
-      if (want.includes("draw")) { const r = await db().from("draw_entries").select("student_name,student_email,student_phone"); (r.data || []).forEach(x => add(x.student_email, x.student_name, x.student_phone, "draw", "DriveSQ student — soft opt-in")); }
+      if (want.includes("draw")) { const r = await db().from("draw_entries").select("student_name,student_email,student_phone"); (r.data || []).forEach(x => add(x.student_email, x.student_name, x.student_phone, "draw", "Entered the Free Hour Draw (a draw entry is NOT marketing consent: do not email promotions)")); }
       if (want.includes("instructors")) { const r = await db().from("instructors").select("full_name,email,phone"); (r.data || []).forEach(x => add(x.email, x.full_name, x.phone, "instructors", "Instructor")); }
       const res = await upsertContacts(found);
       toast(`✅ ${res.added} new contact${res.added !== 1 ? "s" : ""} added, ${res.updated} updated (${found.length} addresses found)`, "success", 6000);

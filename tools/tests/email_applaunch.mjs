@@ -1,6 +1,6 @@
 // App-launch list: 60 a day, newest sign-up first, customers only, each person once, new students picked up afterwards.
 import fs from "fs";
-const src = fs.readFileSync(new URL("../../supabase/functions/send-email/loop.part.js", import.meta.url), "utf8");
+const src = fs.readFileSync(new URL("../../supabase/functions/send-email/loop.part.js", import.meta.url), "utf8") + fs.readFileSync(new URL("../../supabase/functions/send-email/lifecycle.part.js", import.meta.url), "utf8");
 const LONDON = "Europe/London";
 const londonParts = (d = new Date()) => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: LONDON, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(d).map((x) => [x.type, x.value])); return { y: +p.year, m: +p.month, d: +p.day, h: +p.hour % 24, mi: +p.minute }; };
 const norm = (e) => String(e || "").trim().toLowerCase(), EMAIL_RE = /^[^\s@<>()]+@[^\s@<>()]+\.[^\s@<>()]{2,}$/;
@@ -56,3 +56,11 @@ ok(sent.every((m) => m.headers && true) && true, "ok");
 // every email carries the unsubscribe link
 DB.student_accounts.push({ full_name: "Z", email: "z@x.com", created_at: day(400) }); sent.length = 0; stDone.lastRunDate = ""; await run();
 ok(sent[0].headers["List-Unsubscribe"] === "<https://u/z@x.com>" && sent[0].headers["List-Unsubscribe-Post"] === "List-Unsubscribe=One-Click", "every email has the one-click unsubscribe header");
+// after the first full pass the daily number drops (afterPerDay, default 15) and only new people are emailed
+{ const st = DB.growth_settings.find((x) => x.key === "emailloop_state").value;
+  ok(!!st.launchDoneAt, "the first full pass is recorded (launchDoneAt) so the lower rate applies from then on");
+  for (let i = 0; i < 40; i++) DB.student_accounts.push({ full_name: "New" + i, email: `new${i}@x.com`, created_at: day(500 + i) });
+  sent.length = 0; st.lastRunDate = ""; const rr = await run();
+  ok(rr.sent === 15 && sent.length === 15 && rr.newStudentsOnly === true, "after the first pass only 15 a day go out (not 60), and they are all new students (" + rr.sent + ")");
+  const emailed = new Set(sent.map((m) => m.to[0])); ok([...emailed].every((e) => /^new\d+@x\.com$/.test(e)), "…and none of them is anyone who had the email before");
+  DB.growth_settings.find((x) => x.key === "emailloop").value.afterPerDay = 5; sent.length = 0; st.lastRunDate = ""; ok((await run()).sent === 5, "the lower rate can be changed (afterPerDay = 5)"); }

@@ -64,7 +64,7 @@ async function monthlyNew(sb, req, body, cfg, fallbackDesign, base, now, lp, tod
       const chunk = list.slice(i, i + 50), mails = [];
       for (const c of chunk) {
         const e = norm(c.email), u = await unsubUrl(e, base), cc = { name: c.name || "", email: e };
-        mails.push({ from: FROM, to: [e], subject: personalise(d.subject, cc), html: personalise(build(d), cc).split("{{unsubscribe_url}}").join(u), text: personalise(text(d), cc).split("{{unsubscribe_url}}").join(u),
+        mails.push({ from: FROM, to: [e], subject: lcRaw(d.subject, cc.name, cc.email), html: personalise(build(d), { name: niceFirst(cc.name), email: cc.email }).split("{{unsubscribe_url}}").join(u), text: lcRaw(text(d), cc.name, cc.email).split("{{unsubscribe_url}}").join(u),
           headers: { "List-Unsubscribe": `<${u}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }, tags: [{ name: "campaign", value: "monthly-new" }], ...(REPLY_TO ? { reply_to: REPLY_TO } : {}) });
       }
       const rs = await resendBatch(mails), okIds = [];
@@ -86,7 +86,7 @@ async function monthlyNew(sb, req, body, cfg, fallbackDesign, base, now, lp, tod
 // One email to every CUSTOMER or ENQUIRER on the database (students, website bookings, draw entries): newest sign-up first, perDay a day, each person ONCE.
 // When everyone has had it the list does NOT restart: every day it looks for people who joined since, and sends to them. Each run also adds new students /
 // booking e-mails to the contacts first. Never emailed: anyone unsubscribed or bounced, instructors-only contacts, ADI enquirers, bought or imported lists.
-const LAUNCH = "__app_launch__", LAUNCH_SRC = ["students", "bookings", "draw"];
+const LAUNCH = "__app_launch__", LAUNCH_SRC = ["students", "bookings"];   // NOT draw entrants: the draw rules promise entering is not a marketing sign-up
 async function launchPull(sb, table, cols) {
   const out = [];
   for (let from = 0; from < 40000; from += 1000) { const { data, error } = await sb.from(table).select(cols).range(from, from + 999); if (error || !data) break; out.push(...data); if (data.length < 1000) break; }
@@ -101,7 +101,7 @@ async function launchSync(sb, rows, dry) {
     const f = found.get(e); if (!f.sources.includes(src)) f.sources.push(src);
   };
   try { (await launchPull(sb, "student_accounts", "full_name,email,created_at")).forEach((x) => see(x.email, x.full_name, x.created_at, "students", "DriveSQ student (soft opt-in: existing customer)")); } catch (_) { /* table missing: skip */ }
-  try { (await launchPull(sb, "waiting_list", "student_name,notes,created_at")).forEach((x) => { const m = String(x.notes || "").match(/Email:\s*([^\s,]+@[^\s,]+)/i); if (m) see(m[1], x.student_name, x.created_at, "bookings", "Asked about / booked driving lessons (soft opt-in)"); }); } catch (_) { /* skip */ }
+  try { (await launchPull(sb, "waiting_list", "student_name,notes,created_at")).forEach((x) => { const em = lcEmailFromNotes(x.notes); if (em) see(em, x.student_name, x.created_at, "bookings", "Asked about / booked driving lessons (soft opt-in)"); }); } catch (_) { /* skip */ }
   const fresh = Array.from(found.values()).filter((f) => !have.has(f.email));   // new people only: an existing contact (and an unsubscribed one) is never touched
   let added = 0;
   if (!dry) for (let i = 0; i < fresh.length; i += 100) {
@@ -118,7 +118,7 @@ async function loop(sb, req, body) {
   if (!RESEND_KEY && !body.dry) return { ok: false, error: "RESEND_API_KEY is not set" };
   const base = fnUrl(req, String(body.fn_name || ""));
   const [cfgRow, stRow] = await Promise.all([sb.from("growth_settings").select("value").eq("key", "emailloop").maybeSingle(), sb.from("growth_settings").select("value").eq("key", "emailloop_state").maybeSingle()]);
-  const cfg = Object.assign({ enabled: false, listTag: "", perDay: 100, hour: 10, cooldownDays: 30, autoLoop: true, design: null }, (cfgRow.data && cfgRow.data.value) || {});
+  const cfg = Object.assign({ enabled: false, listTag: "", perDay: 100, afterPerDay: 15, hour: 10, cooldownDays: 30, autoLoop: true, design: null }, (cfgRow.data && cfgRow.data.value) || {});
   let st = Object.assign({ round: 1, doneKeys: [], listTag: cfg.listTag, history: [], totalSent: 0, lastRunDate: "", finished: false }, (stRow.data && stRow.data.value) || {});
   const d = body.design || cfg.design;
   if (!d || !d.subject || !d.body) return { ok: false, error: "No email chosen yet. Pick one in admin → Email loop." };
@@ -127,7 +127,7 @@ async function loop(sb, req, body) {
   if (body.test_to) {
     const to = norm(String(body.test_to)); if (!EMAIL_RE.test(to)) return { ok: false, error: "That test email address doesn't look right" };
     const u = await unsubUrl(to, base), c = { name: "Sara", email: to };
-    const res = await resendBatch([{ from: FROM, to: [to], subject: "[TEST] " + personalise(d.subject, c), html: personalise(build(d), c).split("{{unsubscribe_url}}").join(u), text: personalise(text(d), c).split("{{unsubscribe_url}}").join(u), headers: { "List-Unsubscribe": `<${u}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }, ...(REPLY_TO ? { reply_to: REPLY_TO } : {}) }]);
+    const res = await resendBatch([{ from: FROM, to: [to], subject: "[TEST] " + lcRaw(d.subject, c.name, c.email), html: personalise(build(d), { name: niceFirst(c.name), email: c.email }).split("{{unsubscribe_url}}").join(u), text: lcRaw(text(d), c.name, c.email).split("{{unsubscribe_url}}").join(u), headers: { "List-Unsubscribe": `<${u}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }, ...(REPLY_TO ? { reply_to: REPLY_TO } : {}) }]);
     return { ok: res[0].status === "sent", test: true, to, status: res[0].status, error: res[0].error || null };
   }
   if (!cfg.listTag) return { ok: false, error: "No list chosen yet. Pick one in admin → Email loop." };
@@ -142,7 +142,10 @@ async function loop(sb, req, body) {
   }
   if (!cfg.enabled && !body.dry && !body.force) return { ok: true, off: true, message: "Email loop is switched off" };
 
-  const isLaunch = cfg.listTag === LAUNCH, loadRows = () => sb.from("email_contacts").select("id,email,email_key,name,status,sources,tags,last_sent_at,created_at").order("created_at", { ascending: true }).limit(20000);
+  const isLaunch = cfg.listTag === LAUNCH;
+  /* once EVERYONE on the database has had the app email (st.launchDoneAt), the daily number drops to afterPerDay (default 15) and only people who joined since are emailed */
+  const aft = parseInt(cfg.afterPerDay, 10), perUse = isLaunch && st.launchDoneAt ? Math.min(perDay, Number.isFinite(aft) && aft >= 0 ? aft : 15) : perDay;
+  const loadRows = () => sb.from("email_contacts").select("id,email,email_key,name,status,sources,tags,last_sent_at,created_at").order("created_at", { ascending: true }).limit(20000);
   let { data: rows } = await loadRows();
   const key = (c) => c.email_key || norm(c.email);
   let launch = null;
@@ -153,8 +156,8 @@ async function loop(sb, req, body) {
   const done = new Set(st.doneKeys || []), notDone = inList.filter((c) => !done.has(key(c)));
   const tooSoon = (c) => c.last_sent_at && now.getTime() - new Date(c.last_sent_at).getTime() < cooldownMs;
   const batch = [], skipKeys = []; let waiting = 0, earliest = null;
-  for (const c of notDone) { if (tooSoon(c)) { waiting++; if (!isLaunch) skipKeys.push(key(c)); continue; } if (batch.length < perDay) batch.push(c); }   // (the app-launch list never marks someone done without emailing them: they just wait their turn)
-  const info = { listTag: cfg.listTag, round: st.round || 1, listSize: inList.length, doneThisRound: inList.length - notDone.length, remaining: notDone.length, wouldSend: batch.length, waitingCooldown: waiting, perDay, cooldownDays: Math.round(cooldownMs / 864e5), autoLoop: !!cfg.autoLoop, enabled: !!cfg.enabled, finished: !!st.finished, skippedRecent: waiting };
+  for (const c of notDone) { if (tooSoon(c)) { waiting++; if (!isLaunch) skipKeys.push(key(c)); continue; } if (batch.length < perUse) batch.push(c); }   // (the app-launch list never marks someone done without emailing them: they just wait their turn)
+  const info = { listTag: cfg.listTag, round: st.round || 1, listSize: inList.length, doneThisRound: inList.length - notDone.length, remaining: notDone.length, wouldSend: batch.length, waitingCooldown: waiting, perDay: perUse, firstPassDone: !!st.launchDoneAt, newStudentsOnly: !!(isLaunch && st.launchDoneAt), cooldownDays: Math.round(cooldownMs / 864e5), autoLoop: !!cfg.autoLoop, enabled: !!cfg.enabled, finished: !!st.finished, skippedRecent: waiting };
   if (body.dry) return { ok: true, dry: true, ...info, sample: batch.slice(0, 5).map((c) => String(c.email).replace(/^(.).*(@.*)$/, "$1***$2")) };
   if (st.finished && !body.force) return { ok: true, finished: true, ...info, message: "Round finished. Turn on auto-loop, use a new list or press Start again." };
 
@@ -164,17 +167,19 @@ async function loop(sb, req, body) {
     const chunk = batch.slice(i, i + 50), mails = [];
     for (const c of chunk) {
       const e = norm(c.email), u = await unsubUrl(e, base), cc = { name: c.name || "", email: e };
-      mails.push({ from: FROM, to: [e], subject: personalise(d.subject, cc), html: personalise(build(d), cc).split("{{unsubscribe_url}}").join(u), text: personalise(text(d), cc).split("{{unsubscribe_url}}").join(u),
+      mails.push({ from: FROM, to: [e], subject: lcRaw(d.subject, cc.name, cc.email), html: personalise(build(d), { name: niceFirst(cc.name), email: cc.email }).split("{{unsubscribe_url}}").join(u), text: lcRaw(text(d), cc.name, cc.email).split("{{unsubscribe_url}}").join(u),
         headers: { "List-Unsubscribe": `<${u}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }, tags: [{ name: "campaign", value: isLaunch ? "app-launch" : "loop" }], ...(REPLY_TO ? { reply_to: REPLY_TO } : {}) });
     }
-    const rs = await resendBatch(mails);
+    let rs; try { rs = await resendBatch(mails); } catch (e) { rs = mails.map(() => ({ status: "failed", error: String((e && e.message) || e) })); }
     const okIds = [];
     rs.forEach((r, k) => { out.push({ email: chunk[k].email, status: r.status }); if (r.status === "sent") { okIds.push(chunk[k].id); done.add(key(chunk[k])); } });
     if (okIds.length) await sb.from("email_contacts").update({ last_sent_at: now.toISOString() }).in("id", okIds);
+    st.doneKeys = Array.from(done); await sb.from("growth_settings").upsert({ key: "emailloop_state", value: st, updated_at: now.toISOString() }, { onConflict: "key" });   // saved after EVERY chunk, so a crash can never email the same people twice
   }
   const sent = out.filter((r) => r.status === "sent").length, failed = out.length - sent;
   st.doneKeys = Array.from(done); st.lastRunDate = today; st.totalSent = (st.totalSent || 0) + sent; st.listTag = cfg.listTag;
   const roundDone = inList.length > 0 && inList.every((c) => done.has(key(c)));
+  if (isLaunch && roundDone && !st.launchDoneAt) st.launchDoneAt = today;   // first full pass finished: from tomorrow the lower afterPerDay rate and new students only
   let roundNote = isLaunch && roundDone ? "Everyone has had the app email. New students are added and emailed as they join." : "";
   if (roundDone && !isLaunch) { if (cfg.autoLoop) { roundNote = `Round ${st.round} finished. Starting round ${st.round + 1} from the beginning.`; st.round = (st.round || 1) + 1; st.doneKeys = []; } else { st.finished = true; roundNote = `Round ${st.round} finished. Stopped (auto-loop is off).`; } }
   st.history = [{ date: today, sent, failed, round: info.round }].concat(st.history || []).slice(0, 30);

@@ -2208,10 +2208,11 @@ async function adiLeadUpdate(sb: any, b: any) {
 /* ================= what the student or the instructor SAYS about a student ================= */
 /* A free-text WhatsApp from a student (about themselves) or from an instructor (about one of their students) is read by Claude. The reason is written into the referral notes, and when it is clear
    the referral is marked the same way the buttons and the Instructor Portal do it. Nothing is ever sent back: this only reads and records. */
-const UPDATE_TOOL = { name: "note_student_update", description: "What the message says about the student's lessons.", input_schema: { type: "object", properties: { referral_id: { type: "string", description: "id of the student it is about, or empty if you cannot tell" }, outcome: { type: "string", enum: ["booked", "will_book_later", "not_going_ahead", "cant_reach", "left", "question", "other"] }, confidence: { type: "number" }, reason: { type: "string", description: "one plain English sentence, at most 25 words" }, ask_again_days: { type: "integer", description: "days until they say they will be ready, else 0" } }, required: ["outcome", "confidence", "reason"] } };
+const UPDATE_TOOL = { name: "note_student_update", description: "What the message says about the student's lessons.", input_schema: { type: "object", properties: { referral_id: { type: "string", description: "id of the student it is about, or empty if you cannot tell" }, outcome: { type: "string", enum: ["booked", "started", "will_book_later", "not_going_ahead", "cant_reach", "left", "question", "other"] }, confidence: { type: "number" }, reason: { type: "string", description: "one plain English sentence, at most 25 words" }, ask_again_days: { type: "integer", description: "days until they say they will be ready, else 0" } }, required: ["outcome", "confidence", "reason"] } };
 const UPDATE_SYSTEM = `You read ONE WhatsApp message sent to a UK driving school by either a STUDENT (about themselves) or a DRIVING INSTRUCTOR (about a student the school gave them). The school wants to know whether the student has booked their first lesson and, if not, why. The candidates (the students it could be about) are listed with an id. Pick the student the message is about: a student's message is about themselves (use the most recent candidate); for an instructor use the name they mention, or the only candidate; if you cannot tell, leave referral_id empty.
 outcome:
-- booked: the message clearly says a lesson IS booked or confirmed (a day or time is agreed, or "yes I've booked" in answer to our question). Not "I want to book" and not "I will book".
+- booked: the message clearly says a lesson IS booked or confirmed (a day or time is agreed, "see you Tuesday at 5", or "yes I've booked" in answer to our question). Not "I want to book" and not "I will book".
+- started: they have ALREADY had a lesson or lessons are under way ("had my first lesson", "we do Thursdays", "block of 10 started"). This also means booked.
 - will_book_later: not booked yet but still intends to: waiting for a date, payday, exams, holiday, illness, still arranging, no reply from the instructor yet.
 - not_going_ahead: does not want lessons any more: found another instructor or school, can't afford it, changed their mind.
 - cant_reach: (from an instructor) cannot get hold of the student.
@@ -2227,6 +2228,8 @@ async function swipedReferral(sb: any, from: string, ctxId: string) {
   if (!o || !o.referral_id || o.direction === "in" || last10(o.to_phone || "") !== last10(from)) return null;   // only a reply to a message WE sent to THIS number
   const { data: r } = await sb.from("referrals").select("*").eq("id", o.referral_id).maybeSingle(); return r && !r.is_cancelled ? r : null;
 }
+/* text from a message must never be able to forge the marker lines in a Referral's notes (✅ Booked, 🚩 Not booked ...) or add new lines */
+const scrubNote = (t: any) => String(t || "").replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").replace(/[✅🚩📵👋🚗📄💬🔒]|↩️/gu, "").replace(/\s+/g, " ").trim();
 async function referralUpdate(sb: any, from: string, text: string, profileName: string, ctxId = "") {
   profileName = cleanProfile(profileName);
   const cfg = await loadCfg(sb); if (cfg.referralNotes === false && !(ctxId && cfg.waSwipeReply !== false)) return "";
@@ -2235,7 +2238,7 @@ async function referralUpdate(sb: any, from: string, text: string, profileName: 
   const claudeOk = !!(cfg.aiAssistant && ANTHROPIC_KEY && !(cfg.aiTestOnly && !(waNumber(cfg.adminPhone || "") && last10(from) === last10(cfg.adminPhone))));
   if (swiped && !claudeOk) {   // no Claude (or test mode): the words are still saved on that student's Referral, as written
     const who = await instructorByPhone(sb, from), nm = who ? who.full_name : swiped.student_name || "The student", tg = who ? "👨‍🏫" : "📱";
-    await sb.from("referrals").update({ admin_notes: [swiped.admin_notes || "", NOTE_LINE(`${tg} ${nm} replied about ${swiped.student_name || "this student"} on WhatsApp: “${body.replace(/\s+/g, " ").slice(0, 300)}”`)].filter(Boolean).join("\n"), replied_at: new Date().toISOString() }).eq("id", swiped.id);
+    await sb.from("referrals").update({ admin_notes: [swiped.admin_notes || "", NOTE_LINE(`${tg} ${nm} replied about ${swiped.student_name || "this student"} on WhatsApp: “${scrubNote(body).slice(0, 300)}”`)].filter(Boolean).join("\n"), replied_at: new Date().toISOString() }).eq("id", swiped.id);
     await logAct(sb, who ? "instructor" : "student", nm, "wa_swipe_note", `${nm} replied about ${swiped.student_name || "a student"} (WhatsApp): “${body.replace(/\s+/g, " ").slice(0, 90)}”`, swiped);
     return "swipe note";
   }
@@ -2252,16 +2255,17 @@ async function referralUpdate(sb: any, from: string, text: string, profileName: 
   const r: any = await claudeCall({ model: AI_MODEL, max_tokens: 300, system: UPDATE_SYSTEM, tools: [UPDATE_TOOL], tool_choice: { type: "tool", name: "note_student_update" }, messages: [{ role: "user", content: `Today is ${today()}. The sender is a ${role.toUpperCase()}${ins ? " (" + ins.full_name + ")" : profileName ? " (WhatsApp name " + profileName + ")" : ""}. ${asked}\nCandidates:\n${cands.map((c: any) => `- id ${c.id}: ${c.student_name || "student"} (given ${new Date(c.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: LONDON })}, ${statusOf(c)})`).join("\n")}\n\nMESSAGE: ${body.slice(0, 900)}` }] }, 2, "referral");
   if (!r.ok) return "";
   const t = ((r.j && r.j.content) || []).find((x: any) => x.type === "tool_use" && x.name === "note_student_update"), a = t && t.input; if (!a) return "";
-  const OUT = ["booked", "will_book_later", "not_going_ahead", "cant_reach", "left", "question", "other"], conf = +a.confidence; if (!OUT.includes(a.outcome) || !(conf >= 0 && conf <= 1)) return "";
+  const OUT = ["booked", "started", "will_book_later", "not_going_ahead", "cant_reach", "left", "question", "other"], conf = +a.confidence; if (!OUT.includes(a.outcome) || !(conf >= 0 && conf <= 1)) return "";
   if (a.outcome === "other" && !swiped) return "other";
-  let ref = cands.find((c: any) => String(c.id) === String(a.referral_id)) || (!ins ? cands[0] : (cands.length === 1 ? cands[0] : null));
-  const quote = body.replace(/\s+/g, " ").slice(0, 200), reason = String(a.reason || "").replace(/\s+/g, " ").slice(0, 200), actor = ins ? ins.full_name : (ref && ref.student_name) || "The student", tag = ins ? "👨‍🏫" : "📱";
+  const sameKid = cands.every((c: any) => String(c.student_name || "").trim().toLowerCase() === String(cands[0].student_name || "").trim().toLowerCase());
+  let ref = cands.find((c: any) => String(c.id) === String(a.referral_id)) || (cands.length === 1 || (!ins && sameKid) ? cands[0] : null);   // never guess between two different students
+  const quote = scrubNote(body).slice(0, 200), reason = scrubNote(a.reason).slice(0, 200), actor = ins ? ins.full_name : (ref && ref.student_name) || "The student", tag = ins ? "👨‍🏫" : "📱";
   if (!ref) { await attention(sb, cfg, { kind: "student_update", title: `${actor} wrote about a student but I could not tell which one`, detail: `"${quote}". Open Control centre → Inbox to read it and update the Referral yourself.`, waiting_id: "upd-" + num + "-" + londonYMD(Date.now()).d, quiet: true }); return "unclear which student"; }
-  const LABEL: any = { booked: "booked", will_book_later: "will book later", not_going_ahead: "not going ahead", cant_reach: "can't reach", left: "student left", question: "asked a question", other: "noted" }, sName = ref.student_name || "the student";
-  const mark = ["booked", "will_book_later", "not_going_ahead", "cant_reach", "left"].includes(a.outcome) && conf >= 0.8 && (a.outcome !== "cant_reach" || !!ins) && needsCheckin(ref);   // only an unmarked or unsure student is marked, and only when it is clear
+  const LABEL: any = { booked: "booked", started: "lessons started", will_book_later: "will book later", not_going_ahead: "not going ahead", cant_reach: "can't reach", left: "student left", question: "asked a question", other: "noted" }, sName = ref.student_name || "the student";
+  const mark = ["booked", "started", "will_book_later", "not_going_ahead", "cant_reach", "left"].includes(a.outcome) && conf >= 0.8 && (a.outcome !== "cant_reach" || !!ins) && needsCheckin(ref);   // only an unmarked or unsure student is marked, and only when it is clear
   const lines: string[] = [NOTE_LINE(`${tag} ${actor} on WhatsApp: “${quote}” → ${LABEL[a.outcome]}${reason ? ": " + reason : ""}${mark ? "" : conf < 0.8 ? " (not applied: not sure enough)" : " (note only)"}`)], patch: any = { replied_at: new Date().toISOString(), reply_note: reason || LABEL[a.outcome] };
   if (mark) {
-    if (a.outcome === "booked") { patch.flag_color = "green"; patch.reply_status = "booked"; lines.push(NOTE_LINE(`✅ Booked — confirmed by ${ins ? "instructor" : "student"}`)); }
+    if (a.outcome === "booked" || a.outcome === "started") { patch.flag_color = "green"; patch.reply_status = "booked"; lines.push(NOTE_LINE(`✅ Booked — confirmed by ${ins ? "instructor" : "student"}`)); if (a.outcome === "started") lines.push(NOTE_LINE("🚗 Lessons under way (said on WhatsApp)")); }
     else if (a.outcome === "will_book_later") { patch.flag_color = "purple"; patch.reply_status = "not_yet"; }
     else if (a.outcome === "not_going_ahead") { patch.flag_color = "red"; patch.reply_status = "not_interested"; lines.push(NOTE_LINE("🚩 Not booked")); }
     else if (a.outcome === "cant_reach") { patch.flag_color = "red"; patch.reply_status = "unreachable"; lines.push(NOTE_LINE("📵 Can't reach the student")); }
