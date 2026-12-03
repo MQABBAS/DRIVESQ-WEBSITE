@@ -27,6 +27,7 @@ window.ACAD_GLOSSARY = [
   ['VED', 'Vehicle Excise Duty, usually called road tax.'],
   ['Yellow box junction', 'A box of yellow criss-cross lines. Do not enter unless your exit is clear.']
 ];
+var Q = function (q, o, a, w) { return { q: q, o: o, a: a, w: w }; };
 ACAD.add('tools', [
   { id: 'calculators', t: 'Calculators', d: 'Quick tools to help you understand distances and plan your revision.', pages: [
     { id: 'stopping', t: 'Stopping distance calculator', tool: 'stopping', b: [['p', 'Choose a speed and road condition to see your thinking, braking and total stopping distance.']] },
@@ -37,6 +38,20 @@ ACAD.add('tools', [
     { id: 'readiness', t: 'Theory readiness score', tool: 'readiness', b: [['p', 'See how ready you are, based on your mock tests and Smart revision on this device, with a clear list of what to do next.']] },
     { id: 'signquiz', t: 'Road sign trainer', tool: 'signquiz', b: [['p', 'Name the sign from its picture. Quick, repeatable practice with the meaning shown after each answer.']] },
     { id: 'faultmarker', t: 'Mock driving test fault marker', tool: 'faultmarker', b: [['p', 'For learners and instructors: log minor, serious and dangerous faults during a mock drive and see the test result straight away.']] }
+  ] },
+  { id: 'gm', t: 'Greater Manchester (local to you)', d: 'Real local data and guides for learners around Manchester.', pages: [
+    { id: 'gmcentres', t: 'Greater Manchester test centre explorer', tool: 'gmexplorer', b: [['p', 'Compare the 8 Greater Manchester driving test centres using real DVSA pass-rate data: by year, by month, men and women, and first attempts.']] },
+    { id: 'gmfaults', t: 'Top 10 reasons people fail, and how to fix each', tool: 'gmfaults', b: [['p', 'Use the real DVSA list of the most common faults and jump straight to the lesson that fixes each one.']] },
+    { id: 'metrolink', t: 'Driving around Metrolink trams and Bee Network buses', min: 5, b: [
+      ['p', 'Greater Manchester has the **Metrolink** tram network and the **Bee Network** bus system, so learners here meet trams and buses far more than in many parts of the UK.'],
+      ['dia', 'tram', 'A tram stops at its stop. Stay behind and never stop on the tracks.'],
+      ['h', 'Trams'],
+      ['ul', ['Trams run on **fixed tracks** and cannot swerve to avoid you. They are heavy and take a long distance to stop.', 'Do not **park or stop on tram tracks**, and do not drive on tram-only lanes.', 'Obey **traffic lights and signs**. Tram signals are for trams only, not for cars.', 'Look out for **pedestrians** crossing the tracks at tram stops, and give way when it is your turn to.', 'Be careful when **turning across** tram tracks, and take extra care in wet weather when tracks can be slippery, especially for cyclists and motorcyclists.']],
+      ['h', 'Buses'],
+      ['ul', ['Give way to a **bus** signalling to pull out from a bus stop, if it is safe to do so.', 'Do not drive in a **bus lane** during its hours of operation, unless signs allow you.', 'Watch for pedestrians stepping out from around a stopped bus.']],
+      ['warn', 'Always follow the local signs and signals. They may change, and they are the final word.'],
+      ['q', [Q('Why should you never stop on tram tracks?', ['Trams cannot swerve and need a long distance to stop', 'It damages the tyres', 'It is quicker', 'There is no reason'], 0, 'Trams run on fixed tracks and cannot avoid a vehicle in the way.'), Q('A bus is signalling to pull out from a stop. What should you do if it is safe?', ['Speed up past it', 'Give way to let it out', 'Sound the horn', 'Stop in the road'], 1, 'Give way to a bus pulling out from a bus stop when it is safe to do so.')]]
+    ] }
   ] },
   { id: 'revision', t: 'Revision tools', d: 'Flashcards, checklists and a glossary.', pages: [
     { id: 'flashcards', t: 'Theory flashcards', tool: 'flashcards', b: [['p', 'Flip through questions by topic. Think about the answer first, then tap the card.']] },

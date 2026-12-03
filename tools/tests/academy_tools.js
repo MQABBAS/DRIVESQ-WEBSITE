@@ -9,4 +9,7 @@ await go('tools/smart/signquiz');await p.click('.opt');ok(/Correct|Not quite/.te
 await go('tools/smart/faultmarker');for(let i=0;i<3;i++)await p.click('button[data-k="0"]');ok(/Pass standard/.test(await p.textContent('#toolbox')),'3 minors is still pass');await p.click('button[data-k="1"]');ok(/Fail standard/.test(await p.textContent('#toolbox')),'one serious fault fails');
 await go('adi/instructor-tools/lessonplan');await p.fill('#lp3','Roundabouts');await p.click('#lpg');ok(/Roundabouts/.test(await p.textContent('#lpbox')),'lesson plan builds');
 await go('adi/instructor-tools/p3live');await p.click('button[data-i="4"][data-n="1"]');ok(/automatic fail/.test(await p.textContent('#toolbox')),'p3live warns about risk management');
+await go('tools/gm/gmcentres');await p.waitForSelector('table');ok((await p.textContent('#toolbox')).includes('Bredbury')&&/Greater|Great Britain/.test(await p.textContent('#toolbox')),'GM explorer lists centres with real data');await p.click('a[data-c="Sale"]');ok(/Sale/.test(await p.textContent('.tool h3')),'centre detail opens');
+await go('tools/gm/gmfaults');await p.waitForSelector('ol li');ok((await p.$$eval('ol li',e=>e.length))===10,'top 10 faults listed');
+await p.goto('http://localhost:8771/academy.html#/tools/gm/metrolink');await p.waitForSelector('.dia svg');ok(true,'metrolink lesson renders');
 ok(!errs.length,'no page errors '+errs.join());await b.close();process.exit(bad?1:0)})();

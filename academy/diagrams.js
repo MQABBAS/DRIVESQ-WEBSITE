@@ -89,5 +89,14 @@ D.turnroad=function(){
     car('M90,135 L190,135 C215,135 215,95 190,95 L190,95 C170,95 165,120 100,125 L60,125',12,{sig:true,s:.9})+
     '<text x="150" y="30" fill="#F5C518" font-size="10" font-weight="700" text-anchor="middle" font-family="Arial">Turn in the road: three moves, steer fully, look all round</text>');};
 
+
+D.tram=function(){
+  return svg('<rect x="0" y="60" width="300" height="100" fill="'+ROAD+'"/><line x1="0" y1="96" x2="300" y2="96" stroke="#9ca3af" stroke-width="2"/><line x1="0" y1="106" x2="300" y2="106" stroke="#9ca3af" stroke-width="2"/>'+
+    '<rect x="150" y="164" width="60" height="10" fill="#6b7280"/>'+txt(180,185,'Tram stop',{s:8,c:'#d1d5db'})+
+    '<g><rect x="-30" y="92" width="90" height="18" rx="5" fill="#f59e0b"/><rect x="-24" y="95" width="14" height="8" fill="#1b1b1b" opacity=".6"/><rect x="-6" y="95" width="14" height="8" fill="#1b1b1b" opacity=".6"/><rect x="12" y="95" width="14" height="8" fill="#1b1b1b" opacity=".6"/><rect x="30" y="95" width="14" height="8" fill="#1b1b1b" opacity=".6"/>'+
+    '<animateTransform attributeName="transform" type="translate" dur="9s" repeatCount="indefinite" values="0 0;130 0;130 0;350 0" keyTimes="0;.3;.6;1"/></g>'+
+    car('M10,130 L110,130',9,{s:.85,kp:'0;0.6;0.6;1',kt:'0;.4;1;1'})+
+    txt(150,38,'Trams run on fixed tracks and cannot swerve',{s:10,c:'#F5C518'})+txt(150,52,'Never stop or park on the tracks',{s:9,c:'#fff'}));};
+
 window.DSQ_DIA=D;window.DSQ_DIA_HELP={car:car,txt:txt,svg:svg,ROAD:ROAD,LINE:LINE};
 })();
