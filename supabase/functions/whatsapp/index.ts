@@ -18,7 +18,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 /* bump this whenever the function changes: the admin screen compares it and warns when the copy deployed in Supabase is out of date */
-const FN_VERSION = "2026-12-03-balance-rules";
+const FN_VERSION = "2026-12-04-step2-isolated";
 const env = (k: string) => Deno.env.get(k) || "";
 const SUPABASE_URL = env("SUPABASE_URL") || "https://vwvbfqrlumvoabzkjxoa.supabase.co";
 const SERVICE_KEY = env("SUPABASE_SERVICE_ROLE_KEY") || env("SERVICE_ROLE_KEY");
@@ -1194,7 +1194,7 @@ async function autoAssign0(sb: any, body: any) {
   const since = cfg.since ? new Date(cfg.since).getTime() : 0;
 
   // 1. offers nobody answered in time → next instructor, or ask the admin
-  if (!dry) {
+  if (!dry) { try {   // an error moving OLD offers on must never stop NEW bookings being picked up (step 2 below)
     const { data: stale } = await sb.from("auto_assign_jobs").select("*").eq("state", "pending_accept");
     // 1a. no reply after autoAssignAfterMinutes and the instructor covers the student's area: assign them anyway (they are probably in a lesson)
     const replyMin = cfg.replyMinutes > 0 ? cfg.replyMinutes : 90;
@@ -1230,13 +1230,13 @@ async function autoAssign0(sb: any, body: any) {
       });
     }
     await pool(tB, cfg.concurrency);
-  }
+  } catch (e) { console.error("auto_assign: step 1 (old offers) failed, carrying on to new bookings", e); } }
 
   // 1b. a job stuck "working" for 10+ minutes means a run died half way: tell the admin rather than leave the student waiting for nobody
-  if (!dry) { const { data: stuck } = await sb.from("auto_assign_jobs").select("*").eq("state", "working"); for (const j of (stuck || []).filter((x: any) => Date.now() - new Date(x.updated_at || x.created_at).getTime() > 10 * 60000)) { await sb.from("auto_assign_jobs").update({ state: "attention", note: "stuck: a run stopped part-way" + (j.referral_id ? " (a referral was already created for it: check before assigning again)" : "") }).eq("id", j.id).eq("state", "working").eq("updated_at", j.updated_at); await attention(sb, cfg, { kind: "assign_failed", title: "A booking got stuck in auto-assign", detail: "A run stopped half way." + (j.referral_id ? " The student WAS already given to an instructor (referral created): check that instructor was messaged, do not assign again." : " Open the booking in Find & Assign, or press Retry."), waiting_id: String(j.waiting_id), referral_id: j.referral_id || null, instructor_id: j.instructor_id || null }); } }
+  if (!dry) { try { const { data: stuck } = await sb.from("auto_assign_jobs").select("*").eq("state", "working"); for (const j of (stuck || []).filter((x: any) => Date.now() - new Date(x.updated_at || x.created_at).getTime() > 10 * 60000)) { await sb.from("auto_assign_jobs").update({ state: "attention", note: "stuck: a run stopped part-way" + (j.referral_id ? " (a referral was already created for it: check before assigning again)" : "") }).eq("id", j.id).eq("state", "working").eq("updated_at", j.updated_at); await attention(sb, cfg, { kind: "assign_failed", title: "A booking got stuck in auto-assign", detail: "A run stopped half way." + (j.referral_id ? " The student WAS already given to an instructor (referral created): check that instructor was messaged, do not assign again." : " Open the booking in Find & Assign, or press Retry."), waiting_id: String(j.waiting_id), referral_id: j.referral_id || null, instructor_id: j.instructor_id || null }); } } catch (e) { console.error("auto_assign: stuck-job check failed", e); } }
 
   // 1c. bookings that hit a postcode-lookup glitch are kept in state "retry" (with who was already asked): run them again now
-  if (!dry) {
+  if (!dry) { try {
     const { data: rj } = await sb.from("auto_assign_jobs").select("*").eq("state", "retry"), tR: any[] = [];
     for (const j of rj || []) tR.push(async () => {
       const { data: cl } = await sb.from("auto_assign_jobs").update({ state: "working", updated_at: new Date().toISOString() }).eq("id", j.id).eq("state", "retry").select(); if (!cl || !cl.length) return;
@@ -1248,7 +1248,7 @@ async function autoAssign0(sb: any, body: any) {
       } catch (e) { const m = String((e && (e as any).message) || e); await sb.from("auto_assign_jobs").update({ state: "attention", note: "error: " + m, updated_at: new Date().toISOString() }).eq("id", j.id); await attention(sb, cfg, { kind: "assign_failed", title: "Auto-assign hit an error for a booking", detail: m + ". Assign them by hand in Find & Assign.", waiting_id: String(j.waiting_id) }); }
     });
     await pool(tR, cfg.concurrency);
-  }
+  } catch (e) { console.error("auto_assign: retry step failed, carrying on to new bookings", e); } }
 
   // 2. new website bookings
   const { data: waiting } = await sb.from("waiting_list").select("*").eq("status", "waiting").order("created_at", { ascending: true });
