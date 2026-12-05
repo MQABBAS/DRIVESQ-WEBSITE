@@ -12526,6 +12526,7 @@ async function openRefDetail(instrId,allTime){
               ${stuWaNum?`<a href="https://wa.me/${stuWaNum}?text=${encodeURIComponent(waFollowUpMsg)}" target="_blank" style="display:inline-flex;align-items:center;gap:3px;background:rgba(37,211,102,.1);border:1px solid rgba(37,211,102,.25);color:#25d366;border-radius:6px;padding:2px 8px;font-size:.58rem;font-weight:600;text-decoration:none;white-space:nowrap"><i class="bi bi-whatsapp"></i>Follow Up</a>`:''}
               ${stuWaNum&&!isCancelled?`<a href="https://wa.me/${stuWaNum}?text=${encodeURIComponent(studentRegisteredMsg(r.student_name,r.student_phone,instr.full_name,instr.phone,instr.car_type))}" target="_blank" onclick="refDetailsSent('${r.id}','student')" style="display:inline-flex;align-items:center;gap:3px;background:rgba(37,211,102,.16);border:1px solid rgba(37,211,102,.45);color:#4ade80;border-radius:6px;padding:2px 8px;font-size:.58rem;font-weight:700;text-decoration:none;white-space:nowrap" title="Opens WhatsApp with the same welcome message sent when an account is created: portal links, instructor name, phone and transmission, and the terms"><i class="bi bi-send-fill"></i>Send student details</a>`:''}
               ${(()=>{const iw=buildWaNum(instr.phone||'');return iw&&!isCancelled?`<a href="https://wa.me/${iw}?text=${encodeURIComponent(refInstructorMsg(r,instr))}" target="_blank" onclick="refDetailsSent('${r.id}','instructor')" style="display:inline-flex;align-items:center;gap:3px;background:rgba(59,130,246,.16);border:1px solid rgba(59,130,246,.45);color:#60a5fa;border-radius:6px;padding:2px 8px;font-size:.58rem;font-weight:700;text-decoration:none;white-space:nowrap" title="Opens WhatsApp to the instructor with the new-student details: name, phone, pick-up, postcode, lessons, availability"><i class="bi bi-send-fill"></i>Send instructor details</a>`:''})()}
+              <button onclick="deleteRef('${r.id}','${jsEsc(r.student_name||'')}')" style="display:inline-flex;align-items:center;gap:3px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.4);color:#f87171;border-radius:6px;padding:2px 8px;font-size:.58rem;font-weight:700;cursor:pointer;white-space:nowrap" title="Delete this referral permanently (the student stays in the instructor's portal)"><i class="bi bi-trash3-fill"></i>Delete</button>
               ${stuWaNum?`<a href="${buildReviewWaLink(stuWaNum)}" target="_blank" style="display:inline-flex;align-items:center;gap:3px;background:rgba(245,197,24,.1);border:1px solid rgba(245,197,24,.3);color:var(--gold);border-radius:6px;padding:2px 8px;font-size:.58rem;font-weight:600;text-decoration:none;white-space:nowrap" title="Ask student to leave a Google review"><i class="bi bi-star-fill"></i>Review</a>`:''}
             </div>
           </td>
@@ -12596,6 +12597,21 @@ async function markRefPaid(refId){
   renderReferrals();
 }
 
+/* Delete one referral row for good (any state: paid, unpaid, cancelled, credit). It removes the referral record only: the student's profile in the instructor's portal is NOT touched. */
+async function deleteRef(refId,studentName){
+  const r=(_refData||[]).find(x=>x.id===refId); if(!r)return;
+  const extra=r.is_paid?'\n\n⚠️ This referral is marked PAID. Deleting it removes that payment from the totals.':(parseFloat(r.amount)||0)>0&&!r.is_cancelled&&!r.is_credit?'\n\nIt is currently counted in what this instructor owes. Deleting it removes the fee.':'';
+  if(!confirm('Delete the referral for "'+(studentName||'this student')+'" permanently?'+extra+'\n\nThe student stays in the instructor\'s portal. This cannot be undone.'))return;
+  const instrId=r.instructor_id;
+  const {error}=await sb.from('referrals').delete().eq('id',refId);
+  if(error){showToast('Could not delete: '+error.message,'error');return;}
+  _refData=_refData.filter(x=>x.id!==refId);
+  try{await sb.from('admin_activity_log').insert([{area:'referrals',action:'deleted',summary:'🗑️ Referral deleted: '+(studentName||'student')+(r.is_paid?' (was paid)':''),actor_role:'admin',actor_name:'Admin',instructor_id:String(instrId||''),student_name:studentName||null}]);}catch(e){}
+  showToast('Referral deleted ✓','success');
+  try{_buildUnpaidRefIndex();}catch(e){}
+  if(instrId)try{openRefDetail(instrId);}catch(e){}
+  renderReferrals();
+}
 async function cancelRef(refId, studentName){
   if(!confirm(`Mark "${studentName}" as no longer taking lessons?\n\nThis voids the referral fee and removes the student from the instructor dashboard and admin view. This cannot be undone.`))return;
   const r=_refData.find(x=>x.id===refId);
