@@ -1244,6 +1244,7 @@ button:focus:not(:focus-visible) { outline: none !important }
     <button class="dsq-tab" id="tab-referrals" onclick="switchTab('referrals');setMobActive('referrals')"><i class="bi bi-cash-coin"></i><span class="d-none d-sm-inline ms-1">Referrals</span><span class="tab-badge ms-1 hidden" id="refBadge">0</span></button>
     <button class="dsq-tab" id="tab-requests" onclick="switchTab('requests');setMobActive('requests')"><i class="bi bi-person-plus-fill"></i><span class="d-none d-sm-inline ms-1">Requests</span><span class="tab-badge ms-1 hidden" id="reqBadge">0</span></button>
     <button class="dsq-tab" id="tab-transfer" onclick="switchTab('transfer');setMobActive('transfer')"><i class="bi bi-arrow-left-right"></i><span class="d-none d-sm-inline ms-1">Transfer</span></button>
+    <button class="dsq-tab" id="tab-books" onclick="switchTab('books');setMobActive('books')" title="Your business: income, expenses and mileage for the tax year"><i class="bi bi-journal-richtext"></i><span class="d-none d-sm-inline ms-1">Business</span></button>
     <button class="dsq-tab" id="tab-earnings" onclick="switchTab('earnings');setMobActive('earnings')"><i class="bi bi-bank2"></i><span class="d-none d-sm-inline ms-1">Earnings</span><span class="tab-badge ms-1 hidden" id="earningsBadge">!</span></button>
     <button class="dsq-tab" id="tab-blocks" onclick="switchTab('blocks');setMobActive('blocks')" title="Block bookings: hours your students have paid for, hours done and hours left"><i class="bi bi-wallet2"></i><span class="d-none d-sm-inline ms-1">Blocks</span><span id="blkLowBadge" style="display:none;margin-left:4px;background:#f59e0b;color:#000;border-radius:99px;font-size:.6rem;font-weight:800;padding:0 6px"></span></button>
     <button class="dsq-tab" id="tab-adi" onclick="switchTab('adi');setMobActive('adi')" title="ADI Part 3 guide, practice tools and teaching knowledge"><i class="bi bi-mortarboard-fill"></i><span class="d-none d-sm-inline ms-1">ADI Part 3</span></button>
@@ -1973,6 +1974,12 @@ button:focus:not(:focus-visible) { outline: none !important }
 <!-- /REFERRALS TAB -->
 
 <!-- ══ EARNINGS TAB ══ -->
+<div id="panel-books" class="hidden pb-3">
+  <div class="page-title mb-1" style="font-family:'Oswald',sans-serif;font-size:1.15rem;font-weight:700"><i class="bi bi-journal-richtext me-2" style="color:var(--gold)"></i>My business</div>
+  <p style="font-size:.78rem;color:var(--txt3);margin:0 0 12px">Income, expenses and mileage for the tax year, with a file for your accountant.</p>
+  <div id="dsqBooksTab"></div>
+</div>
+
 <div id="panel-tests" class="hidden pb-3">
   <div class="page-title mb-1" style="font-family:'Oswald',sans-serif;font-size:1.15rem;font-weight:700"><i class="bi bi-flag-fill me-2" style="color:var(--gold)"></i>Driving tests</div>
   <p style="font-size:.78rem;color:var(--txt3);margin:0 0 12px">Every student's test date, time and centre in one place, with results. Open a student and use their <b>Tests</b> tab to add a test.</p>
@@ -2074,6 +2081,7 @@ button:focus:not(:focus-visible) { outline: none !important }
   <button class="mob-nb" id="mob-referrals" onclick="switchTab('referrals');setMobActive('referrals')"><i class="bi bi-cash-coin"></i>Referrals<span class="mob-nb-badge hidden" id="mobRefBadge">0</span></button>
   <button class="mob-nb" id="mob-requests" onclick="switchTab('requests');setMobActive('requests')"><i class="bi bi-person-plus-fill"></i>Requests<span class="mob-nb-badge hidden" id="mobReqBadge">0</span></button>
   <button class="mob-nb" id="mob-transfer" onclick="switchTab('transfer');setMobActive('transfer')"><i class="bi bi-arrow-left-right"></i>Transfer</button>
+  <button class="mob-nb" id="mob-books" onclick="switchTab('books');setMobActive('books')"><i class="bi bi-journal-richtext"></i>Business</button>
   <button class="mob-nb" id="mob-earnings" onclick="switchTab('earnings');setMobActive('earnings')"><i class="bi bi-bank2"></i>Earnings<span class="mob-nb-badge hidden" id="mobEarnBadge">!</span></button>
   <button class="mob-nb" id="mob-adi" onclick="switchTab('adi');setMobActive('adi')"><i class="bi bi-mortarboard-fill"></i>ADI</button>
   <button class="mob-nb" id="mob-profile" onclick="switchTab('profile');setMobActive('profile')"><i class="bi bi-person-circle"></i>Profile</button>
@@ -2756,6 +2764,7 @@ button:focus:not(:focus-visible) { outline: none !important }
 <script src="/dsq-block.js?v=20261122"></script>
 <script src="/dsq-tests.js?v=20261205"></script>
 <script src="/dsq-notes.js?v=20261205"></script>
+<script src="/dsq-books.js?v=20261205"></script>
 <script src="/dsq-marks.js?v=20261126"></script>
 <script src="/dsq-log.js?v=20261126"></script>
 <script id="dsq-sb-catch-shim">/* Supabase query builders have no .catch(); calls like sb.from(x).insert(y).catch(()=>{}) would throw and abort the action. */
@@ -3100,7 +3109,7 @@ function updateNav(){
 }
 
 /* ── TABS ── */
-const TABS=['cal','students','tests','map','referrals','requests','transfer','earnings','blocks','adi','profile'];
+const TABS=['cal','students','tests','books','map','referrals','requests','transfer','earnings','blocks','adi','profile'];
 /* a notification can open a section directly: /dashboard.html#referrals (kept even though the page clears the address afterwards) */
 let _wantTab=(location.hash||'').replace('#',''),_wantTabDone=false;
 function _openHashTab(force){
@@ -3125,6 +3134,7 @@ function switchTab(t){
   if(t==='earnings')loadEarningsTab();
   if(t==='adi'&&window.DSQAdi){try{DSQAdi.render();}catch(e){}}
   if(t==='blocks'){_blkInit();try{DSQBlock.renderTab();}catch(e){}}
+  if(t==='books'){try{DSQBooks.init({sb:sb,instr:instr,toast:showToast});DSQBooks.render('dsqBooksTab');}catch(e){console.warn('books',e);}}
   if(t==='tests'){_testsInit();try{DSQTests.renderTab('dsqTestsTab');}catch(e){}}
   window.scrollTo({top:0,behavior:'instant'});
   // Push history state so back button works
