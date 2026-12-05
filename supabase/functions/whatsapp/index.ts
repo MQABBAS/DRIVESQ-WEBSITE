@@ -18,7 +18,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 /* bump this whenever the function changes: the admin screen compares it and warns when the copy deployed in Supabase is out of date */
-const FN_VERSION = "2026-12-04-step2-isolated";
+const FN_VERSION = "2026-12-05-wa-ecosystem";
 const env = (k: string) => Deno.env.get(k) || "";
 const SUPABASE_URL = env("SUPABASE_URL") || "https://vwvbfqrlumvoabzkjxoa.supabase.co";
 const SERVICE_KEY = env("SUPABASE_SERVICE_ROLE_KEY") || env("SERVICE_ROLE_KEY");
@@ -137,6 +137,12 @@ function failKind(code: any, text: any): "recipient" | "global" {
   return "global";
 }
 
+/* Meta's "healthy ecosystem engagement" refusal (code 131049) in plain words: Meta decided NOT to deliver this one message to this person. It is Meta's per-person limit on business messages (strictest for templates in the Marketing category, or for people who rarely reply to businesses), not a bug and not a wrong number. */
+function plainWaError(code: any, text: any) {
+  const t = String(text || "");
+  if (Number(code) === 131049 || /healthy ecosystem/i.test(t)) return "Meta chose not to deliver this message to this person (code 131049, \"healthy ecosystem engagement\"). It is Meta's limit on business messages to someone who has not replied to us recently, not a wrong number. Message them yourself (use the Send details button or WhatsApp them directly); if they reply to us first, automatic messages work again for 24 hours. Keep the template category on Utility.";
+  return t;
+}
 /* ---------- sending ---------- */
 /* people who sent STOP: no automatic message (template) goes to them until they send START */
 let OPT_CACHE: { at: number; set: Set<string> } | null = null;
@@ -164,6 +170,7 @@ async function sendTemplate(sb: any, b: any): Promise<any> {
   }
   const id = r.j && r.j.messages && r.j.messages[0] && r.j.messages[0].id || null;
   let err = r.ok ? null : ((r.j && r.j.error && (r.j.error.error_user_msg || r.j.error.message)) || "WhatsApp error " + r.status);
+  if (err && r.j && r.j.error) err = plainWaError(r.j.error.code, err);
   // the most common set-up mistake: say what to check, in plain words
   if (!r.ok && r.j && r.j.error && r.j.error.code === 132001) err += `. Check that "${name}" exists AND is Active in the SAME WhatsApp Business Account as the number you send from, with this exact name and the language English (UK).`;
   if (!r.ok && r.j && r.j.error && (r.j.error.code === 131030 || /not in allowed list|not public/i.test(String(r.j.error.message || "")))) err += ". Meta says this number is not allowed yet: add it as a test recipient, or switch the Meta app to Live mode.";
@@ -744,7 +751,7 @@ async function offerNotDelivered(sb: any, job: any, studentName: string) {
 }
 /* a delivery receipt from Meta said "failed" for a message we had logged as sent (e.g. 131042 payment problem, 131026 not on WhatsApp). Only handled once per message. */
 async function deliveryFailed(sb: any, row: any, err: string, code: any) {
-  const cfg = await loadCfg(sb), kind = failKind(code, err), tpl = String(row.template || "");
+  const cfg = await loadCfg(sb), kind = failKind(code, err), tpl = String(row.template || ""); err = plainWaError(code, err);
   if (tpl === "dsq_admin_attention" || !(row.instructor_id || row.referral_id || row.student_name)) return;   // a message to the admin itself, or one not tied to a booking: the log row is enough
   let who = row.student_name ? "the student " + row.student_name : "+" + row.to_phone;
   if (row.instructor_id) { const { data: ins } = await sb.from("instructors").select("full_name").eq("id", row.instructor_id).maybeSingle(); if (ins && ins.full_name) who = ins.full_name; }
