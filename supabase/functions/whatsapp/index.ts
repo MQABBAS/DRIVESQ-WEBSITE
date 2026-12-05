@@ -18,7 +18,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 /* bump this whenever the function changes: the admin screen compares it and warns when the copy deployed in Supabase is out of date */
-const FN_VERSION = "2026-12-05-wa-ecosystem";
+const FN_VERSION = "2026-12-05-skip-unreachable";
 const env = (k: string) => Deno.env.get(k) || "";
 const SUPABASE_URL = env("SUPABASE_URL") || "https://vwvbfqrlumvoabzkjxoa.supabase.co";
 const SERVICE_KEY = env("SUPABASE_SERVICE_ROLE_KEY") || env("SERVICE_ROLE_KEY");
@@ -678,7 +678,7 @@ async function assign(sb: any, cfg: any, b: any, c: any, agreed = false, via = "
   if (!(resumed && String((wl && wl.notes) || "").includes("Auto-assigned to " + c.name))) await sb.from("waiting_list").update({ notes: [(wl && wl.notes) || "", `${today()} · 🤖 Auto-assigned to ${c.name} (${c.dist} miles) — ${noReply ? "assigned after no reply (" + c.name + " did not answer the offer)" : agreed ? c.name + " accepted" : direct ? "details sent directly to " + c.name + " (no Accept needed)" : "waiting for " + c.name + " to accept"}`].filter(Boolean).join("\n") }).eq("id", b.id);
   try { await sb.from("admin_activity_log").insert([{ area: "auto_assign", action: "assigned", summary: `🤖 ${b.name} auto-assigned to ${c.name} (${c.dist} miles)`, actor_role: "system", actor_name: "Auto-assign", instructor_id: c.id, student_name: b.name, ref_id: ref.id }]); } catch (_) { /* log only */ }
   // WhatsApp: instructor gets the details with Accept / Can't take; the student gets their welcome
-  const msgs: string[] = [];
+  const msgs: string[] = []; let instrFailKind = "";
   if (!prof) { msgs.push("could not be added to the instructor's student list: " + (profErr || "unknown reason")); await attention(sb, cfg, { kind: "roster_failed", title: `${b.name} could not be added to ${c.name}'s student list`, detail: `The student WAS given to ${c.name} and they have been messaged, but saving them to the instructor's roster failed (${profErr || "unknown reason"}). Add them in the instructor's students list by hand.`, waiting_id: "roster-" + b.id, referral_id: ref.id, instructor_id: c.id, student_name: b.name }); }
   if (cfg.messageInstructor && c.phone) {
     const det = [b.avail ? "Availability: " + b.avail : "", pickup ? "Address: " + pickup : ""].filter(Boolean).join(" | ") || "None";
@@ -691,11 +691,17 @@ async function assign(sb: any, cfg: any, b: any, c: any, agreed = false, via = "
       if (!r1 && agreed) r1 = await sendTemplate(sb, { to: c.phone, template: "dsq_student_details", lang: "en_GB", params: dp, instructor_id: c.id, referral_id: ref.id, student_name: b.name });
       if (!r1 || !r1.ok) r1 = await sendTemplate(sb, { to: c.phone, template: "dsq_new_student", lang: "en_GB", params: dp, buttons: ["ACCEPT:" + ref.id, "DECLINE:" + ref.id], instructor_id: c.id, referral_id: ref.id, student_name: b.name });
     } catch (e) { r1 = { ok: false, error: "send error: " + String((e && (e as any).message) || e) }; }
+    instrFailKind = r1.ok ? "" : String(r1.kind || "");
     msgs.push(r1.ok ? (r1.already ? "instructor was already messaged" : "instructor messaged") : "⚠️ instructor WhatsApp FAILED (" + r1.error + "): they only have the in-app message and push, nothing arrived on WhatsApp");
     if (!r1.ok) {   // the in-app message and push still reach the instructor, but the admin must see that WhatsApp did not
       try { const { data: wl2 } = await sb.from("waiting_list").select("notes").eq("id", b.id).maybeSingle(); await sb.from("waiting_list").update({ notes: [(wl2 && wl2.notes) || "", `${today()} · ⚠️ WhatsApp to ${c.name} FAILED (${r1.error}): they were only told in their app. Contact them by hand.`].filter(Boolean).join("\n") }).eq("id", b.id); } catch (_) { /* note only */ }
       await attention(sb, cfg, { kind: "msg_failed", title: "WhatsApp to " + c.name + " did not send", detail: `${b.name} was assigned but the message failed: ${r1.error}. They have the in-app message and push only. Contact them by hand.`, waiting_id: String(b.id), referral_id: ref.id, instructor_id: c.id, student_name: b.name });
     }
+  }
+  // this instructor cannot be reached on WhatsApp (not on WhatsApp, opted out, Meta refused to deliver to them): they would never see the student, so take the student back and ask the next instructor. The student is NOT welcomed with an instructor who has not been told.
+  if (cfg.messageInstructor && c.phone && instrFailKind === "recipient" && jobId && cfg.enabled && cfg.mode === "assign") {
+    try { await reassignAfterDecline(sb, cfg, ref, c.name + " (could not be messaged on WhatsApp)"); msgs.push("instructor could not be messaged: the student was moved on to the next instructor"); return { referral_id: ref.id, msgs, moved: true }; }
+    catch (e) { msgs.push("could not move the student on automatically: " + String((e && (e as any).message) || e)); }
   }
   // The student is only told who their instructor is once the instructor has agreed:
   //   - after an offer was accepted (agreed = true) the welcome goes now
@@ -756,6 +762,14 @@ async function deliveryFailed(sb: any, row: any, err: string, code: any) {
   let who = row.student_name ? "the student " + row.student_name : "+" + row.to_phone;
   if (row.instructor_id) { const { data: ins } = await sb.from("instructors").select("full_name").eq("id", row.instructor_id).maybeSingle(); if (ins && ins.full_name) who = ins.full_name; }
   await attention(sb, cfg, { kind: "msg_failed", title: `WhatsApp could not be delivered to ${who}`, detail: `${tpl || "message"}${row.student_name ? " (about " + row.student_name + ")" : ""}: ${err || "unknown error"}${code ? " [" + code + "]" : ""}. Contact them another way.${kind === "global" ? " This looks like a WhatsApp account problem (payment, template or token), not a problem with this person." : ""}`, waiting_id: "dlv-" + row.id, referral_id: row.referral_id || null, instructor_id: row.instructor_id || null, student_name: row.student_name || null });
+  // the new-student DETAILS never reached the instructor (Meta refused to deliver, not on WhatsApp...): if they have not answered any other way, take the student back and ask the next instructor
+  if (/^dsq_(new_student|student_details)$/.test(tpl) && row.referral_id && row.instructor_id && kind === "recipient" && cfg.enabled && cfg.mode === "assign") {
+    try {
+      const { data: rf } = await sb.from("referrals").select("*").eq("id", String(row.referral_id)).maybeSingle();
+      if (rf && !rf.is_cancelled && !rf.reply_status && String(rf.instructor_id) === String(row.instructor_id) && /Auto-assigned/.test(String(rf.notes || "") + String(rf.admin_notes || ""))) await reassignAfterDecline(sb, cfg, rf, who + " (could not be messaged on WhatsApp)");
+    } catch (e) { console.error("reassign after failed details", e); }
+    return;
+  }
   if (!/^dsq_(student_offer|instructor_rebooked)$/.test(tpl) || !row.instructor_id) return;
   // an OFFER that never arrived: the job must not sit waiting for a reply that cannot come
   const { data: jobs } = await sb.from("auto_assign_jobs").select("*").eq("state", "pending_accept").eq("instructor_id", String(row.instructor_id));
@@ -834,7 +848,7 @@ async function decide(sb: any, cfg: any, b: any, cd: any, job: any, tried: strin
   }
   if (dry) return { action: autoNow(cfg, best) || best.sendDirect ? "assign" : "offer", instructor: best.name, dist: best.dist, why: best.why, direct: !!best.sendDirect, top };
   if (autoNow(cfg, best) || best.sendDirect) {
-    try { const res = await assign(sb, cfg, b, best, false, "", !!best.sendDirect, job.id); await sb.from("auto_assign_jobs").update({ state: "assigned", instructor_id: best.id, referral_id: res.referral_id, dist: best.dist, updated_at: new Date().toISOString(), note: res.msgs.join("; ") }).eq("id", job.id); return { action: "assigned", instructor: best.name, dist: best.dist, msgs: res.msgs }; }
+    try { const res = await assign(sb, cfg, b, best, false, "", !!best.sendDirect, job.id); if ((res as any).moved) return { action: "reassigned", instructor: best.name, why: "could not be messaged on WhatsApp: moved on to the next instructor" }; await sb.from("auto_assign_jobs").update({ state: "assigned", instructor_id: best.id, referral_id: res.referral_id, dist: best.dist, updated_at: new Date().toISOString(), note: res.msgs.join("; ") }).eq("id", job.id); return { action: "assigned", instructor: best.name, dist: best.dist, msgs: res.msgs }; }
     catch (e) { const m = String((e && e.message) || e); await sb.from("auto_assign_jobs").update({ state: "attention", note: m }).eq("id", job.id); await attention(sb, cfg, { kind: "assign_failed", title: "Auto-assign failed for " + b.name, detail: m + ". Assign them by hand.", waiting_id: String(b.id), student_name: b.name }); return { action: "attention", reason: m }; }
   }
   const what = await offer(sb, cfg, b, best, job, attempt, tried);
@@ -1217,7 +1231,7 @@ async function autoAssign0(sb: any, body: any) {
         if (await offerNotDelivered(sb, j, b.name)) return;   // the offer never reached them: "no reply" means nothing, the delivery-failure handling moves it on
         const c = { id: i.id, name: i.full_name, phone: i.phone, model: String(i.instructor_model || "").toLowerCase(), dist: Math.round((j.dist || 0) * 10) / 10 };
         const cl = await claimOffer(sb, j).then((r: any) => r.data); if (!cl || !cl.length) return;   // the instructor answered, the offer moved to someone else, or another run has it
-        try { const res = await assign(sb, cfg, b, c, true, `no reply after ${cfg.autoAssignAfterMinutes} minutes and they cover ${outward(b.postcode)}`, false, j.id); await sb.from("auto_assign_jobs").update({ state: "assigned", referral_id: res.referral_id, updated_at: new Date().toISOString(), note: `assigned after no reply (${cfg.autoAssignAfterMinutes} min, covers ${outward(b.postcode)}); ` + res.msgs.join("; ") }).eq("id", j.id); results.push({ student: b.name, action: "assigned", instructor: c.name, dist: c.dist, why: `no reply after ${cfg.autoAssignAfterMinutes} minutes, and they cover ${outward(b.postcode)}` }); }
+        try { const res = await assign(sb, cfg, b, c, true, `no reply after ${cfg.autoAssignAfterMinutes} minutes and they cover ${outward(b.postcode)}`, false, j.id); if ((res as any).moved) { results.push({ student: b.name, action: "reassigned", instructor: c.name, why: "could not be messaged on WhatsApp: moved on" }); return; } await sb.from("auto_assign_jobs").update({ state: "assigned", referral_id: res.referral_id, updated_at: new Date().toISOString(), note: `assigned after no reply (${cfg.autoAssignAfterMinutes} min, covers ${outward(b.postcode)}); ` + res.msgs.join("; ") }).eq("id", j.id); results.push({ student: b.name, action: "assigned", instructor: c.name, dist: c.dist, why: `no reply after ${cfg.autoAssignAfterMinutes} minutes, and they cover ${outward(b.postcode)}` }); }
         catch (e) { const m = String((e && e.message) || e); await sb.from("auto_assign_jobs").update({ state: "attention", note: m }).eq("id", j.id); await attention(sb, cfg, { kind: "assign_failed", title: "Auto-assign failed for " + b.name, detail: m + ". Assign them by hand.", waiting_id: String(w.id), student_name: b.name }); }
         });
       }
@@ -1384,7 +1398,7 @@ async function offerReply(sb: any, accept: boolean, jobId: string, from: string)
   if (!claim || !claim.length) { try { await sendText(from, "Thanks. That student has already been dealt with."); } catch (_) { /* window */ } return; }   // another run moved it on at the same moment
   const c = { id: i.id, name: i.full_name, phone: i.phone, model: String(i.instructor_model || "").toLowerCase(), dist: Math.round((job.dist || 0) * 10) / 10 };
   if (accept) {
-    try { const res = await assign(sb, cfg, b, c, true, "", false, jobId); await sb.from("auto_assign_jobs").update({ state: "assigned", referral_id: res.referral_id, updated_at: new Date().toISOString(), note: "accepted; " + res.msgs.join("; ") }).eq("id", jobId); try { await sendText(from, "Thanks, you're confirmed ✅ We've sent you the student's details."); } catch (_) { /* window */ } }
+    try { const res = await assign(sb, cfg, b, c, true, "", false, jobId); if ((res as any).moved) return; await sb.from("auto_assign_jobs").update({ state: "assigned", referral_id: res.referral_id, updated_at: new Date().toISOString(), note: "accepted; " + res.msgs.join("; ") }).eq("id", jobId); try { await sendText(from, "Thanks, you're confirmed ✅ We've sent you the student's details."); } catch (_) { /* window */ } }
     catch (e) { const m = String((e && e.message) || e); await sb.from("auto_assign_jobs").update({ state: "attention", note: m }).eq("id", jobId); await attention(sb, cfg, { kind: "assign_failed", title: "Accepted but not saved: " + b.name, detail: `${c.name} accepted but the assignment failed: ${m}. Assign by hand.`, waiting_id: String(w.id), instructor_id: c.id, student_name: b.name }); }
     return;
   }
