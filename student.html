@@ -775,6 +775,7 @@ input,textarea,select{font-size:16px!important}
         </button>
       </div>
 
+      <div id="dsqTestCard"></div>
       <!-- Test countdowns -->
       <div class="row g-2 mb-3">
         <div class="col-6">
@@ -1200,6 +1201,7 @@ input,textarea,select{font-size:16px!important}
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="/dsq-block.js?v=20261122"></script>
+<script src="/dsq-tests.js?v=20261205"></script>
 <script src="/dsq-student-guides.js?v=20261201"></script>
 <script src="/dsq-welcome.js?v=20261121"></script>
 <script id="dsq-sb-catch-shim">/* Supabase query builders have no .catch(); calls like sb.from(x).insert(y).catch(()=>{}) would throw and abort the action. */
@@ -1627,6 +1629,8 @@ async function loadStudentData(){
   // Update nav
   document.getElementById('navName').textContent=data.full_name||'Student';
   if(data.profile_photo_url){document.getElementById('navAvatar').src=data.profile_photo_url;document.getElementById('homeAvatar').src=data.profile_photo_url;document.getElementById('profAvatarDisp').src=data.profile_photo_url;}
+  // the test your instructor has booked for you (date, time, centre): shown with a countdown
+  try{if(window.DSQTests)DSQTests.renderStudentCard('dsqTestCard',sb,currentStudent.id);}catch(e){}
   // Test dates
   try{
     const{data:td}=await sb.from('student_test_dates').select('*').eq('student_account_id',currentStudent.id).maybeSingle();
