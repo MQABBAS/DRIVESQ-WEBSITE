@@ -108,7 +108,11 @@ serve(async (req) => {
       else if (r.status === 0) verdict = "KEY UNREADABLE: the .p8 text in APNS_KEY_P8 could not be used (" + r.reason + "). Paste the whole file, including the BEGIN and END lines.";
       return new Response(JSON.stringify({ configured, status: r.status, reason: r.reason, verdict }), { headers: { ...CORS, "Content-Type": "application/json" } });
     }
-    const { title, body: msgBody, url, tag } = body;
+    // Anyone with the public key can call this function (the public booking pages notify instructors), so keep what it can send harmless:
+    // short text, and a tap can only open a DriveSQ page, never someone else's site.
+    const clip = (v: unknown, n: number) => (typeof v === "string" ? v.slice(0, n) : undefined);
+    const safeUrl = (v: unknown) => { const u = typeof v === "string" ? v.trim() : ""; return /^\/(?!\/)[^\s]{0,300}$/.test(u) || /^https:\/\/(www\.)?drivesq\.co\.uk(\/[^\s]{0,300})?$/i.test(u) ? u : undefined; };
+    const title = clip(body.title, 80), msgBody = clip(body.body, 240), url = safeUrl(body.url), tag = clip(body.tag, 60);
     const ttl = clampTtl(body.ttl);
 
     const payload = JSON.stringify({
