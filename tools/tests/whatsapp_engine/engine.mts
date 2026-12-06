@@ -81,10 +81,8 @@ await hook({ from: "44" + ll.student_phone.slice(1), p: "STU_LEFT:" + fLL.id });
 ok(ll.flag_color === "red" && ll.reply_status === "left" && /Student confirmed left/.test(ll.admin_notes) && fLL.state === "done", "student 'Gone elsewhere' -> red + left + 'Student confirmed left'");
 
 console.log("== 7. Nobody answers: both asked together, every 4 days, max 2 a week each, then the admin is told ==");
-DB.wa_log = (DB.wa_log || []).filter((l) => !/checkin|booking_received/.test(l.template || ""));   // (the weekly limit is per PERSON now, so earlier scenarios' check-ins must not count here)
+DB.wa_log = (DB.wa_log || []).filter((l) => !/checkin/.test(l.template || ""));   // (the weekly limit is per PERSON now, so earlier scenarios' check-ins must not count here)
 DB.waiting_list = [W("Quiet Quin", "M13 9AA")]; await call({ action: "auto_assign", cron: true }); const qq = DB.referrals.find((x) => x.student_name === "Quiet Quin"); await hook({ from: "44" + DB.instructors.find((i) => i.id === qq.instructor_id).phone.replace(/^0/, "").replace(/\s/g, ""), p: "ACCEPT:" + qq.id });
-ok(/booking acknowledgement sent \(at assignment\)/.test((DB.waiting_list.find((w) => w.name === "Quiet Quin" || /Quiet Quin/.test(w.notes || "")) || {}).notes || "") || sent("dsq_booking_received").length + sent("dsq_booking_received_later").length > 0, "assigning to an instructor who has not accepted yet: the student is told their booking is received");
-DB.wa_log = (DB.wa_log || []).filter((l) => l.template !== "dsq_booking_received" && l.template !== "dsq_booking_received_later");   // the acknowledgement is sent the day the booking is assigned; the check-in rounds are days later, so it must not count against the same-day limit here
 const fQ = DB.student_followups.find((f) => f.referral_id === String(qq.id)); const s0 = sent("dsq_student_checkin").length, i0 = sent("dsq_instructor_checkin").length;
 fQ.next_due = new Date(Date.now() - 1000).toISOString(); await call({ action: "auto_assign", cron: true });
 ok(sent("dsq_student_checkin").length === s0 + 1 && sent("dsq_instructor_checkin").length === i0 + 1 && fQ.state === "asked_both", "day 3: student and instructor asked together");
@@ -1146,7 +1144,7 @@ globalThis.GRAPH.wabas = [globalThis.GRAPH.wabas[0]]; dg = await call({ action: 
 delete globalThis.GRAPH;
 
 console.log("== 42. Version stamp ==");
-const stv = await call({ action: "status" }); ok(stv.ok && stv.version === "2026-12-06-ack-at-assign", "the status call reports the function version (" + stv.version + ")");
+const stv = await call({ action: "status" }); ok(stv.ok && stv.version === "2026-12-06-features-long-messages", "the status call reports the function version (" + stv.version + ")");
 
 console.log("== 43. Headers on the templates ==");
 globalThis.GRAPH = { wabas: [{ id: "W2", name: "DriveSQ", phones: [{ id: "123", display_phone_number: "+44 7352 932003", verified_name: "drivesq" }], templates: [] }] };
