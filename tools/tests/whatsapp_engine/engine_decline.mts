@@ -109,7 +109,7 @@ reset({ autoMiles: 5 }); { const w = W("Auto Ava", "M13 9AA"); DB.waiting_list =
   const profRows = DB.student_profiles.filter((x) => x.name === "Auto Ava").length; await hook({ from: I1, p: "DECLINE:" + ref.id });
   ok(ref.is_cancelled && !DB.student_profiles.some((x) => x.id === ids.p) && DB.student_profiles.some((x) => x.id === "decoyp") && profRows === 2, "the profile made at assignment is gone, the older same-name profile stays");
   ok(DB.student_accounts.some((x) => x.id === "decoya") && !DB.student_requests.some((x) => x.id === ids.q) && DB.admin_messages.find((m) => m.id === ids.m).dismissed === true, "pre-existing account kept; request removed; in-app message dismissed");
-  ok(sent("dsq_student_reassign").length === 0, "student NOT told (they had not been told who their instructor was)");
+  ok(sent("dsq_student_reassign").length === 1, "student told another instructor will be in touch (they had been told who their instructor was)");
   ok(job.instructor_id !== "i1" && (job.tried || []).includes("i1") && ["assigned", "pending_accept"].includes(job.state) && DB.referrals.some((r) => r.student_name === "Auto Ava" && r.instructor_id !== "i1" && !r.is_cancelled), "next instructor now has the student (" + job.instructor_id + ", " + job.state + ")");
   ok(DB.waiting_list[0].status === "assigned" && /declined/.test(DB.waiting_list[0].notes), "waiting list updated and notes the decline");
 }

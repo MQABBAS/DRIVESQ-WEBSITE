@@ -18,7 +18,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 /* bump this whenever the function changes: the admin screen compares it and warns when the copy deployed in Supabase is out of date */
-const FN_VERSION = "2026-12-06-features-long-messages";
+const FN_VERSION = "2026-12-06-welcome-at-assign";
 const env = (k: string) => Deno.env.get(k) || "";
 const SUPABASE_URL = env("SUPABASE_URL") || "https://vwvbfqrlumvoabzkjxoa.supabase.co";
 const SERVICE_KEY = env("SUPABASE_SERVICE_ROLE_KEY") || env("SERVICE_ROLE_KEY");
@@ -703,11 +703,9 @@ async function assign(sb: any, cfg: any, b: any, c: any, agreed = false, via = "
     try { await reassignAfterDecline(sb, cfg, ref, c.name + " (could not be messaged on WhatsApp)"); msgs.push("instructor could not be messaged: the student was moved on to the next instructor"); return { referral_id: ref.id, msgs, moved: true }; }
     catch (e) { msgs.push("could not move the student on automatically: " + String((e && (e as any).message) || e)); }
   }
-  // The student is only told who their instructor is once the instructor has agreed:
-  //   - after an offer was accepted (agreed = true) the welcome goes now
-  //   - for a direct assignment it goes when the instructor taps Accept (see assignedReply)
-  if (agreed || direct) { const w = await welcomeStudent(sb, cfg, { id: ref.id, student_name: b.name, student_phone: b.phone, notes: ref.admin_notes }, c, b.id, noReply ? "assigned after no reply, the instructor has not answered yet" : ""); if (w) msgs.push(w); }   // an instructor who is sent students directly: the student hears who their instructor is now
-  else msgs.push("student welcome waits for the instructor to accept");
+  // The student is told who their instructor is the moment they are assigned (the original behaviour), without waiting for the instructor to tap Accept.
+  // welcomeStudent sends it once only (a marker in the notes stops a second one when the instructor accepts later).
+  { const w = await welcomeStudent(sb, cfg, { id: ref.id, student_name: b.name, student_phone: b.phone, notes: ref.admin_notes }, c, b.id, noReply ? "assigned after no reply, the instructor has not answered yet" : agreed ? "" : "assigned to " + c.name + ", who has not accepted yet"); if (w) msgs.push(w); }
   return { referral_id: ref.id, msgs };
 }
 
