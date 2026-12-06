@@ -15,7 +15,7 @@ await p.route('**/*',async r=>{const u=new URL(r.request().url()),m=r.request().
  if(u.pathname.startsWith('/rest/v1/')){const t=u.pathname.split('/')[3];const single=(r.request().headers()['accept']||'').includes('pgrst.object');
   if(m==='PATCH'){patches.push({t,body:JSON.parse(r.request().postData()||'{}')});if(t==='student_profiles'){const i=profs.findIndex(x=>x.id==='p1');if(i>=0)profs.splice(i,1)}return r.fulfill({status:200,contentType:'application/json',body:'[]'})}
   if(m==='DELETE'||m==='POST')return r.fulfill({status:204,body:''});
-  let rr=[];if(t==='student_profiles')rr=profs;if(t==='instructors')rr=[{id:'i1',full_name:'Dana',status:'approved',instructor_model:'referral'}];
+  let rr=[];if(t==='student_profiles'){rr=profs;const q=u.searchParams.get('id');if(q&&q.startsWith('eq.'))rr=profs.filter(x=>x.id===q.slice(3))}if(t==='instructors')rr=[{id:'i1',full_name:'Dana',status:'approved',instructor_model:'referral'}];
   return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(single?(rr[0]||null):rr)});}
  if(u.pathname.includes('/functions/')||u.pathname.includes('/auth/'))return r.fulfill({status:200,contentType:'application/json',body:'{}'});
  return u.hostname==='localhost'?r.continue():r.fulfill({status:200,body:''});});
