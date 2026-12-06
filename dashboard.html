@@ -1357,6 +1357,7 @@ button:focus:not(:focus-visible) { outline: none !important }
     </div>
     <!-- Student stats strip -->
     <div class="d-flex gap-2 mb-3 flex-wrap" id="studentStatsStrip"></div>
+    <div id="dsqFillSlot"></div>
     <div id="studentList" class="d-flex flex-column gap-2"></div>
   </div>
 
@@ -2762,7 +2763,7 @@ button:focus:not(:focus-visible) { outline: none !important }
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="/dsq-syllabus.js?v=20261205"></script>
 <script src="/dsq-block.js?v=20261122"></script>
-<script src="/dsq-cal.js?v=20261206"></script><script src="/dsq-tests.js?v=20261205"></script>
+<script src="/dsq-cal.js?v=20261206"></script><script src="/dsq-tests.js?v=20261205"></script><script src="/dsq-avail.js?v=20261206"></script>
 <script src="/dsq-notes.js?v=20261205"></script>
 <script src="/dsq-books.js?v=20261205"></script>
 <script src="/dsq-marks.js?v=20261126"></script>
@@ -3136,6 +3137,7 @@ function switchTab(t){
   if(t==='blocks'){_blkInit();try{DSQBlock.renderTab();}catch(e){}}
   if(t==='books'){try{DSQBooks.init({sb:sb,instr:instr,toast:showToast});DSQBooks.render('dsqBooksTab');}catch(e){console.warn('books',e);}}
   if(t==='tests'){_testsInit();try{DSQTests.renderTab('dsqTestsTab');}catch(e){}}
+  if(t==='students'){try{if(window.DSQAvail&&instr){DSQAvail.init({sb:sb,instr:instr,toast:showToast});DSQAvail.renderFiller('dsqFillSlot');}}catch(e){}}
   window.scrollTo({top:0,behavior:'instant'});
   // Push history state so back button works
   if(history.state?.tab!==t)history.pushState({tab:t},'',location.pathname+(t==='cal'?'':'#'+t));

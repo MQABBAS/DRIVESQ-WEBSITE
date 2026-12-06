@@ -192,7 +192,7 @@
   /* ---------- student portal: read-only card with countdown ---------- */
   function renderStudentCard(host, sb, accId) {
     var el = $(host); if (!el || !accId) return;
-    sb.from('student_tests').select('*').eq('student_account_id', accId).in('status', ['booked', 'passed']).order('test_date', { ascending: true }).then(function (r) {
+    loadData().then(function () { return sb.from('student_tests').select('*').eq('student_account_id', accId).in('status', ['booked', 'passed']).order('test_date', { ascending: true }); }).then(function (r) {
       if (r.error || !r.data || !r.data.length) { el.innerHTML = ''; return; }
       var t0 = today(), up = r.data.filter(function (t) { return t.status === 'booked' && t.test_date >= t0; }), pass = r.data.filter(function (t) { return t.status === 'passed'; }).pop();
       var next = up[0], html = ''; window.__dsqCardTest = next || null;
@@ -202,6 +202,7 @@
         html += '<div style="background:var(--dk2);border:1px solid rgba(96,165,250,.4);border-radius:14px;padding:14px;margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px"><div style="text-align:center;min-width:64px"><div style="font-family:\'Barlow Condensed\',\'Oswald\',sans-serif;font-size:2.2rem;font-weight:800;line-height:1;color:#60a5fa">' + (n === 0 ? 'TODAY' : n) + '</div><div style="font-size:.6rem;color:var(--txt4);text-transform:uppercase">' + (n === 0 ? '' : n === 1 ? 'day to go' : 'days to go') + '</div></div><div style="flex:1"><div style="font-weight:700;color:var(--txt);font-size:.9rem">' + E(TYPES[next.test_type] || 'Driving test') + '</div><div style="font-size:.78rem;color:var(--txt2)">📅 ' + E(when(next)) + '</div><div style="font-size:.78rem;color:var(--txt2)">📍 ' + (next.centre ? '<a href="' + mapsUrl(next.centre) + '" target="_blank" rel="noopener" style="color:#60a5fa">' + E(next.centre) + '</a>' : 'Centre to be confirmed') + (next.booking_ref ? ' · ref ' + E(next.booking_ref) : '') + '</div></div></div>' +
           '<div style="font-size:.72rem;color:var(--txt3);margin-top:8px;border-top:1px solid var(--bdr);padding-top:8px">Arrive 10 minutes early. Bring your photocard licence' + (next.test_type === 'theory' ? '.' : ' and your theory pass details. Check our <a href="/academy.html#/tools/revision/testday" style="color:#60a5fa">test day checklist</a>.') + '</div></div>';
       }
+      if (next && next.test_type !== 'theory') html = html.replace(/<\/div>$/, centreInfo(next.centre) + '</div>');
       if (next && window.DSQCal) html = html.replace(/<\/div>$/, '<div style="margin-top:8px"><button onclick="DSQCal.downloadTest(window.__dsqCardTest)" style="background:none;border:1px solid var(--bdr);color:var(--txt2);border-radius:8px;padding:6px 10px;font-size:.74rem;cursor:pointer">📅 Add to my calendar</button></div></div>');
       el.innerHTML = html;
     });
