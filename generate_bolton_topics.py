@@ -15,7 +15,8 @@ L, e, kpis, card, C, NAT, Y, SHORT, NEAR, COLS, lastwait, lab = B.L, B.e, B.kpis
 TODAY = "2026-12-06"
 F_AGE, F_AM, F_FIRST, F_WAIT = ("driving-test-pass-rate-by-age-bolton.html", "automatic-vs-manual-pass-rate-bolton.html",
                                 "first-time-pass-rate-bolton.html", "driving-test-waiting-times-bolton.html")
-NEW = [(F_AGE, "Pass rate by age in Bolton"), (F_AM, "Automatic vs manual pass rates in Bolton"), (F_FIRST, "First-time pass rate in Bolton"), (F_WAIT, "Bolton test waiting times planner")]
+F_MONTH, F_CANC, F_HARD = ("best-month-to-take-driving-test-bolton.html", "driving-test-cancelled-bolton.html", "is-bolton-driving-test-hard.html")
+NEW = [(F_MONTH, "Best month for a Bolton driving test"), (F_CANC, "Bolton driving test cancellations"), (F_HARD, "Is the Bolton driving test hard?"), (F_AGE, "Pass rate by age in Bolton"), (F_AM, "Automatic vs manual pass rates in Bolton"), (F_FIRST, "First-time pass rate in Bolton"), (F_WAIT, "Bolton test waiting times planner")]
 NOTE = "Official statistics on GOV.UK (Open Government Licence v3.0). Checked December 2026."
 
 
@@ -226,17 +227,134 @@ DSQCharts.line(document.getElementById('chW'),{label:'Median waits',min:0,digits
                         "bolton driving test waiting time, how long to wait for driving test bolton, when to book driving test bolton, bolton test centre cancellations, earliest driving test bolton", hero, secs, faqs, data, script, (0, 2, 5))
 
 
-PAGES = [by_age, auto_manual, first_time, waits]
+# ─────────────────────────── 5. best month ───────────────────────────
+def best_month():
+    ms = [m["mo"] for m in C["bolton"]["months"]]
+    ok = all([m["mo"] for m in C[k]["months"]] == ms for k in NEAR)
+    assert ok, "month labels differ between centres"
+    short = lambda m: m.split()[0][:3] + " " + m.split()[1][2:]
+    labs = [short(m) for m in ms]
+    bp = [m["p"] for m in C["bolton"]["months"]]; bn = [m["n"] for m in C["bolton"]["months"]]
+    comb = []
+    for i in range(len(ms)):
+        n = sum(C[k]["months"][i]["n"] for k in NEAR); comb.append(round(sum(C[k]["months"][i]["n"] * C[k]["months"][i]["p"] for k in NEAR) / n, 1))
+    bi, wi = bp.index(max(bp)), bp.index(min(bp))
+    spread = round(max(bp) - min(bp), 1); avg = round(sum(p * n for p, n in zip(bp, bn)) / sum(bn), 1)
+    above = sum(1 for p in bp if p > avg)
+    lo, hi = 38.0, 62.0
+    bg = lambda v: f"rgba(209,10,17,{0.08 + 0.62 * max(0, min(1, (v - lo) / (hi - lo))):.2f})"
+    head = "".join(f"<th>{l}</th>" for l in labs)
+    body = "".join(f'<tr{" style=" + chr(34) + "font-weight:700" + chr(34) if k == "bolton" else ""}><td>{e(SHORT[k])}</td>' + "".join(f'<td style="background:{bg(m["p"])};text-align:center;font-weight:600">{m["p"]}</td>' for m in C[k]["months"]) + "</tr>" for k in NEAR)
+    body += '<tr><td><b>All 7 combined</b></td>' + "".join(f'<td style="text-align:center;font-weight:800">{v}</td>' for v in comb) + "</tr>"
+    wx = C["bolton"]["cancel"]["weather"]
+    secs = [
+        kpis([(max(bp), 1, "%", f"Bolton's best month: {ms[bi]}"), (min(bp), 1, "%", f"Bolton's lowest month: {ms[wi]}"), (spread, 1, " pts", "gap between best and worst month"), (avg, 1, "%", "Bolton average, April 2025 – March 2026")]),
+        L.sec("chart", "Month by month", "Bolton driving test pass rate, April 2025 to March 2026", "Red: Bolton. Grey dashed: all seven centres around Bolton combined (weighted by tests).", card("chM")),
+        L.sec("table", "Every centre", "Monthly pass rate at the seven centres around Bolton", "Darker red = higher pass rate. Bolton is in bold. Each Bolton month is roughly 900 to 1,050 tests.",
+              f'<div class="sol-wrap reveal"><table class="sol-tbl"><thead><tr><th>Centre</th>{head}</tr></thead><tbody>{body}</tbody></table></div>', alt=True),
+        L.sec("meaning", "How much does it matter?", "Should you pick a month?", f"Bolton's best month beat its worst by {spread} points, and {above} of 12 months were above the {avg}% average. That is a visible wobble, but it is only one year of data and each month is about a thousand tests, so treat it as a guide, not a rule.",
+              L.cards([("bi-calendar-check", "Be ready, not seasonal", "A learner who is test-ready passes whichever month it is. Moving a test a month to chase a better average costs you more in waiting time than it can win."),
+                       ("bi-hourglass-split", "The wait is bigger than the wobble", f'Bolton\'s median wait is measured in weeks, not days. Use the <a href="{F_WAIT}">book-by planner</a> to work backwards from the date you need.'),
+                       ("bi-cloud-rain", "Weather", f"DVSA cancelled {wx} Bolton tests for weather in {Y}. Winter and storm weeks carry the risk of a rebook, so leave slack if your date is tight."),
+                       ("bi-bullseye", "Mock tests decide", "We run mock tests on the real routes around the centre and keep or move your date based on how they go.")]) +
+              f'<p class="mt-3">More Bolton data: <a href="{B.F_TC}">Bolton test centre</a> · <a href="{F_FIRST}">first-time pass rate</a> · <a href="{F_CANC}">cancellations</a></p>'),
+        B.photos((3, 4, 6), "Recent DriveSQ passes"), more(F_MONTH), B.sources(("dvsa",), NOTE)]
+    faqs = [("What is the best month to take a driving test in Bolton?", f"On DVSA data for April 2025 to March 2026 the highest Bolton month was {ms[bi]} at {max(bp)}% and the lowest was {ms[wi]} at {min(bp)}%. One year of data is thin, so readiness matters more than the month."),
+            ("Is the Bolton driving test easier in summer?", f"Bolton's monthly pass rates ranged from {min(bp)}% to {max(bp)}% over the year. The gap exists but it is small compared with the effect of being test-ready."),
+            ("How many tests does Bolton do each month?", f"Between {min(bn):,} and {max(bn):,} car tests a month, {sum(bn):,} in total for April 2025 to March 2026."),
+            ("Does bad weather cancel driving tests in Bolton?", f"Yes. DVSA cancelled {wx} Bolton tests for weather in {Y}. You can rebook free of charge, though weather cancellations are not eligible for expenses.")]
+    data = {"labels": labs, "bolton": bp, "comb": comb}
+    script = """DSQCharts.line(document.getElementById('chM'),{label:'Pass rate by month',unit:'%',digits:1,min:40,series:[{name:'Bolton',color:'#d10a11',pts:D.labels.map(function(l,i){return[l,D.bolton[i]];})},{name:'All 7 centres',color:'#6b7280',dash:1,pts:D.labels.map(function(l,i){return[l,D.comb[i]];})}]});"""
+    hero = L.hero("Official DVSA data · Bolton", '<span class="w">Best Month</span> <span class="w w--red">To Test</span> <span class="w">In Bolton.</span>', "twelve months of real Bolton pass rates, and what they do and do not tell you",
+                  [("bi-calendar3", "12 months of data"), ("bi-bar-chart", "7 centres compared"), ("bi-shield-check", "DVSA 2025-26")], [("red", "#chart", "bi-graph-up", "See the months"), ("ghost", "#book", "bi-calendar-check-fill", "Book lessons")])
+    desc = f"Which month has the best driving test pass rate in Bolton? DVSA data April 2025 to March 2026: {max(bp)}% in {ms[bi]} down to {min(bp)}% in {ms[wi]}."
+    return F_MONTH, page(F_MONTH, "Best month", "Best Month for a Bolton Driving Test (DVSA) | DriveSQ", desc,
+                         "best month to take driving test bolton, is driving test easier in summer, bolton driving test pass rate by month, when to take driving test bolton", hero, secs, faqs, data, script, (3, 4, 6))
+
+
+# ─────────────────────────── 6. cancellations ───────────────────────────
+def cancellations():
+    cur = {k: C[k]["cancel"] for k in NEAR}; tests = {k: C[k]["years"][Y]["n"] for k in NEAR}
+    pk = {k: round(1000 * cur[k]["total"] / tests[k], 1) for k in NEAR}
+    gb = NAT["cancel"]; gbpk = round(1000 * gb["total"] / NAT["years"][Y]["n"], 1)
+    b = cur["bolton"]; order = sorted(NEAR, key=lambda k: pk[k]); rk = order.index("bolton") + 1
+    rows = "".join(f'<tr{" style=" + chr(34) + "font-weight:700;background:rgba(209,10,17,.06)" + chr(34) if k == "bolton" else ""}><td>{e(SHORT[k])}</td><td>{cur[k]["total"]:,}</td><td><b>{pk[k]}</b></td><td>{cur[k]["leave"]:,}</td><td>{cur[k]["weather"]:,}</td><td>{cur[k]["medical"]:,}</td></tr>' for k in order)
+    rows += f'<tr><td><b>Great Britain</b></td><td>{gb["total"]:,}</td><td>{gbpk}</td><td>{gb["leave"]:,}</td><td>{gb["weather"]:,}</td><td>{gb["medical"]:,}</td></tr>'
+    top = max(("leave", "weather", "medical"), key=lambda r: b[r])
+    secs = [
+        kpis([(b["total"], 0, "", f"tests DVSA cancelled at Bolton, {Y}"), (pk["bolton"], 1, "", "cancellations per 1,000 Bolton tests"), (gbpk, 1, "", "per 1,000 across Great Britain"), (rk, 0, f" of {len(NEAR)}", "Bolton's rank, fewest cancellations nearby")]),
+        L.sec("chart", "Compared", "DVSA cancellations per 1,000 tests at the centres around Bolton", f"{Y}. Lower is better. Red: Bolton.", card("chC")),
+        L.sec("table", "By reason", "Why DVSA cancelled the tests", "DVSA records three reasons: leave, weather and medical. Sorted fewest to most cancellations per 1,000 tests.",
+              f'<div class="sol-wrap reveal"><table class="sol-tbl"><thead><tr><th>Centre</th><th>Cancelled</th><th>Per 1,000 tests</th><th>Leave</th><th>Weather</th><th>Medical</th></tr></thead><tbody>{rows}</tbody></table></div>', alt=True),
+        L.sec("rights", "If it happens to you", "What to do if DVSA cancels your Bolton test", "",
+              L.cards([("bi-arrow-repeat", "Rebook free", "DVSA offers a new date at no charge. Check GOV.UK for the earliest slots at Bolton and the nearby centres."),
+                       ("bi-cash-coin", "Claim expenses", "Cancelled with less than 3 full working days' notice? You can claim costs such as up to 2 hours of lessons. Weather and poor light are not covered."),
+                       ("bi-telephone", "Tell your instructor", "We move your lesson plan around the new date so you do not lose practice or pay for a slot you cannot use."),
+                       ("bi-clipboard-check", "Keep your documents", "Keep your booking confirmation and cancellation message; you need them for an expenses claim.")]) +
+              f'<p class="mt-3">More Bolton data: <a href="{B.F_TC}">Bolton test centre</a> · <a href="{F_WAIT}">waiting times planner</a> · <a href="{F_MONTH}">best month</a></p>'),
+        B.rules_sec(alt=True), B.photos((0, 2, 5), "Recent DriveSQ passes"), more(F_CANC), B.sources(("dvsa", "cancel", "rules"), NOTE)]
+    faqs = [("How many driving tests does DVSA cancel at Bolton?", f"DVSA cancelled {b['total']} Bolton tests in {Y} ({pk['bolton']} per 1,000 tests): {b['leave']} for leave, {b['weather']} for weather and {b['medical']} for medical reasons."),
+            ("Is Bolton cancelled more than nearby test centres?", f"Bolton had the {['fewest','2nd fewest','3rd fewest','4th fewest','5th fewest','6th fewest','most'][rk-1]} DVSA cancellations per 1,000 tests of the seven centres around Bolton ({pk['bolton']} vs {gbpk} across Great Britain)."),
+            ("Can I claim if DVSA cancels my driving test?", "Yes, if DVSA cancels with less than 3 full working days' notice you can claim costs such as up to 2 hours of lessons. Not for weather or poor light."),
+            ("Will I pay again if my test is cancelled?", "No. DVSA rebooks you at no extra charge.")]
+    data = {"names": SHORT, "pk": pk, "order": order}
+    script = """DSQCharts.bars(document.getElementById('chC'),D.order.map(function(k){return{label:D.names[k],value:D.pk[k],hi:k==='bolton'};}),{unit:'',max:Math.ceil(Math.max.apply(null,D.order.map(function(k){return D.pk[k];}))/10)*10});"""
+    hero = L.hero("Official DVSA data · Bolton", '<span class="w">Bolton</span> <span class="w w--red">Test</span> <span class="w">Cancellations.</span>', "how often DVSA cancels, why, and what you can claim",
+                  [("bi-x-circle", f"{b['total']} cancelled in {Y}"), ("bi-cash-coin", "Claim expenses"), ("bi-bar-chart", "7 centres compared")], [("red", "#chart", "bi-bar-chart", "See the comparison"), ("ghost", "#book", "bi-calendar-check-fill", "Book lessons")])
+    desc = f"DVSA cancelled {b['total']} Bolton driving tests in {Y} ({pk['bolton']} per 1,000). Compare nearby centres, see why, and how to claim expenses."
+    return F_CANC, page(F_CANC, "Cancellations", "Bolton Driving Test Cancelled? DVSA Data & Rights | DriveSQ", desc,
+                        "driving test cancelled bolton, dvsa cancelled my test, bolton test cancellations, claim expenses cancelled driving test, bolton driving test cancellation rate", hero, secs, faqs, data, script, (0, 2, 5))
+
+
+# ─────────────────────────── 7. is Bolton hard ───────────────────────────
+def is_hard():
+    allk = list(C); cur = {k: C[k]["years"][Y] for k in allk if Y in C[k]["years"]}
+    rank = sorted(cur, key=lambda k: -cur[k]["p"]); pos = rank.index("bolton") + 1
+    gb = NAT["years"][Y]["p"]; bp = cur["bolton"]["p"]; diff = round(bp - gb, 1)
+    years = [y for y in sorted(C["bolton"]["years"]) if y >= "2013-14" and y in NAT["years"]]
+    bs = [C["bolton"]["years"][y]["p"] for y in years]; gs = [NAT["years"][y]["p"] for y in years]
+    above = sum(1 for a, c in zip(bs, gs) if a > c)
+    nm = lambda k: SHORT.get(k) or C[k]["name"].split(" (")[0]
+    rows = "".join(f'<tr{" style=" + chr(34) + "font-weight:700;background:rgba(209,10,17,.06)" + chr(34) if k == "bolton" else ""}><td>{i + 1}</td><td>{e(nm(k))}</td><td><b>{cur[k]["p"]}%</b></td><td>{cur[k]["n"]:,}</td><td>{cur[k]["p"] - gb:+.1f}</td></tr>' for i, k in enumerate(rank))
+    verdict = "easier than average" if diff > 0.5 else ("harder than average" if diff < -0.5 else "about average")
+    bi, wi = bs.index(max(bs)), bs.index(min(bs))
+    secs = [
+        kpis([(bp, 1, "%", f"Bolton pass rate, {Y}"), (gb, 1, "%", "Great Britain"), (pos, 0, f" of {len(rank)}", "Bolton's rank among Greater Manchester centres"), (above, 0, f" of {len(years)}", "years Bolton beat the national rate")]),
+        L.sec("rank", "Ranked", f"All {len(rank)} Greater Manchester area centres by pass rate ({Y})", "DVSA car test data, April 2025 – March 2026. Difference is in points against the Great Britain rate.",
+              f'<div class="sol-wrap reveal"><table class="sol-tbl"><thead><tr><th>#</th><th>Centre</th><th>Pass rate</th><th>Tests</th><th>vs GB (pts)</th></tr></thead><tbody>{rows}</tbody></table></div>'),
+        L.sec("trend", "Over time", "Bolton against Great Britain, 13 years", f"Red: Bolton. Black dashed: Great Britain. Bolton's best year was {lab(years[bi])} ({max(bs)}%) and lowest {lab(years[wi])} ({min(bs)}%).", card("chH"), alt=True),
+        L.sec("truth", "So, is it hard?", f"By the numbers Bolton is {verdict}", f"{bp}% against {gb}% nationally ({diff:+.1f} points).",
+              L.cards([("bi-signpost-split", "Roads are the test", f'Bolton mixes town-centre traffic, dual carriageways and hills. See the <a href="bolton-driving-test-routes-guide.html">test routes guide</a> and practise them in lessons.'),
+                       ("bi-people", "Who takes the test", f'Pass rates differ a lot by age and by automatic or manual. See <a href="{F_AGE}">pass rate by age</a> and <a href="{F_AM}">automatic vs manual</a>.'),
+                       ("bi-arrow-repeat", "Retakes", f'About half of Bolton\'s tests are retakes. See <a href="{F_FIRST}">first-time pass rate</a>.'),
+                       ("bi-patch-check", "What fixes it", "Lessons on the actual routes, mock tests with a debrief, and booking when ready rather than when a date appears.")]) +
+              f'<p class="mt-3">More Bolton data: <a href="{B.F_TC}">Bolton test centre</a> · <a href="{F_MONTH}">best month</a> · <a href="{F_CANC}">cancellations</a></p>'),
+        B.photos((1, 7, 8), "Recent DriveSQ passes"), more(F_HARD), B.sources(("dvsa",), NOTE)]
+    faqs = [("Is the Bolton driving test hard?", f"By DVSA data it is {verdict}: {bp}% passed in {Y} against {gb}% across Great Britain ({diff:+.1f} points)."),
+            ("Where does Bolton rank for pass rate in Greater Manchester?", f"{pos} of {len(rank)} Greater Manchester area centres in {Y}. The highest was {nm(rank[0])} at {cur[rank[0]]['p']}%."),
+            ("Has the Bolton pass rate changed over time?", f"It has ranged from {min(bs)}% ({lab(years[wi])}) to {max(bs)}% ({lab(years[bi])}) since {lab(years[0])}, and was above the national rate in {above} of {len(years)} years."),
+            ("What is the easiest test centre near Bolton?", "The pass rate says more about who takes the test than the roads. See the centres compared for the full picture.")]
+    data = {"labels": [lab(y) for y in years], "b": bs, "g": gs}
+    script = """DSQCharts.line(document.getElementById('chH'),{label:'Pass rate',unit:'%',digits:1,min:40,series:[{name:'Bolton',color:'#d10a11',pts:D.labels.map(function(l,i){return[l,D.b[i]];})},{name:'Great Britain',color:'#111',dash:1,pts:D.labels.map(function(l,i){return[l,D.g[i]];})}]});"""
+    hero = L.hero("Official DVSA data · Bolton", '<span class="w">Is The Bolton</span> <span class="w w--red">Test</span> <span class="w">Hard?</span>', "ranked against every Greater Manchester centre and the national rate",
+                  [("bi-trophy", f"{pos} of {len(rank)} in Greater Manchester"), ("bi-graph-up", "13-year trend"), ("bi-shield-check", "DVSA 2025-26")], [("red", "#rank", "bi-trophy", "See the ranking"), ("ghost", "#book", "bi-calendar-check-fill", "Book lessons")])
+    desc = f"Is the Bolton driving test hard? DVSA {Y}: {bp}% pass rate vs {gb}% nationally, {pos} of {len(rank)} Greater Manchester centres."
+    return F_HARD, page(F_HARD, "Is Bolton hard", "Is the Bolton Driving Test Hard? DVSA Pass Rate | DriveSQ", desc,
+                        "is bolton driving test hard, bolton driving test pass rate, easiest test centre greater manchester, bolton test centre difficulty", hero, secs, faqs, data, script, (1, 7, 8))
+
+
+PAGES = [by_age, auto_manual, first_time, waits, best_month, cancellations, is_hard]
 
 
 def link_existing():
     """add the four new pages next to the 'Bolton test centre data' chip on the pages that already carry it"""
     chip = '<a href="bolton-driving-test-centre-pass-rate-wait-time.html">Bolton test centre data</a>'
-    add = "".join(f'<a href="{f}">{e(t)}</a>' for f, t in NEW); n = 0
+    n = 0
     for fn in sorted(os.listdir(HERE)):
         if not fn.endswith(".html") or fn in dict(NEW): continue
         p = os.path.join(HERE, fn); h = open(p, encoding="utf-8").read()
-        if chip in h and F_AGE not in h: open(p, "w", encoding="utf-8").write(h.replace(chip, chip + add, 1)); n += 1
+        add = "".join(f'<a href="{f}">{e(t)}</a>' for f, t in NEW if f not in h)
+        if chip in h and add: open(p, "w", encoding="utf-8").write(h.replace(chip, chip + add, 1)); n += 1
     return n
 
 
