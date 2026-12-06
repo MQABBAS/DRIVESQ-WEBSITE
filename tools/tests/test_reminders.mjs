@@ -1,0 +1,41 @@
+// Driving-test reminders: who is reminded, when, and what it says. Pure logic, nothing is sent.
+import { readFileSync, writeFileSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { stripTypeScriptTypes } from "node:module";
+let fails = 0;
+const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++; };
+const src = readFileSync(new URL("../../supabase/functions/lesson-reminders/index.ts", import.meta.url), "utf8");
+const dir = mkdtempSync(join(tmpdir(), "trem-"));
+const plan = src.slice(src.indexOf("// ---- PLAN-BEGIN"), src.indexOf("// ---- PLAN-END")), tplan = src.slice(src.indexOf("// ---- TESTPLAN-BEGIN"), src.indexOf("// ---- TESTPLAN-END"));
+writeFileSync(join(dir, "p.mts"), stripTypeScriptTypes('const TZ = "Europe/London";\n' + plan + "\n" + tplan + "\nexport { planTestReminders };"));
+const { planTestReminders } = await import(join(dir, "p.mts"));
+const T = (o = {}) => ({ id: "t1", instructor_id: "i1", student_account_id: "s1", student_name: "Ben Keenan", test_type: "practical", test_date: "2026-12-10", test_time: "09:40", centre: "Sale", status: "booked", ...o });
+const at = (iso) => new Date(iso);
+const run = (now, tests, sent = []) => planTestReminders(at(now), tests, sent);
+// winter: UK = UTC
+let r = run("2026-12-03T10:00:00Z", [T()]);
+ok(r.length === 2 && r.some((x) => x.who === "student" && x.to === "s1" && /1 week/.test(x.title)) && r.some((x) => x.who === "instructor" && x.to === "i1" && /Ben Keenan/.test(x.body)), "7 days before: the student and the instructor are both reminded");
+ok(/Thursday 10 December at 09:40, Sale/.test(r[0].body.replace("Thursday, ", "Thursday ").replace("10 December", "10 December")) || /10 December at 09:40, Sale/.test(r[0].body), "the reminder says the day, time and centre");
+ok(run("2026-12-03T08:00:00Z", [T()]).length === 0, "nothing before 09:00");
+ok(run("2026-12-03T21:00:00Z", [T()]).length === 0, "nothing in the evening for the 7-day reminder");
+ok(run("2026-12-04T10:00:00Z", [T()]).length === 0, "6 days before: nothing");
+ok(run("2026-12-08T10:00:00Z", [T()]).length === 2 && /2 days/.test(run("2026-12-08T10:00:00Z", [T()])[0].title), "2 days before");
+ok(run("2026-12-09T18:30:00Z", [T()]).length === 2 && /tomorrow/.test(run("2026-12-09T18:30:00Z", [T()])[0].title), "the evening before");
+ok(run("2026-12-09T12:00:00Z", [T()]).length === 0, "the day before at lunchtime: not yet");
+ok(run("2026-12-10T06:45:00Z", [T()]).length === 2 && /Good luck/.test(run("2026-12-10T06:45:00Z", [T()])[0].title), "the morning of the test");
+ok(run("2026-12-10T08:45:00Z", [T()]).length === 0, "less than an hour before the test: too late for the morning message");
+ok(run("2026-12-10T06:00:00Z", [T()]).length === 0, "nothing before 06:30");
+ok(run("2026-12-10T08:00:00Z", [T({ test_time: null })]).length === 2, "a test with no time still gets its morning message (until 09:30)");
+const sent = [{ test_id: "t1", who: "student", reminder_key: "t7d:2026-12-10 09:40" }];
+r = run("2026-12-03T10:00:00Z", [T()], sent);
+ok(r.length === 1 && r[0].who === "instructor", "a reminder already sent to the student is not sent again (the instructor's still goes)");
+ok(run("2026-12-03T10:00:00Z", [T()], [...sent, { test_id: "t1", who: "instructor", reminder_key: "t7d:2026-12-10 09:40" }]).length === 0, "nothing is ever sent twice");
+ok(run("2026-12-03T10:00:00Z", [T({ test_date: "2026-12-10", test_time: "11:00" })], sent).length === 2, "if the test is moved to a new time it is reminded again");
+ok(run("2026-12-03T10:00:00Z", [T({ status: "cancelled" })]).length === 0 && run("2026-12-03T10:00:00Z", [T({ status: "passed" })]).length === 0, "cancelled or finished tests are never reminded");
+ok(run("2026-12-03T10:00:00Z", [T({ student_account_id: null })]).length === 1, "a student with no portal account: only the instructor is reminded");
+r = run("2026-12-03T10:00:00Z", [T({ test_type: "theory" })]); ok(/theory test/.test(r[0].title), "a theory test says so");
+// summer: UK is UTC+1, so 08:30 UTC is 09:30 UK
+ok(run("2026-06-02T07:30:00Z", [T({ test_date: "2026-06-09" })]).length === 0 && run("2026-06-02T08:30:00Z", [T({ test_date: "2026-06-09" })]).length === 2, "British Summer Time is handled (09:00 UK = 08:00 UTC)");
+ok(r.every((x) => x.title.length <= 80 && x.body.length <= 240), "every message fits send-push's length limits");
+process.exit(fails ? 1 : 0);

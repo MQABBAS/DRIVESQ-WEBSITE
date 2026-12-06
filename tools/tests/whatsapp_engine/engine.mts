@@ -44,11 +44,11 @@ ok(r.results[0].instructor === "Dawood Khan" && /everyone close by is over a lim
 console.log("== 5. Real run, then the follow-up flow ==");
 DB.referrals = []; DB.waiting_list = [W("Near Nora", "M13 9AA"), W("Female Fay", "M14 0AA", "👩 FEMALE INSTRUCTOR REQUESTED")];
 r = await call({ action: "auto_assign", cron: true }); ok(r.summary.assigned === 2, "2 assigned: " + JSON.stringify(r.summary));
-ok(sent("dsq_new_student").length === 2 && sent("dsq_student_welcome_2").length === 0, "instructors messaged, students NOT welcomed yet");
+ok(sent("dsq_new_student").length === 2 && sent("dsq_student_welcome_2").length === 2, "instructors messaged AND students told who their instructor is straight away");
 const nn = DB.referrals.find((x) => x.student_name === "Near Nora"), ff = DB.referrals.find((x) => x.student_name === "Female Fay");
 let fNN = DB.student_followups.find((f) => f.referral_id === String(nn.id)); ok(fNN.state === "waiting_accept", "follow-up waits for the instructor to accept");
 await hook({ from: "447700900001", p: "ACCEPT:" + nn.id }); fNN = DB.student_followups.find((f) => f.referral_id === String(nn.id));
-ok(fNN.state === "waiting_student" && sent("dsq_student_welcome_2").length === 1, "after Accept: student welcomed + 3-day clock started");
+ok(fNN.state === "waiting_student" && sent("dsq_student_welcome_2").length === 2, "after Accept: no second welcome, 3-day clock started");
 ok(Math.abs(new Date(fNN.next_due).getTime() - (Date.now() + 3 * 864e5)) < 5000, "first check-in is 3 days after accept");
 CALLS.length = 0; await call({ action: "auto_assign", cron: true }); ok(sent("dsq_student_checkin").length === 0, "nothing is sent before the 3 days are up");
 fNN.next_due = new Date(Date.now() - 1000).toISOString(); await call({ action: "auto_assign", cron: true });
@@ -1144,7 +1144,7 @@ globalThis.GRAPH.wabas = [globalThis.GRAPH.wabas[0]]; dg = await call({ action: 
 delete globalThis.GRAPH;
 
 console.log("== 42. Version stamp ==");
-const stv = await call({ action: "status" }); ok(stv.ok && stv.version === "2026-12-03-balance-rules", "the status call reports the function version (" + stv.version + ")");
+const stv = await call({ action: "status" }); ok(stv.ok && stv.version === "2026-12-06-welcome-at-assign", "the status call reports the function version (" + stv.version + ")");
 
 console.log("== 43. Headers on the templates ==");
 globalThis.GRAPH = { wabas: [{ id: "W2", name: "DriveSQ", phones: [{ id: "123", display_phone_number: "+44 7352 932003", verified_name: "drivesq" }], templates: [] }] };
