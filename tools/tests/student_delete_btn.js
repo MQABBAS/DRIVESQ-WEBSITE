@@ -26,7 +26,7 @@ const o=await p.evaluate(()=>{const c=[...document.querySelectorAll('.student-ca
 ok(o.cards===2&&o.btns===2,'every student card has a delete button ('+o.btns+' of '+o.cards+')');
 ok(o.atEnd&&o.size[0]>=36&&o.size[1]>=36,'the button is at the very end of the name row and large enough to tap ('+o.size+', '+o.aria+')');
 await p.screenshot({path:SHOT+'students-delete.png'});
-await p.click('.student-card-v2 .sc-del');await p.waitForTimeout(4000);
+await p.click('.student-card-v2 .sc-del');await p.waitForTimeout(1500);
 ok(dialogs.length===1&&/Permanently delete Alex Taylor/.test(dialogs[0]),'tapping it asks for confirmation naming the student');
 ok(patches.some(x=>x.t==='student_profiles'&&x.body.status==='deleted_by_instructor'),'after confirming, the student is deleted the usual way');
 ok(await p.evaluate(()=>document.querySelectorAll('.student-card-v2').length===1&&!/Alex Taylor/.test(document.getElementById('studentList').innerText)),'and disappears from the list straight away');
