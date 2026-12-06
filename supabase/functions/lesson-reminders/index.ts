@@ -119,6 +119,35 @@ function planReminders(now: Date, lessons: Lesson[], sent: Sent[]): Plan[] {
 }
 // ---- PLAN-END --------------------------------------------------------------------------------------------------
 
+// ---- TESTPLAN-BEGIN (pure logic: which driving-test reminders are due right now; tested in tools/tests/test_reminders.mjs) ----
+type TestRow = { id: string; instructor_id?: string | null; student_account_id?: string | null; student_name?: string | null; test_type?: string | null; test_date: string; test_time?: string | null; centre?: string | null; status?: string | null };
+type TestPlan = { test_id: string; to: string; who: "student" | "instructor"; key: string; title: string; body: string; url: string; tab?: string; tag: string; ttlMin: number };
+function dayDiff(a: string, b: string): number { return Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 86400000); }
+function niceDate(d: string): string { return new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(d + "T12:00:00Z")); }
+// 7 days before (09:00-20:00), 2 days before (09:00-20:00), the evening before (18:00-21:00), the morning itself (06:30 until an hour before the test, or until 09:30 when there is no time)
+function planTestReminders(now: Date, tests: TestRow[], sent: { test_id: string; who: string; reminder_key: string }[]): TestPlan[] {
+  const today = londonDate(now), mins = londonMinutesOfDay(now), out: TestPlan[] = [];
+  if (mins < 6 * 60 + 30 || mins >= 22 * 60 + 30) return out;
+  const done = new Set(sent.map((x) => x.test_id + "|" + x.who + "|" + x.reminder_key));
+  for (const t of tests) {
+    if (!t || !t.test_date || (t.status && t.status !== "booked")) continue;
+    const d = dayDiff(today, t.test_date), time = t.test_time ? String(t.test_time).slice(0, 5) : "", type = t.test_type === "theory" ? "theory test" : "driving test";
+    let kind = "", title = "", sBody = "", iBody = "";
+    const when = niceDate(t.test_date) + (time ? " at " + time : "") + (t.centre ? ", " + t.centre : "");
+    const nm = (t.student_name || "Your student");
+    if (d === 7 && mins >= 9 * 60 && mins < 20 * 60) { kind = "t7d"; title = "Your " + type + " is in 1 week"; sBody = when + ". Keep practising and ask your instructor what to work on."; iBody = nm + "'s " + type + " is in 1 week: " + when + "."; }
+    else if (d === 2 && mins >= 9 * 60 && mins < 20 * 60) { kind = "t2d"; title = "Your " + type + " is in 2 days"; sBody = when + ". Check your ID, glasses if you need them, and your route plan."; iBody = nm + "'s " + type + " is in 2 days: " + when + "."; }
+    else if (d === 1 && mins >= 18 * 60 && mins < 21 * 60) { kind = "t1d"; title = "Your " + type + " is tomorrow"; sBody = when + ". Get an early night. Bring your provisional licence" + (t.test_type === "theory" ? " and your booking confirmation." : " and your theory pass certificate."); iBody = nm + "'s " + type + " is tomorrow: " + when + "."; }
+    else if (d === 0) { const testMin = time ? Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)) : 0, until = time ? testMin - 60 : 9 * 60 + 30; if (mins < until) { kind = "t0d"; title = "Good luck today!"; sBody = "Your " + type + (time ? " is at " + time : " is today") + (t.centre ? ", " + t.centre : "") + ". Stay calm, take your time, and drive the way you have practised."; iBody = nm + "'s " + type + " is today" + (time ? " at " + time : "") + (t.centre ? ", " + t.centre : "") + "."; } }
+    if (!kind) continue;
+    const key = kind + ":" + t.test_date + " " + time, ttl = 12 * 60;
+    if (t.student_account_id && !done.has(t.id + "|student|" + key)) out.push({ test_id: t.id, to: t.student_account_id, who: "student", key, title, body: sBody, url: "/student.html", tag: "test-" + t.id, ttlMin: ttl });
+    if (t.instructor_id && !done.has(t.id + "|instructor|" + key)) out.push({ test_id: t.id, to: t.instructor_id, who: "instructor", key, title: "Test reminder", body: iBody, url: "/dashboard.html", tab: "tests", tag: "test-" + t.id, ttlMin: ttl });
+  }
+  return out;
+}
+// ---- TESTPLAN-END ------------------------------------------------------------------------------------------------
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -148,7 +177,18 @@ serve(async (req) => {
       }
     } catch (_) { /* ignore */ }
     const plans = planReminders(now, lessons || [], sent);
-    if (dry) return json({ ok: true, dry_run: true, checked: (lessons || []).length, would_send: plans.map((p) => ({ lesson_id: p.lesson_id, instructor_id: p.instructor_id, to: p.to, who: p.who, type: p.type, title: p.title, body: p.body })) });
+    // driving-test reminders due now (needs the student_tests and test_reminders tables; if they do not exist yet this is simply skipped)
+    let tp: TestPlan[] = [], testsOk = false;
+    try {
+      const upTo = londonDate(new Date(now.getTime() + 8 * 86400000));
+      const tr = await sb.from("student_tests").select("id,instructor_id,student_account_id,student_name,test_type,test_date,test_time,centre,status").eq("status", "booked").gte("test_date", today).lte("test_date", upTo);
+      if (!tr.error && (tr.data || []).length) {
+        const sr = await sb.from("test_reminders").select("test_id,who,reminder_key").in("test_id", (tr.data || []).map((x: any) => x.id));
+        testsOk = !sr.error;
+        tp = planTestReminders(now, tr.data as any[], sr.error ? [] : (sr.data || []) as any[]);
+      }
+    } catch (e: any) { console.warn("test reminders skipped:", e && e.message); }
+    if (dry) return json({ ok: true, dry_run: true, checked: (lessons || []).length, would_send: plans.map((p) => ({ lesson_id: p.lesson_id, instructor_id: p.instructor_id, to: p.to, who: p.who, type: p.type, title: p.title, body: p.body })), test_reminders: tp.map((p) => ({ test_id: p.test_id, who: p.who, key: p.key, title: p.title, body: p.body })) });
 
     let delivered = 0;
     for (const p of plans) {
@@ -165,7 +205,17 @@ serve(async (req) => {
         if (out && out.ok) delivered++;
       } catch (e: any) { console.warn("send-push failed:", e && e.message); }
     }
-    return json({ ok: true, checked: (lessons || []).length, planned: plans.length, delivered });
+    // driving-test reminders: sent after the lesson reminders (plan made above)
+    let testDelivered = 0;
+    if (testsOk) for (const p of tp) {
+      const ins = await sb.from("test_reminders").insert([{ test_id: p.test_id, who: p.who, reminder_key: p.key, sent_at: new Date().toISOString() }]);
+      if (ins.error) continue;   // record first: never alert twice
+      try {
+        const res = await fetch(SUPABASE_URL + "/functions/v1/send-push", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + SUPABASE_SERVICE_KEY }, body: JSON.stringify({ instructor_id: p.to, title: p.title, body: p.body, url: p.url, tab: p.tab, tag: p.tag, ttl: p.ttlMin * 60 }) });
+        const out = await res.json().catch(() => ({})); if (out && out.ok) testDelivered++;
+      } catch (e: any) { console.warn("test reminder push failed:", e && e.message); }
+    }
+    return json({ ok: true, checked: (lessons || []).length, planned: plans.length, delivered, test_reminders: { planned: tp.length, delivered: testDelivered } });
   } catch (e: any) {
     return json({ ok: false, error: String(e && e.message || e) }, 500);
   }
