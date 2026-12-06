@@ -16,7 +16,9 @@ TODAY = "2026-12-06"
 F_AGE, F_AM, F_FIRST, F_WAIT = ("driving-test-pass-rate-by-age-bolton.html", "automatic-vs-manual-pass-rate-bolton.html",
                                 "first-time-pass-rate-bolton.html", "driving-test-waiting-times-bolton.html")
 F_MONTH, F_CANC, F_HARD = ("best-month-to-take-driving-test-bolton.html", "driving-test-cancelled-bolton.html", "is-bolton-driving-test-hard.html")
-NEW = [(F_MONTH, "Best month for a Bolton driving test"), (F_CANC, "Bolton driving test cancellations"), (F_HARD, "Is the Bolton driving test hard?"), (F_AGE, "Pass rate by age in Bolton"), (F_AM, "Automatic vs manual pass rates in Bolton"), (F_FIRST, "First-time pass rate in Bolton"), (F_WAIT, "Bolton test waiting times planner")]
+F_GEN, F_HUB = "male-vs-female-driving-test-pass-rate-bolton.html", "bolton-vs-nearby-driving-test-centres.html"
+RIV = [k for k in NEAR if k != "bolton"]; F_VS = {k: f"bolton-vs-{k}-driving-test.html" for k in RIV}
+NEW = [(F_HUB, "Bolton vs nearby test centres"), (F_GEN, "Male vs female pass rate in Bolton"), (F_MONTH, "Best month for a Bolton driving test"), (F_CANC, "Bolton driving test cancellations"), (F_HARD, "Is the Bolton driving test hard?"), (F_AGE, "Pass rate by age in Bolton"), (F_AM, "Automatic vs manual pass rates in Bolton"), (F_FIRST, "First-time pass rate in Bolton"), (F_WAIT, "Bolton test waiting times planner")]
 NOTE = "Official statistics on GOV.UK (Open Government Licence v3.0). Checked December 2026."
 
 
@@ -343,7 +345,110 @@ def is_hard():
                         "is bolton driving test hard, bolton driving test pass rate, easiest test centre greater manchester, bolton test centre difficulty", hero, secs, faqs, data, script, (1, 7, 8))
 
 
-PAGES = [by_age, auto_manual, first_time, waits, best_month, cancellations, is_hard]
+# ─────────────────────────── 8. male vs female ───────────────────────────
+def gender():
+    cur = {k: C[k]["years"][Y] for k in NEAR}; b = cur["bolton"]
+    gap = {k: round(cur[k]["m"] - cur[k]["f"], 1) for k in NEAR}
+    gb = NAT["years"][Y]; gbgap = round(gb["m"] - gb["f"], 1)
+    years = [y for y in sorted(C["bolton"]["years"]) if y >= "2013-14" and C["bolton"]["years"][y].get("m") is not None and C["bolton"]["years"][y].get("f") is not None]
+    ms = [C["bolton"]["years"][y]["m"] for y in years]; fs = [C["bolton"]["years"][y]["f"] for y in years]
+    order = sorted(NEAR, key=lambda k: gap[k]); mshare = round(100 * b["mn"] / (b["mn"] + b["fn"]), 1)
+    rows = "".join(f'<tr{" style=" + chr(34) + "font-weight:700;background:rgba(209,10,17,.06)" + chr(34) if k == "bolton" else ""}><td>{e(SHORT[k])}</td><td>{cur[k]["m"]}%</td><td>{cur[k]["f"]}%</td><td><b>{gap[k]:+.1f}</b></td><td>{cur[k]["mn"]:,} / {cur[k]["fn"]:,}</td></tr>' for k in order)
+    rows += f'<tr><td><b>Great Britain</b></td><td>{gb["m"]}%</td><td>{gb["f"]}%</td><td>{gbgap:+.1f}</td><td>{gb["n"]:,} in total</td></tr>'
+    secs = [
+        kpis([(b["m"], 1, "%", f"men, Bolton {Y}"), (b["f"], 1, "%", f"women, Bolton {Y}"), (gap["bolton"], 1, " pts", "gap, men minus women"), (gbgap, 1, " pts", "gap across Great Britain")]),
+        L.sec("table", "Seven centres", f"Pass rate by gender at the centres around Bolton ({Y})", "Sorted from the smallest gap to the biggest. Tests taken are men / women. DVSA publishes male and female figures only.",
+              f'<div class="sol-wrap reveal"><table class="sol-tbl"><thead><tr><th>Centre</th><th>Men</th><th>Women</th><th>Gap (pts)</th><th>Tests (men / women)</th></tr></thead><tbody>{rows}</tbody></table></div>'),
+        L.sec("trend", "Over time", "Men and women at Bolton since 2013-14", "Red: men. Grey: women.", card("chG"), alt=True),
+        L.sec("meaning", "What it means", "Read the gap carefully", f"{mshare}% of Bolton's {b['n']:,} tests were taken by men. A gap in pass rates describes groups, not individuals.",
+              L.cards([("bi-person-check", "It is not about ability", "Pass rates mix age, number of lessons, retakes and who books a test early. None of that is visible in a male-female split."),
+                       ("bi-people", "Look at age too", f'Age moves pass rates far more than gender. See <a href="{F_AGE}">pass rate by age at Bolton</a>.'),
+                       ("bi-gender-female", "Female instructor", '<a href="female-driving-instructor-bolton.html">Female driving instructor in Bolton</a> if you would prefer one.'),
+                       ("bi-heart", "Nervous?", '<a href="97193-nervous-driver-lessons-bolton.html">Nervous driver lessons in Bolton</a>, taken at your pace.')]) +
+              f'<p class="mt-3">More Bolton data: <a href="{B.F_TC}">Bolton test centre</a> · <a href="{F_HARD}">is Bolton hard?</a> · <a href="{F_FIRST}">first-time pass rate</a></p>'),
+        B.photos((0, 2, 5), "Recent DriveSQ passes"), more(F_GEN), B.sources(("dvsa",), NOTE)]
+    faqs = [("Do men or women pass the driving test more often in Bolton?", f"In {Y} men passed {b['m']}% and women {b['f']}% at Bolton ({gap['bolton']:+.1f} points, men minus women). Across Great Britain it was {gb['m']}% and {gb['f']}%."),
+            ("Is the gender gap bigger at Bolton than nearby?", f"Bolton's gap was {gap['bolton']:+.1f} points. Among the seven centres, it ranged from {gap[order[0]]:+.1f} at {SHORT[order[0]]} to {gap[order[-1]]:+.1f} at {SHORT[order[-1]]}."),
+            ("How many driving tests are taken by women in Bolton?", f"{b['fn']:,} of {b['n']:,} tests in {Y}, which is {100 - mshare:.1f}%."),
+            ("Why do pass rates differ by gender?", "DVSA does not say. The figures mix age, retakes, number of lessons and other factors, so the gap should not be read as a difference in ability.")]
+    data = {"labels": [lab(y) for y in years], "m": ms, "f": fs}
+    script = """DSQCharts.line(document.getElementById('chG'),{label:'Pass rate',unit:'%',digits:1,min:40,series:[{name:'Men',color:'#d10a11',pts:D.labels.map(function(l,i){return[l,D.m[i]];})},{name:'Women',color:'#6b7280',pts:D.labels.map(function(l,i){return[l,D.f[i]];})}]});"""
+    hero = L.hero("Official DVSA data · Bolton", '<span class="w">Men vs Women</span> <span class="w w--red">Pass</span> <span class="w">Rates.</span>', "the DVSA figures for Bolton and the six nearby centres, with the caveats",
+                  [("bi-people", f"{b['m']}% vs {b['f']}%"), ("bi-graph-up", "13-year trend"), ("bi-shield-check", "DVSA 2025-26")], [("red", "#table", "bi-table", "See the table"), ("ghost", "#book", "bi-calendar-check-fill", "Book lessons")])
+    desc = f"Male vs female driving test pass rates at Bolton (DVSA {Y}): men {b['m']}%, women {b['f']}%, compared with six nearby test centres."
+    return F_GEN, page(F_GEN, "Male vs female", "Male vs Female Driving Test Pass Rate: Bolton | DriveSQ", desc,
+                       "male vs female driving test pass rate bolton, do men pass driving test more, bolton driving test pass rate women, bolton driving test statistics", hero, secs, faqs, data, script, (0, 2, 5))
+
+
+# ─────────────────────────── 9. Bolton vs each neighbour (+ hub) ───────────────────────────
+def vs_row(k):
+    y = C[k]["years"][Y]; w = lastwait(k); sp = split(k, Y); c = C[k]["cancel"]
+    return {"p": y["p"], "n": y["n"], "first": C[k]["first"][Y]["p"], "zero": round(1000 * C[k]["first"][Y]["zero"] / C[k]["first"][Y]["n"], 1), "auto": sp["auto"], "manual": sp["manual"], "share": sp["share"],
+            "wait": w["med"], "cpk": round(1000 * c["total"] / y["n"], 1), "m": y["m"], "f": y["f"]}
+
+
+def vs_page(r):
+    f = F_VS[r]; R = SHORT[r]; a, b = vs_row("bolton"), vs_row(r)
+    ba = {x["age"]: x["p"] for x in C["bolton"]["age"]}; ra = {x["age"]: x["p"] for x in C[r]["age"]}; ages = [str(i) for i in range(17, 26)]
+    won = sum(1 for g in ages if ba.get(g) is not None and ra.get(g) is not None and ba[g] > ra[g]); both = sum(1 for g in ages if ba.get(g) is not None and ra.get(g) is not None)
+    years = [y for y in sorted(C["bolton"]["years"]) if y >= "2013-14" and y in C[r]["years"]]
+    bs = [C["bolton"]["years"][y]["p"] for y in years]; rs = [C[r]["years"][y]["p"] for y in years]; yw = sum(1 for x, z in zip(bs, rs) if x > z)
+    mi = dict(B.MOVE).get(r)
+    metrics = [("Pass rate", "p", "%", 1), ("First-time pass rate", "first", "%", 1), ("Automatic pass rate", "auto", "%", 1), ("Manual pass rate (derived)", "manual", "%", 1),
+               ("Automatic share of tests", "share", "%", 0), ("Median wait (weeks)", "wait", "", -1), ("DVSA cancellations per 1,000 tests", "cpk", "", -1), ("Zero-fault passes per 1,000 first attempts", "zero", "", 1), ("Tests in the year", "n", "", 0)]
+    rows = ""
+    for name, key, u, d in metrics:
+        x, z = a[key], b[key]; better = "" if d == 0 or x == z else (" style=\"font-weight:700\"" if (x > z) == (d > 0) else ""); better2 = "" if d == 0 or x == z else (" style=\"font-weight:700\"" if (z > x) == (d > 0) else "")
+        rows += f"<tr><td>{name}</td><td{better}>{x:,}{u}</td><td{better2}>{z:,}{u}</td></tr>"
+    diff = round(a["p"] - b["p"], 1); lead = f"Bolton passes {abs(diff)} points {'more' if diff > 0 else 'less'} often than {R}" if diff else f"Bolton and {R} have the same pass rate"
+    dist = f" {R} is about {mi} miles away and is one of the three centres a Bolton test can be moved to." if mi else ""
+    sib = " · ".join(f'<a href="{F_VS[k]}">Bolton vs {SHORT[k]}</a>' for k in RIV if k != r)
+    secs = [
+        kpis([(a["p"], 1, "%", f"Bolton pass rate, {Y}"), (b["p"], 1, "%", f"{R} pass rate"), (a["wait"], 1, " wks", "Bolton median wait"), (b["wait"], 1, " wks", f"{R} median wait")]),
+        L.sec("table", "Head to head", f"Bolton vs {R} on DVSA data", f"{Y}. Bold marks the better figure. {lead}.{dist}",
+              f'<div class="sol-wrap reveal"><table class="sol-tbl"><thead><tr><th>Measure</th><th>Bolton</th><th>{e(R)}</th></tr></thead><tbody>{rows}</tbody></table></div>'),
+        L.sec("age", "By age", f"Pass rate by age: Bolton vs {R}", f"Bolton was higher at {won} of {both} ages. Red: Bolton. Grey: {R}.", card("chA"), alt=True),
+        L.sec("trend", "Over time", f"Bolton vs {R}, since {lab(years[0])}", f"Bolton had the higher pass rate in {yw} of {len(years)} years. Red: Bolton. Grey: {R}.", card("chT")),
+        L.sec("pick", "Which should you choose?", "Use data, then your own timetable", "The pass rate alone says little. Who takes the test, the wait and how far you travel matter as much.",
+              L.cards([("bi-hourglass-split", "Wait", f'Latest median waits: Bolton {a["wait"]} weeks, {R} {b["wait"]} weeks. Use the <a href="{F_WAIT}">book-by planner</a>.'),
+                       ("bi-arrow-left-right", "Moving a test", "A Bolton booking can only be moved to its three nearest centres: Atherton, Bury or Cheetham Hill. You get two changes per booking."),
+                       ("bi-signpost-split", "Know the roads", '<a href="bolton-driving-test-routes-guide.html">Bolton test routes guide</a>. We practise the real routes.'),
+                       ("bi-bullseye", "Ready beats location", "Book when mock tests say you are ready. A good lesson plan matters more than the centre.")]) +
+              f'<p class="mt-3">Other comparisons: {sib}</p>', alt=True),
+        B.photos((1, 7, 8), "Recent DriveSQ passes"), more(f), B.sources(("dvsa", "move"), NOTE)]
+    faqs = [(f"Is Bolton or {R} easier for the driving test?", f"On DVSA {Y} data Bolton's pass rate was {a['p']}% and {R}'s was {b['p']}%. Pass rates also reflect who takes the test, so treat the gap as a guide."),
+            (f"Which has the shorter wait, Bolton or {R}?", f"The latest DVSA median waits were {a['wait']} weeks at Bolton and {b['wait']} weeks at {R}."),
+            (f"Can I move my Bolton test to {R}?", ("Yes. " + R + f" is one of the three nearest centres, about {mi} miles away, and you get two changes per booking.") if mi else f"Not normally. A Bolton test can only be moved to Atherton, Bury or Cheetham Hill, per GOV.UK."),
+            (f"Does Bolton do better than {R} for young drivers?", f"Bolton had the higher pass rate at {won} of {both} ages between 17 and 25 in {Y}.")]
+    data = {"ages": ages, "ba": [ba.get(g) for g in ages], "ra": [ra.get(g) for g in ages], "labels": [lab(y) for y in years], "bs": bs, "rs": rs, "r": R}
+    script = """var it=[];D.ages.forEach(function(g,i){if(D.ba[i]!=null)it.push({label:g+' Bolton',value:D.ba[i],hi:true});if(D.ra[i]!=null)it.push({label:g+' '+D.r,value:D.ra[i]});});DSQCharts.bars(document.getElementById('chA'),it,{unit:'%',max:80});
+DSQCharts.line(document.getElementById('chT'),{label:'Pass rate',unit:'%',digits:1,min:30,series:[{name:'Bolton',color:'#d10a11',pts:D.labels.map(function(l,i){return[l,D.bs[i]];})},{name:D.r,color:'#6b7280',pts:D.labels.map(function(l,i){return[l,D.rs[i]];})}]});"""
+    hero = L.hero("Official DVSA data · Bolton", f'<span class="w">Bolton</span> <span class="w w--red">vs</span> <span class="w">{e(R)}.</span>', "pass rates, waits, cancellations and age, head to head",
+                  [("bi-trophy", f"{a['p']}% vs {b['p']}%"), ("bi-hourglass-split", f"{a['wait']} vs {b['wait']} weeks"), ("bi-shield-check", "DVSA 2025-26")], [("red", "#table", "bi-table", "See the comparison"), ("ghost", "#book", "bi-calendar-check-fill", "Book lessons")])
+    desc = f"Bolton vs {R} driving test centre on DVSA {Y} data: pass rate {a['p']}% vs {b['p']}%, median wait {a['wait']} vs {b['wait']} weeks, by age and cancellations."
+    return f, page(f, f"Bolton vs {R}", f"Bolton vs {R} Driving Test Centre (DVSA) | DriveSQ", desc,
+                   f"bolton vs {R.lower()} driving test, {R.lower()} or bolton test centre, easier driving test bolton or {R.lower()}, {R.lower()} driving test pass rate", hero, secs, faqs, data, script, (1, 7, 8))
+
+
+def hub():
+    a = vs_row("bolton")
+    rows = "".join(f'<tr><td><a href="{F_VS[k]}"><b>Bolton vs {e(SHORT[k])}</b></a></td><td>{vs_row(k)["p"]}%</td><td>{vs_row(k)["wait"]} wks</td><td>{vs_row(k)["cpk"]}</td></tr>' for k in RIV)
+    rows = f'<tr style="font-weight:700;background:rgba(209,10,17,.06)"><td>Bolton</td><td>{a["p"]}%</td><td>{a["wait"]} wks</td><td>{a["cpk"]}</td></tr>' + rows
+    secs = [kpis([(a["p"], 1, "%", f"Bolton pass rate, {Y}"), (a["wait"], 1, " wks", "Bolton median wait"), (len(RIV), 0, "", "nearby centres compared"), (a["cpk"], 1, "", "Bolton cancellations per 1,000 tests")]),
+            L.sec("table", "Choose a comparison", "Bolton against each nearby centre", f"{Y} pass rate, latest median wait and DVSA cancellations per 1,000 tests. Open a row for the full head-to-head.",
+                  f'<div class="sol-wrap reveal"><table class="sol-tbl"><thead><tr><th>Comparison</th><th>Pass rate</th><th>Median wait</th><th>Cancellations / 1,000</th></tr></thead><tbody>{rows}</tbody></table></div>'),
+            L.sec("more", "Also on this", "More Bolton data", "", f'<p><a href="{B.F_CMP}">All seven centres compared</a> · <a href="{F_HARD}">Is the Bolton test hard?</a> · <a href="{F_WAIT}">Book-by planner</a> · <a href="{F_GEN}">Male vs female pass rate</a></p>', alt=True),
+            B.photos((0, 2, 5), "Recent DriveSQ passes"), more(F_HUB), B.sources(("dvsa", "move"), NOTE)]
+    faqs = [("Which test centre near Bolton has the highest pass rate?", f"Of the seven centres around Bolton, {SHORT[max(NEAR, key=lambda k: vs_row(k)['p'])]} had the highest pass rate in {Y} ({max(vs_row(k)['p'] for k in NEAR)}%)."),
+            ("Which has the shortest wait?", f"{SHORT[min(NEAR, key=lambda k: vs_row(k)['wait'])]}, at {min(vs_row(k)['wait'] for k in NEAR)} weeks (latest DVSA median).")]
+    hero = L.hero("Official DVSA data · Bolton", '<span class="w">Bolton</span> <span class="w w--red">vs</span> <span class="w">The Rest.</span>', "head-to-head pages for every nearby test centre",
+                  [("bi-trophy", "6 comparisons"), ("bi-hourglass-split", "Waits and cancellations"), ("bi-shield-check", "DVSA 2025-26")], [("red", "#table", "bi-table", "Pick a comparison"), ("ghost", "#book", "bi-calendar-check-fill", "Book lessons")])
+    desc = f"Compare Bolton driving test centre with Atherton, Bury, Chorley, Blackburn, Cheetham Hill and Rochdale on DVSA {Y} pass rates and waits."
+    return F_HUB, page(F_HUB, "Bolton vs nearby centres", "Bolton vs Nearby Driving Test Centres (DVSA) | DriveSQ", desc,
+                       "bolton vs nearby driving test centres, which test centre is easiest near bolton, driving test centres near bolton compared", hero, secs, faqs, {}, "", (0, 2, 5))
+
+
+PAGES = [by_age, auto_manual, first_time, waits, best_month, cancellations, is_hard, gender, hub] + [(lambda r=r: vs_page(r)) for r in RIV]
 
 
 def link_existing():

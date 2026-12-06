@@ -1,7 +1,7 @@
 // Bolton topic SEO pages: load clean, JSON-LD valid, sitemap + internal links resolve. Needs server on :8765.
 const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..', '..');
 const { chromium } = require('playwright');
-const PAGES = ['driving-test-pass-rate-by-age-bolton', 'automatic-vs-manual-pass-rate-bolton', 'first-time-pass-rate-bolton', 'driving-test-waiting-times-bolton', 'best-month-to-take-driving-test-bolton', 'driving-test-cancelled-bolton', 'is-bolton-driving-test-hard'];
+const PAGES = ['driving-test-pass-rate-by-age-bolton', 'automatic-vs-manual-pass-rate-bolton', 'first-time-pass-rate-bolton', 'driving-test-waiting-times-bolton', 'best-month-to-take-driving-test-bolton', 'driving-test-cancelled-bolton', 'is-bolton-driving-test-hard', 'male-vs-female-driving-test-pass-rate-bolton', 'bolton-vs-nearby-driving-test-centres', 'bolton-vs-atherton-driving-test', 'bolton-vs-bury-driving-test', 'bolton-vs-chorley-driving-test', 'bolton-vs-blackburn-driving-test', 'bolton-vs-cheetham-hill-driving-test', 'bolton-vs-rochdale-driving-test'];
 (async () => {
   const b = await chromium.launch(); let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) bad++; };
   const sm = fs.readFileSync(path.join(root, 'sitemap-1.xml'), 'utf8');
