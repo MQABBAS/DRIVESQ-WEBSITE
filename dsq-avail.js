@@ -3,6 +3,7 @@
    take it, with a ready-made WhatsApp message. Nothing is sent automatically. */
 (function () {
   'use strict';
+  (function () { if (document.getElementById('dsq-ui-css')) return; var st = document.createElement('style'); st.id = 'dsq-ui-css'; st.textContent = '.dsq-ghost{display:inline-flex;align-items:center;gap:6px;background:var(--dk3,#1c1c1c);border:1px solid var(--bdr,#2a2a2a);color:var(--txt2,#ccc);border-radius:9px;padding:6px 12px;font-size:.76rem;font-weight:600;cursor:pointer;text-decoration:none;font-family:inherit;line-height:1.2;transition:background .15s,border-color .15s,transform .1s}.dsq-ghost:hover{background:var(--dk2,#222);border-color:var(--red,#e10600);color:var(--txt,#fff)}.dsq-ghost:active{transform:scale(.97)}.dsq-ghost:focus-visible{outline:2px solid var(--red,#e10600);outline-offset:2px}@media (prefers-reduced-motion:reduce){.dsq-ghost{transition:none}}'; (document.head || document.documentElement).appendChild(st); })();
   var C = { sb: null, instr: null, toast: null }, DAYS = [['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']], PARTS = [['am', 'Morning'], ['pm', 'Afternoon'], ['eve', 'Evening']];
   var $ = function (id) { return document.getElementById(id); };
   var E = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -64,7 +65,7 @@
         out.innerHTML = hits.map(function (h) {
           var s = by[h.student_account_id] || {}, nm = s.full_name || 'Student', first = nm.split(' ')[0], ph = String(s.phone || '').replace(/\D/g, ''), msg = 'Hi ' + first + ', a lesson slot has come free ' + when + '. Would you like it? Reply YES and I will book you in.';
           var link = ph ? 'https://wa.me/' + (ph.startsWith('44') ? ph : ph.replace(/^0/, '44')) + '?text=' + encodeURIComponent(msg) : '';
-          return '<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--bdr);font-size:.8rem"><div style="flex:1;min-width:0"><b style="color:var(--txt)">' + E(nm) + '</b>' + (h.note ? '<div style="font-size:.68rem;color:var(--txt3)">' + E(h.note) + '</div>' : '') + '</div>' + (link ? '<a href="' + E(link) + '" target="_blank" rel="noopener" class="btn-ghost" style="font-size:.72rem;padding:5px 10px;text-decoration:none">WhatsApp</a>' : '<span style="font-size:.7rem;color:var(--txt4)">no phone</span>') + '</div>';
+          return '<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--bdr);font-size:.8rem"><div style="flex:1;min-width:0"><b style="color:var(--txt)">' + E(nm) + '</b>' + (h.note ? '<div style="font-size:.68rem;color:var(--txt3)">' + E(h.note) + '</div>' : '') + '</div>' + (link ? '<a href="' + E(link) + '" target="_blank" rel="noopener" class="dsq-ghost" style="font-size:.72rem;padding:5px 10px;text-decoration:none">WhatsApp</a>' : '<span style="font-size:.7rem;color:var(--txt4)">no phone</span>') + '</div>';
         }).join('') + '<div style="font-size:.66rem;color:var(--txt4);margin-top:6px">Nothing is sent for you. Tap WhatsApp to message them.</div>';
       });
     });
