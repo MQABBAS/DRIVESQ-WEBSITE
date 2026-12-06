@@ -18,7 +18,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 /* bump this whenever the function changes: the admin screen compares it and warns when the copy deployed in Supabase is out of date */
-const FN_VERSION = "2026-12-06-welcome-at-assign";
+const FN_VERSION = "2026-12-03-balance-rules";
 const env = (k: string) => Deno.env.get(k) || "";
 const SUPABASE_URL = env("SUPABASE_URL") || "https://vwvbfqrlumvoabzkjxoa.supabase.co";
 const SERVICE_KEY = env("SUPABASE_SERVICE_ROLE_KEY") || env("SERVICE_ROLE_KEY");
@@ -137,12 +137,6 @@ function failKind(code: any, text: any): "recipient" | "global" {
   return "global";
 }
 
-/* Meta's "healthy ecosystem engagement" refusal (code 131049) in plain words: Meta decided NOT to deliver this one message to this person. It is Meta's per-person limit on business messages (strictest for templates in the Marketing category, or for people who rarely reply to businesses), not a bug and not a wrong number. */
-function plainWaError(code: any, text: any) {
-  const t = String(text || "");
-  if (Number(code) === 131049 || /healthy ecosystem/i.test(t)) return "Meta chose not to deliver this message to this person (code 131049, \"healthy ecosystem engagement\"). It is Meta's limit on business messages to someone who has not replied to us recently, not a wrong number. Message them yourself (use the Send details button or WhatsApp them directly); if they reply to us first, automatic messages work again for 24 hours. Keep the template category on Utility.";
-  return t;
-}
 /* ---------- sending ---------- */
 /* people who sent STOP: no automatic message (template) goes to them until they send START */
 let OPT_CACHE: { at: number; set: Set<string> } | null = null;
@@ -170,7 +164,6 @@ async function sendTemplate(sb: any, b: any): Promise<any> {
   }
   const id = r.j && r.j.messages && r.j.messages[0] && r.j.messages[0].id || null;
   let err = r.ok ? null : ((r.j && r.j.error && (r.j.error.error_user_msg || r.j.error.message)) || "WhatsApp error " + r.status);
-  if (err && r.j && r.j.error) err = plainWaError(r.j.error.code, err);
   // the most common set-up mistake: say what to check, in plain words
   if (!r.ok && r.j && r.j.error && r.j.error.code === 132001) err += `. Check that "${name}" exists AND is Active in the SAME WhatsApp Business Account as the number you send from, with this exact name and the language English (UK).`;
   if (!r.ok && r.j && r.j.error && (r.j.error.code === 131030 || /not in allowed list|not public/i.test(String(r.j.error.message || "")))) err += ". Meta says this number is not allowed yet: add it as a test recipient, or switch the Meta app to Live mode.";
@@ -678,7 +671,7 @@ async function assign(sb: any, cfg: any, b: any, c: any, agreed = false, via = "
   if (!(resumed && String((wl && wl.notes) || "").includes("Auto-assigned to " + c.name))) await sb.from("waiting_list").update({ notes: [(wl && wl.notes) || "", `${today()} · 🤖 Auto-assigned to ${c.name} (${c.dist} miles) — ${noReply ? "assigned after no reply (" + c.name + " did not answer the offer)" : agreed ? c.name + " accepted" : direct ? "details sent directly to " + c.name + " (no Accept needed)" : "waiting for " + c.name + " to accept"}`].filter(Boolean).join("\n") }).eq("id", b.id);
   try { await sb.from("admin_activity_log").insert([{ area: "auto_assign", action: "assigned", summary: `🤖 ${b.name} auto-assigned to ${c.name} (${c.dist} miles)`, actor_role: "system", actor_name: "Auto-assign", instructor_id: c.id, student_name: b.name, ref_id: ref.id }]); } catch (_) { /* log only */ }
   // WhatsApp: instructor gets the details with Accept / Can't take; the student gets their welcome
-  const msgs: string[] = []; let instrFailKind = "";
+  const msgs: string[] = [];
   if (!prof) { msgs.push("could not be added to the instructor's student list: " + (profErr || "unknown reason")); await attention(sb, cfg, { kind: "roster_failed", title: `${b.name} could not be added to ${c.name}'s student list`, detail: `The student WAS given to ${c.name} and they have been messaged, but saving them to the instructor's roster failed (${profErr || "unknown reason"}). Add them in the instructor's students list by hand.`, waiting_id: "roster-" + b.id, referral_id: ref.id, instructor_id: c.id, student_name: b.name }); }
   if (cfg.messageInstructor && c.phone) {
     const det = [b.avail ? "Availability: " + b.avail : "", pickup ? "Address: " + pickup : ""].filter(Boolean).join(" | ") || "None";
@@ -691,21 +684,17 @@ async function assign(sb: any, cfg: any, b: any, c: any, agreed = false, via = "
       if (!r1 && agreed) r1 = await sendTemplate(sb, { to: c.phone, template: "dsq_student_details", lang: "en_GB", params: dp, instructor_id: c.id, referral_id: ref.id, student_name: b.name });
       if (!r1 || !r1.ok) r1 = await sendTemplate(sb, { to: c.phone, template: "dsq_new_student", lang: "en_GB", params: dp, buttons: ["ACCEPT:" + ref.id, "DECLINE:" + ref.id], instructor_id: c.id, referral_id: ref.id, student_name: b.name });
     } catch (e) { r1 = { ok: false, error: "send error: " + String((e && (e as any).message) || e) }; }
-    instrFailKind = r1.ok ? "" : String(r1.kind || "");
     msgs.push(r1.ok ? (r1.already ? "instructor was already messaged" : "instructor messaged") : "⚠️ instructor WhatsApp FAILED (" + r1.error + "): they only have the in-app message and push, nothing arrived on WhatsApp");
     if (!r1.ok) {   // the in-app message and push still reach the instructor, but the admin must see that WhatsApp did not
       try { const { data: wl2 } = await sb.from("waiting_list").select("notes").eq("id", b.id).maybeSingle(); await sb.from("waiting_list").update({ notes: [(wl2 && wl2.notes) || "", `${today()} · ⚠️ WhatsApp to ${c.name} FAILED (${r1.error}): they were only told in their app. Contact them by hand.`].filter(Boolean).join("\n") }).eq("id", b.id); } catch (_) { /* note only */ }
       await attention(sb, cfg, { kind: "msg_failed", title: "WhatsApp to " + c.name + " did not send", detail: `${b.name} was assigned but the message failed: ${r1.error}. They have the in-app message and push only. Contact them by hand.`, waiting_id: String(b.id), referral_id: ref.id, instructor_id: c.id, student_name: b.name });
     }
   }
-  // this instructor cannot be reached on WhatsApp (not on WhatsApp, opted out, Meta refused to deliver to them): they would never see the student, so take the student back and ask the next instructor. The student is NOT welcomed with an instructor who has not been told.
-  if (cfg.messageInstructor && c.phone && instrFailKind === "recipient" && jobId && cfg.enabled && cfg.mode === "assign") {
-    try { await reassignAfterDecline(sb, cfg, ref, c.name + " (could not be messaged on WhatsApp)"); msgs.push("instructor could not be messaged: the student was moved on to the next instructor"); return { referral_id: ref.id, msgs, moved: true }; }
-    catch (e) { msgs.push("could not move the student on automatically: " + String((e && (e as any).message) || e)); }
-  }
-  // The student is told who their instructor is the moment they are assigned (the original behaviour), without waiting for the instructor to tap Accept.
-  // welcomeStudent sends it once only (a marker in the notes stops a second one when the instructor accepts later).
-  { const w = await welcomeStudent(sb, cfg, { id: ref.id, student_name: b.name, student_phone: b.phone, notes: ref.admin_notes }, c, b.id, noReply ? "assigned after no reply, the instructor has not answered yet" : agreed ? "" : "assigned to " + c.name + ", who has not accepted yet"); if (w) msgs.push(w); }
+  // The student is only told who their instructor is once the instructor has agreed:
+  //   - after an offer was accepted (agreed = true) the welcome goes now
+  //   - for a direct assignment it goes when the instructor taps Accept (see assignedReply)
+  if (agreed || direct) { const w = await welcomeStudent(sb, cfg, { id: ref.id, student_name: b.name, student_phone: b.phone, notes: ref.admin_notes }, c, b.id, noReply ? "assigned after no reply, the instructor has not answered yet" : ""); if (w) msgs.push(w); }   // an instructor who is sent students directly: the student hears who their instructor is now
+  else msgs.push("student welcome waits for the instructor to accept");
   return { referral_id: ref.id, msgs };
 }
 
@@ -755,19 +744,11 @@ async function offerNotDelivered(sb: any, job: any, studentName: string) {
 }
 /* a delivery receipt from Meta said "failed" for a message we had logged as sent (e.g. 131042 payment problem, 131026 not on WhatsApp). Only handled once per message. */
 async function deliveryFailed(sb: any, row: any, err: string, code: any) {
-  const cfg = await loadCfg(sb), kind = failKind(code, err), tpl = String(row.template || ""); err = plainWaError(code, err);
+  const cfg = await loadCfg(sb), kind = failKind(code, err), tpl = String(row.template || "");
   if (tpl === "dsq_admin_attention" || !(row.instructor_id || row.referral_id || row.student_name)) return;   // a message to the admin itself, or one not tied to a booking: the log row is enough
   let who = row.student_name ? "the student " + row.student_name : "+" + row.to_phone;
   if (row.instructor_id) { const { data: ins } = await sb.from("instructors").select("full_name").eq("id", row.instructor_id).maybeSingle(); if (ins && ins.full_name) who = ins.full_name; }
   await attention(sb, cfg, { kind: "msg_failed", title: `WhatsApp could not be delivered to ${who}`, detail: `${tpl || "message"}${row.student_name ? " (about " + row.student_name + ")" : ""}: ${err || "unknown error"}${code ? " [" + code + "]" : ""}. Contact them another way.${kind === "global" ? " This looks like a WhatsApp account problem (payment, template or token), not a problem with this person." : ""}`, waiting_id: "dlv-" + row.id, referral_id: row.referral_id || null, instructor_id: row.instructor_id || null, student_name: row.student_name || null });
-  // the new-student DETAILS never reached the instructor (Meta refused to deliver, not on WhatsApp...): if they have not answered any other way, take the student back and ask the next instructor
-  if (/^dsq_(new_student|student_details)$/.test(tpl) && row.referral_id && row.instructor_id && kind === "recipient" && cfg.enabled && cfg.mode === "assign") {
-    try {
-      const { data: rf } = await sb.from("referrals").select("*").eq("id", String(row.referral_id)).maybeSingle();
-      if (rf && !rf.is_cancelled && !rf.reply_status && String(rf.instructor_id) === String(row.instructor_id) && /Auto-assigned/.test(String(rf.notes || "") + String(rf.admin_notes || ""))) await reassignAfterDecline(sb, cfg, rf, who + " (could not be messaged on WhatsApp)");
-    } catch (e) { console.error("reassign after failed details", e); }
-    return;
-  }
   if (!/^dsq_(student_offer|instructor_rebooked)$/.test(tpl) || !row.instructor_id) return;
   // an OFFER that never arrived: the job must not sit waiting for a reply that cannot come
   const { data: jobs } = await sb.from("auto_assign_jobs").select("*").eq("state", "pending_accept").eq("instructor_id", String(row.instructor_id));
@@ -846,7 +827,7 @@ async function decide(sb: any, cfg: any, b: any, cd: any, job: any, tried: strin
   }
   if (dry) return { action: autoNow(cfg, best) || best.sendDirect ? "assign" : "offer", instructor: best.name, dist: best.dist, why: best.why, direct: !!best.sendDirect, top };
   if (autoNow(cfg, best) || best.sendDirect) {
-    try { const res = await assign(sb, cfg, b, best, false, "", !!best.sendDirect, job.id); if ((res as any).moved) return { action: "reassigned", instructor: best.name, why: "could not be messaged on WhatsApp: moved on to the next instructor" }; await sb.from("auto_assign_jobs").update({ state: "assigned", instructor_id: best.id, referral_id: res.referral_id, dist: best.dist, updated_at: new Date().toISOString(), note: res.msgs.join("; ") }).eq("id", job.id); return { action: "assigned", instructor: best.name, dist: best.dist, msgs: res.msgs }; }
+    try { const res = await assign(sb, cfg, b, best, false, "", !!best.sendDirect, job.id); await sb.from("auto_assign_jobs").update({ state: "assigned", instructor_id: best.id, referral_id: res.referral_id, dist: best.dist, updated_at: new Date().toISOString(), note: res.msgs.join("; ") }).eq("id", job.id); return { action: "assigned", instructor: best.name, dist: best.dist, msgs: res.msgs }; }
     catch (e) { const m = String((e && e.message) || e); await sb.from("auto_assign_jobs").update({ state: "attention", note: m }).eq("id", job.id); await attention(sb, cfg, { kind: "assign_failed", title: "Auto-assign failed for " + b.name, detail: m + ". Assign them by hand.", waiting_id: String(b.id), student_name: b.name }); return { action: "attention", reason: m }; }
   }
   const what = await offer(sb, cfg, b, best, job, attempt, tried);
@@ -1213,7 +1194,7 @@ async function autoAssign0(sb: any, body: any) {
   const since = cfg.since ? new Date(cfg.since).getTime() : 0;
 
   // 1. offers nobody answered in time → next instructor, or ask the admin
-  if (!dry) { try {   // an error moving OLD offers on must never stop NEW bookings being picked up (step 2 below)
+  if (!dry) {
     const { data: stale } = await sb.from("auto_assign_jobs").select("*").eq("state", "pending_accept");
     // 1a. no reply after autoAssignAfterMinutes and the instructor covers the student's area: assign them anyway (they are probably in a lesson)
     const replyMin = cfg.replyMinutes > 0 ? cfg.replyMinutes : 90;
@@ -1229,7 +1210,7 @@ async function autoAssign0(sb: any, body: any) {
         if (await offerNotDelivered(sb, j, b.name)) return;   // the offer never reached them: "no reply" means nothing, the delivery-failure handling moves it on
         const c = { id: i.id, name: i.full_name, phone: i.phone, model: String(i.instructor_model || "").toLowerCase(), dist: Math.round((j.dist || 0) * 10) / 10 };
         const cl = await claimOffer(sb, j).then((r: any) => r.data); if (!cl || !cl.length) return;   // the instructor answered, the offer moved to someone else, or another run has it
-        try { const res = await assign(sb, cfg, b, c, true, `no reply after ${cfg.autoAssignAfterMinutes} minutes and they cover ${outward(b.postcode)}`, false, j.id); if ((res as any).moved) { results.push({ student: b.name, action: "reassigned", instructor: c.name, why: "could not be messaged on WhatsApp: moved on" }); return; } await sb.from("auto_assign_jobs").update({ state: "assigned", referral_id: res.referral_id, updated_at: new Date().toISOString(), note: `assigned after no reply (${cfg.autoAssignAfterMinutes} min, covers ${outward(b.postcode)}); ` + res.msgs.join("; ") }).eq("id", j.id); results.push({ student: b.name, action: "assigned", instructor: c.name, dist: c.dist, why: `no reply after ${cfg.autoAssignAfterMinutes} minutes, and they cover ${outward(b.postcode)}` }); }
+        try { const res = await assign(sb, cfg, b, c, true, `no reply after ${cfg.autoAssignAfterMinutes} minutes and they cover ${outward(b.postcode)}`, false, j.id); await sb.from("auto_assign_jobs").update({ state: "assigned", referral_id: res.referral_id, updated_at: new Date().toISOString(), note: `assigned after no reply (${cfg.autoAssignAfterMinutes} min, covers ${outward(b.postcode)}); ` + res.msgs.join("; ") }).eq("id", j.id); results.push({ student: b.name, action: "assigned", instructor: c.name, dist: c.dist, why: `no reply after ${cfg.autoAssignAfterMinutes} minutes, and they cover ${outward(b.postcode)}` }); }
         catch (e) { const m = String((e && e.message) || e); await sb.from("auto_assign_jobs").update({ state: "attention", note: m }).eq("id", j.id); await attention(sb, cfg, { kind: "assign_failed", title: "Auto-assign failed for " + b.name, detail: m + ". Assign them by hand.", waiting_id: String(w.id), student_name: b.name }); }
         });
       }
@@ -1249,13 +1230,13 @@ async function autoAssign0(sb: any, body: any) {
       });
     }
     await pool(tB, cfg.concurrency);
-  } catch (e) { console.error("auto_assign: step 1 (old offers) failed, carrying on to new bookings", e); } }
+  }
 
   // 1b. a job stuck "working" for 10+ minutes means a run died half way: tell the admin rather than leave the student waiting for nobody
-  if (!dry) { try { const { data: stuck } = await sb.from("auto_assign_jobs").select("*").eq("state", "working"); for (const j of (stuck || []).filter((x: any) => Date.now() - new Date(x.updated_at || x.created_at).getTime() > 10 * 60000)) { await sb.from("auto_assign_jobs").update({ state: "attention", note: "stuck: a run stopped part-way" + (j.referral_id ? " (a referral was already created for it: check before assigning again)" : "") }).eq("id", j.id).eq("state", "working").eq("updated_at", j.updated_at); await attention(sb, cfg, { kind: "assign_failed", title: "A booking got stuck in auto-assign", detail: "A run stopped half way." + (j.referral_id ? " The student WAS already given to an instructor (referral created): check that instructor was messaged, do not assign again." : " Open the booking in Find & Assign, or press Retry."), waiting_id: String(j.waiting_id), referral_id: j.referral_id || null, instructor_id: j.instructor_id || null }); } } catch (e) { console.error("auto_assign: stuck-job check failed", e); } }
+  if (!dry) { const { data: stuck } = await sb.from("auto_assign_jobs").select("*").eq("state", "working"); for (const j of (stuck || []).filter((x: any) => Date.now() - new Date(x.updated_at || x.created_at).getTime() > 10 * 60000)) { await sb.from("auto_assign_jobs").update({ state: "attention", note: "stuck: a run stopped part-way" + (j.referral_id ? " (a referral was already created for it: check before assigning again)" : "") }).eq("id", j.id).eq("state", "working").eq("updated_at", j.updated_at); await attention(sb, cfg, { kind: "assign_failed", title: "A booking got stuck in auto-assign", detail: "A run stopped half way." + (j.referral_id ? " The student WAS already given to an instructor (referral created): check that instructor was messaged, do not assign again." : " Open the booking in Find & Assign, or press Retry."), waiting_id: String(j.waiting_id), referral_id: j.referral_id || null, instructor_id: j.instructor_id || null }); } }
 
   // 1c. bookings that hit a postcode-lookup glitch are kept in state "retry" (with who was already asked): run them again now
-  if (!dry) { try {
+  if (!dry) {
     const { data: rj } = await sb.from("auto_assign_jobs").select("*").eq("state", "retry"), tR: any[] = [];
     for (const j of rj || []) tR.push(async () => {
       const { data: cl } = await sb.from("auto_assign_jobs").update({ state: "working", updated_at: new Date().toISOString() }).eq("id", j.id).eq("state", "retry").select(); if (!cl || !cl.length) return;
@@ -1267,7 +1248,7 @@ async function autoAssign0(sb: any, body: any) {
       } catch (e) { const m = String((e && (e as any).message) || e); await sb.from("auto_assign_jobs").update({ state: "attention", note: "error: " + m, updated_at: new Date().toISOString() }).eq("id", j.id); await attention(sb, cfg, { kind: "assign_failed", title: "Auto-assign hit an error for a booking", detail: m + ". Assign them by hand in Find & Assign.", waiting_id: String(j.waiting_id) }); }
     });
     await pool(tR, cfg.concurrency);
-  } catch (e) { console.error("auto_assign: retry step failed, carrying on to new bookings", e); } }
+  }
 
   // 2. new website bookings
   const { data: waiting } = await sb.from("waiting_list").select("*").eq("status", "waiting").order("created_at", { ascending: true });
@@ -1396,7 +1377,7 @@ async function offerReply(sb: any, accept: boolean, jobId: string, from: string)
   if (!claim || !claim.length) { try { await sendText(from, "Thanks. That student has already been dealt with."); } catch (_) { /* window */ } return; }   // another run moved it on at the same moment
   const c = { id: i.id, name: i.full_name, phone: i.phone, model: String(i.instructor_model || "").toLowerCase(), dist: Math.round((job.dist || 0) * 10) / 10 };
   if (accept) {
-    try { const res = await assign(sb, cfg, b, c, true, "", false, jobId); if ((res as any).moved) return; await sb.from("auto_assign_jobs").update({ state: "assigned", referral_id: res.referral_id, updated_at: new Date().toISOString(), note: "accepted; " + res.msgs.join("; ") }).eq("id", jobId); try { await sendText(from, "Thanks, you're confirmed ✅ We've sent you the student's details."); } catch (_) { /* window */ } }
+    try { const res = await assign(sb, cfg, b, c, true, "", false, jobId); await sb.from("auto_assign_jobs").update({ state: "assigned", referral_id: res.referral_id, updated_at: new Date().toISOString(), note: "accepted; " + res.msgs.join("; ") }).eq("id", jobId); try { await sendText(from, "Thanks, you're confirmed ✅ We've sent you the student's details."); } catch (_) { /* window */ } }
     catch (e) { const m = String((e && e.message) || e); await sb.from("auto_assign_jobs").update({ state: "attention", note: m }).eq("id", jobId); await attention(sb, cfg, { kind: "assign_failed", title: "Accepted but not saved: " + b.name, detail: `${c.name} accepted but the assignment failed: ${m}. Assign by hand.`, waiting_id: String(w.id), instructor_id: c.id, student_name: b.name }); }
     return;
   }
@@ -2000,12 +1981,12 @@ async function saveAiBooking(sb: any, from: string, a: any, source: string) {
   return { ok: true, name, pc, gear };
 }
 /* READ-ONLY mode: Claude never sends anything. It reads what the student has written (also their answers to another assistant, such as the Meta AI), takes out ONLY what they actually said, and saves the booking when name, postcode and gearbox are all there. Otherwise you get an alert listing what it found and what is missing. */
-const EXTRACT_SYSTEM = `You read messages a person sent to a UK driving school on WhatsApp, in order. They may be answering questions from an automated assistant whose questions you cannot see. Take out ONLY what the person clearly states themselves: their name (initials such as "M H" or "MH", or a first name on its own, are accepted exactly as written when the person gives them as their name, for example in answer to a request for their name; never take a greeting or a one-word reply like "hi", "ok" or "manual" as a name), the postcode, manual or automatic, which days and times suit them, any wish for a female or male instructor, the lesson type (intensive, refresher, mock test), their address or pick-up point, their experience so far, a test date and time, the test centre, whether they have a provisional licence, and anything else useful for the instructor. The person may answer in numbered lines (for example "1. Sam Khan 2. M13 9AA 3. Manual 4. weekday evenings 5. no experience 6. test 14 March, Trafford Park centre") or one item per message: match each answer to its field. People write quickly and badly: expect spelling mistakes, missing capitals, text-speak, no punctuation, a postcode with no space or in lower case ("m44gn"), "auto", "autmatic", "automtic", "manul", "stick" or "gears" for manual, and every detail buried in one long paragraph or a sign-off such as "Thanks! - Conor Hogan" or "my name is…" or "I'm Sam". Read through all of that and still take out each detail the person plainly meant, correcting obvious typos in what you return (a clear name, a postcode in standard form, manual or automatic). Notice details anywhere in the message, not just at the start. Never guess, never invent, never fill gaps. Leave a field empty when it was not stated. A reply such as "manual" or "M13 9AA" counts if it is obviously an answer. Return it with the save_details tool.`;
+const EXTRACT_SYSTEM = `You read messages a person sent to a UK driving school on WhatsApp, in order. They may be answering questions from an automated assistant whose questions you cannot see. Take out ONLY what the person clearly states themselves: their name (initials such as "M H" or "MH", or a first name on its own, are accepted exactly as written when the person gives them as their name, for example in answer to a request for their name; never take a greeting or a one-word reply like "hi", "ok" or "manual" as a name), the postcode, manual or automatic, which days and times suit them, any wish for a female or male instructor, the lesson type (intensive, refresher, mock test), their address or pick-up point, their experience so far, a test date and time, the test centre, whether they have a provisional licence, and anything else useful for the instructor. The person may answer in numbered lines (for example "1. Sam Khan 2. M13 9AA 3. Manual 4. weekday evenings 5. no experience 6. test 14 March, Trafford Park centre") or one item per message: match each answer to its field. Never guess, never invent, never fill gaps. Leave a field empty when it was not stated. A reply such as "manual" or "M13 9AA" counts if it is obviously an answer. Return it with the save_details tool.`;
 const EXTRACT_TOOL = { name: "save_details", description: "The booking details the person stated.", input_schema: { type: "object", properties: { name: { type: "string", description: "their full name, only if stated" }, postcode: { type: "string", description: "UK postcode where lessons would start, only if stated" }, gearbox: { type: "string", enum: ["", "manual", "automatic"] }, availability: { type: "string" }, instructor_gender: { type: "string", enum: ["", "female_required", "female_preferred", "male"] }, lesson_type: { type: "string", enum: ["", "standard", "intensive", "refresher", "mock_test"] }, notes: { type: "string" }, address: { type: "string", description: "street address or pick-up point, only if stated" }, experience: { type: "string", description: "e.g. complete beginner, had some lessons, failed a test before" }, test_date: { type: "string", description: "driving test date and time, only if stated" }, test_centre: { type: "string", description: "driving test centre, only if stated" }, licence: { type: "string", description: "provisional licence: yes, no or applying, only if stated" } }, required: [] } };
 /* what has this person told us so far today? (their own messages only) */
 async function extractDetails(sb: any, cfg: any, day: any[], profileName: string) {
   profileName = cleanProfile(profileName);   // (a WhatsApp profile name is untrusted text: letters only)
-  const mine = day.filter((x: any) => x.direction === "in" && x.body && !String(x.body).startsWith("[")).slice(-30).map((x: any) => "- " + String(x.body).replace(/[\r\n]+/g, " ").slice(0, 1500));   // never more than the last 30 messages, 1500 characters each: a long paragraph is read in full (a 300-character cut used to lose the name and postcode at the end), but one chatty number still cannot make a huge request
+  const mine = day.filter((x: any) => x.direction === "in" && x.body && !String(x.body).startsWith("[")).slice(-20).map((x: any) => "- " + String(x.body).replace(/[\r\n]+/g, " ").slice(0, 300));   // never more than the last 20 messages, 300 characters each: one chatty number cannot make a huge request
   if (!mine.length) return { a: null as any };
   const r: any = await claudeCall({ model: AI_MODEL, max_tokens: 400, system: EXTRACT_SYSTEM, tools: [EXTRACT_TOOL], tool_choice: { type: "tool", name: "save_details" }, messages: [{ role: "user", content: "Messages from the person, oldest first:\n" + mine.join("\n") + (profileName ? `\n(Their WhatsApp profile name is "${profileName}", but only use it if they confirm it.)` : "") }] }, 2, "extract");
   if (!r.ok) { await attention(sb, cfg, { kind: "ai_error", title: "The WhatsApp assistant could not read a chat", detail: `${String(r.error || "Claude did not answer")}. Check the ANTHROPIC_API_KEY secret and your Anthropic credit.`, waiting_id: "ai-error-" + londonYMD(Date.now()).d }); return { a: null as any, error: true }; }
@@ -2171,7 +2152,7 @@ async function chatDetails(sb: any, b: any) {
   const num = waNumber(b.phone || ""); if (!num) return { ok: false, error: "That phone number does not look right." };
   const { data } = await sb.from("wa_log").select("direction,template,body,created_at,to_phone,status").eq("to_phone", num);
   const rows = (data || []).filter((x: any) => Date.now() - new Date(x.created_at).getTime() < 3 * 864e5).sort((a: any, c: any) => String(a.created_at).localeCompare(String(c.created_at)));
-  const msgs = rows.filter((x: any) => x.direction === "in" && x.body).map((x: any) => ({ at: x.created_at, text: String(x.body).slice(0, 1500) }));
+  const msgs = rows.filter((x: any) => x.direction === "in" && x.body).map((x: any) => ({ at: x.created_at, text: String(x.body).slice(0, 300) }));
   let proposed: any = {}, note = ""; const profN = profileOf(rows);
   if (!ANTHROPIC_KEY) note = "Claude is not connected (no ANTHROPIC_API_KEY), so fill the boxes in yourself.";
   else if (msgs.length) { const cfg = await loadCfg(sb), ed: any = await extractDetails(sb, cfg, rows, ""); if (ed.a) proposed = ed.a; else if (ed.error) note = "Claude could not read this chat just now. Fill the boxes in yourself."; }

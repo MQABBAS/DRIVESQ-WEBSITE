@@ -151,16 +151,12 @@ console.log("== S10. Claude cost: the daily cap comes before the quiet branch ==
   for (let k = 0; k < 16; k++) DB.wa_log.push({ id: "m" + k, direction: "in", to_phone: S, body: "msg " + k, status: "received", created_at: new Date(Date.now() - 36e5 + k).toISOString() });
   CALLS.length = 0; globalThis.CLASSIFY_Q = [lab("smalltalk", "normal", 0.9)]; await hook(S, "hello yet again"); ok(CL() === 0, "over the per-number daily cap: NO label call and NO chat-read call (calls: " + CL() + ")");
   CALLS.length = 0; await hook(S, "I had an accident"); ok(CL() === 0 && DB.admin_attention.some((a) => /URGENT/.test(a.title)), "...but a serious message still alerts you (keyword rules)");
-  // the extract call only sends the last 30 messages, 1500 chars each (a long paragraph is read in full)
+  // the extract call only sends the last 20 messages, 300 chars each
   reset(); const S2 = "447911000041"; cfgOf().aiSend = false;
-  for (let k = 0; k < 30; k++) DB.wa_log.push({ id: "e" + k, direction: "in", to_phone: S2, body: "line" + k + " " + "y".repeat(2000), status: "received", created_at: new Date(Date.now() - 36e5 + k).toISOString() });
+  for (let k = 0; k < 30; k++) DB.wa_log.push({ id: "e" + k, direction: "in", to_phone: S2, body: "line" + k + " " + "y".repeat(500), status: "received", created_at: new Date(Date.now() - 36e5 + k).toISOString() });
   cfgOf().aiMaxMessages = 100; await hook(S2, "my name is Zed Zed");
   const ex = CALLS.find((c) => c.extract); const lines = ex ? ex.extract.messages[0].content.split("\n").filter((l) => /^- /.test(l)) : [];
-  ok(ex && lines.length <= 30 && lines.every((l) => l.length <= 1504), "extract sends at most 30 messages of 1500 characters ("  + lines.length + " lines)"); cfgOf().aiSend = true; cfgOf().aiMaxMessages = 14;
-  // a student who writes everything in one long paragraph: the name and postcode at the END must still reach Claude
-  reset(); const S3 = "447911000042"; cfgOf().aiSend = false; const para = "Hi, I'm looking to start automatic driving lessons as soon as possible. I have dyspraxia and ADHD so I'm particularly looking for an instructor who has experience teaching neurodivergent learners and can adapt their teaching methods accordingly. Do you have any availability soon? I'd be interested in having lessons at weekends if possible. Thanks! - Conor Hogan. My post code is M4 4GN";
-  DB.wa_log.push({ id: "p1", direction: "in", to_phone: S3, body: para, status: "received", created_at: new Date(Date.now() - 36e5).toISOString() }); CALLS.length = 0; await hook(S3, "ok");
-  const ex3 = CALLS.find((c) => c.extract); ok(para.length > 300 && ex3 && /Conor Hogan/.test(ex3.extract.messages[0].content) && /M4 4GN/.test(ex3.extract.messages[0].content), "a long one-paragraph message reaches Claude in full: the name and postcode at the end are not cut off"); cfgOf().aiSend = true; }
+  ok(ex && lines.length <= 20 && lines.every((l) => l.length <= 304), "extract sends at most 20 messages of 300 characters (" + lines.length + " lines)"); cfgOf().aiSend = true; cfgOf().aiMaxMessages = 14; }
 
 console.log("== S11. 'can't make my lesson tomorrow' is never silently dropped ==");
 { reset(); const K = "447911000050"; DB.referrals = [{ id: "rk", student_name: "Known Kate", student_phone: "07911 000050", instructor_id: "i1", created_at: new Date().toISOString(), is_cancelled: false }]; globalThis.CLAUDE_FAIL = true;

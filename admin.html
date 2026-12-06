@@ -4927,10 +4927,6 @@ function filterInstrs(q){
 // Format postcode with a space: M191FX → M19 1FX, SW1A2AA → SW1A 2AA
 function fmtPostcode(pc){if(!pc)return pc;const p=pc.trim().toUpperCase().replace(/\s+/g,'');const m=p.match(/^([A-Z]{1,2}[0-9][0-9A-Z]?)([0-9][A-Z]{2})$/);return m?m[1]+' '+m[2]:p;}
 function openWaChat(phone,name){const n=(typeof buildWaNum==='function'?buildWaNum(phone):String(phone||'').replace(/\D/g,''));if(!n){alert('No phone number saved for '+(name||'this person'));return}if(window.DSQHub&&DSQHub.chat)DSQHub.chat(n,name);else alert('The WhatsApp chat view is still loading. Refresh the page and try again.')}
-/* The message a new student gets: portal links, their instructor's name, phone and transmission, and the terms. One copy, used when an account is created, when a student is assigned, and by the Referrals "Send details" button. */
-function studentRegisteredMsg(name,phone,instrName,instrPhone,transmission){
-  return `Hi ${(name||'').split(' ')[0]}! 👋\n\nYou're now registered with *DriveSQ* — your journey to passing your driving test starts here. 🎉\n\n━━━━━━━━━━━━━━━━━━━━━━━\n📱 *ACCESS YOUR STUDENT PORTAL*\n👉 https://www.drivesq.co.uk/student.html\n📲 *iPhone app (App Store):* https://apps.apple.com/gb/app/id6840467373\n\nLog in with your phone number: *${phone}*\nNo password needed — just tap the link above.\n━━━━━━━━━━━━━━━━━━━━━━━\n\nYour instructor will contact you to arrange your first lesson as soon as they're free — and please message them as well to say hello and tell them which days and times suit you.\n\n🚗 *Your Instructor:* ${instrName||'your DriveSQ instructor'}\n${instrPhone?'📞 *Instructor Phone:* '+instrPhone+'\n':''}⚙️ *Transmission:* ${transmission||'Manual'}\n\nOn your portal you can:\n✅ View upcoming lessons\n📚 Study for your theory test\n💬 Message your instructor directly\n📊 Track your progress\n\nIf you have any questions before your first lesson, just reply here and we'll help.\n\n📄 *Our terms & conditions:* https://www.drivesq.co.uk/terms.html\n• Cancel or move a lesson more than 24 hours before it starts: free.\n• Less than 24 hours (or no-show): £35 per hour booked, for the time reserved.\n• Pay only the DriveSQ business account: we are responsible for that money. A payment made directly to an instructor is a private arrangement and DriveSQ is not responsible.\n\n— DriveSQ Team 🚗`;
-}
 function buildWaNum(phone){
   const d=normalizePhone(phone).replace(/\D/g,'');
   if(!d)return'';
@@ -7196,7 +7192,7 @@ function waStudentCredentials(){
   const instrName=instrObj?.full_name||'your DriveSQ instructor';
   const instrPhone=instrObj?.phone||null;
   const instrTransmission=instrObj?.car_type||'Manual';
-  const msg=studentRegisteredMsg(name,phone,instrName,instrPhone,instrTransmission);
+  const msg=`Hi ${name.split(' ')[0]}! 👋\n\nYou're now registered with *DriveSQ* — your journey to passing your driving test starts here. 🎉\n\n━━━━━━━━━━━━━━━━━━━━━━━\n📱 *ACCESS YOUR STUDENT PORTAL*\n👉 https://www.drivesq.co.uk/student.html\n📲 *iPhone app (App Store):* https://apps.apple.com/gb/app/id6840467373\n\nLog in with your phone number: *${phone}*\nNo password needed — just tap the link above.\n━━━━━━━━━━━━━━━━━━━━━━━\n\nYour instructor will contact you to arrange your first lesson as soon as they're free — and please message them as well to say hello and tell them which days and times suit you.\n\n🚗 *Your Instructor:* ${instrName}\n${instrPhone?'📞 *Instructor Phone:* '+instrPhone+'\n':''}⚙️ *Transmission:* ${instrTransmission}\n\nOn your portal you can:\n✅ View upcoming lessons\n📚 Study for your theory test\n💬 Message your instructor directly\n📊 Track your progress\n\nIf you have any questions before your first lesson, just reply here and we'll help.\n\n📄 *Our terms & conditions:* https://www.drivesq.co.uk/terms.html\n• Cancel or move a lesson more than 24 hours before it starts: free.\n• Less than 24 hours (or no-show): £35 per hour booked, for the time reserved.\n• Pay only the DriveSQ business account: we are responsible for that money. A payment made directly to an instructor is a private arrangement and DriveSQ is not responsible.\n\n— DriveSQ Team 🚗`;
   window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`,'_blank');
 }
 /* The message an instructor gets about a new student — WhatsApp (bold with *…*) and the portal (bold with **…**). Only lines we have. */
@@ -9567,7 +9563,7 @@ function openAssignModal(instrId,instrName,instrPhone){
     if(stuWaNum){
       const _aInstrPhone=document.getElementById('assign-instr-phone')?.value||'';
       const _aInstrCarType=document.getElementById('assign-instr-cartype')?.value||'Manual';
-      const stuMsg=studentRegisteredMsg(s.name,s.phone,instrName,_aInstrPhone,_aInstrCarType);
+      const stuMsg=`Hi ${(s.name||'').split(' ')[0]}! 👋\n\nYou're now registered with *DriveSQ* — your journey to passing your driving test starts here. 🎉\n\n━━━━━━━━━━━━━━━━━━━━━━━\n📱 *ACCESS YOUR STUDENT PORTAL*\n👉 https://www.drivesq.co.uk/student.html\n📲 *iPhone app (App Store):* https://apps.apple.com/gb/app/id6840467373\n\nLog in with your phone number: *${s.phone}*\nNo password needed — just tap the link above.\n━━━━━━━━━━━━━━━━━━━━━━━\n\nYour instructor will contact you to arrange your first lesson as soon as they're free — and please message them as well to say hello and tell them which days and times suit you.\n\n🚗 *Your Instructor:* ${instrName}\n${_aInstrPhone?'📞 *Instructor Phone:* '+_aInstrPhone+'\n':''}⚙️ *Transmission:* ${_aInstrCarType}\n\nOn your portal you can:\n✅ View upcoming lessons\n📚 Study for your theory test\n💬 Message your instructor directly\n📊 Track your progress\n\nIf you have any questions before your first lesson, just reply here and we'll help.\n\n📄 *Our terms & conditions:* https://www.drivesq.co.uk/terms.html\n• Cancel or move a lesson more than 24 hours before it starts: free.\n• Less than 24 hours (or no-show): £35 per hour booked, for the time reserved.\n• Pay only the DriveSQ business account: we are responsible for that money. A payment made directly to an instructor is a private arrangement and DriveSQ is not responsible.\n\n— DriveSQ Team 🚗`;
       stuLink.href=`https://wa.me/${stuWaNum}?text=${encodeURIComponent(stuMsg)}`;
       stuSec.style.display='block';
     } else {
@@ -9775,7 +9771,7 @@ async function confirmAssign(){
       const _aInstr2=allInstrs.find(i=>i.id===instrId);
       const _aInstrPhone2=_aInstr2?.phone||document.getElementById('assign-instr-phone')?.value||'';
       const _aInstrCarType2=_aInstr2?.car_type||document.getElementById('assign-instr-cartype')?.value||'Manual';
-      const _stuMsg=studentRegisteredMsg(s.name,s.phone,instrName,_aInstrPhone2,_aInstrCarType2);
+      const _stuMsg=`Hi ${s.name.split(' ')[0]}! 👋\n\nYou're now registered with *DriveSQ* — your journey to passing your driving test starts here. 🎉\n\n━━━━━━━━━━━━━━━━━━━━━━━\n📱 *ACCESS YOUR STUDENT PORTAL*\n👉 https://www.drivesq.co.uk/student.html\n📲 *iPhone app (App Store):* https://apps.apple.com/gb/app/id6840467373\n\nLog in with your phone number: *${s.phone}*\nNo password needed — just tap the link above.\n━━━━━━━━━━━━━━━━━━━━━━━\n\nYour instructor will contact you to arrange your first lesson as soon as they're free — and please message them as well to say hello and tell them which days and times suit you.\n\n🚗 *Your Instructor:* ${instrName}\n${_aInstrPhone2?'📞 *Instructor Phone:* '+_aInstrPhone2+'\n':''}⚙️ *Transmission:* ${_aInstrCarType2}\n\nOn your portal you can:\n✅ View upcoming lessons\n📚 Study for your theory test\n💬 Message your instructor directly\n📊 Track your progress\n\nIf you have any questions before your first lesson, just reply here and we'll help.\n\n📄 *Our terms & conditions:* https://www.drivesq.co.uk/terms.html\n• Cancel or move a lesson more than 24 hours before it starts: free.\n• Less than 24 hours (or no-show): £35 per hour booked, for the time reserved.\n• Pay only the DriveSQ business account: we are responsible for that money. A payment made directly to an instructor is a private arrangement and DriveSQ is not responsible.\n\n— DriveSQ Team 🚗`;
       setTimeout(()=>{
         const _iwa=buildWaNum(((allInstrs||[]).find(i=>i.id===instrId)||{}).phone||'');
         showAssignCard(`✅ ${s.name} assigned to ${instrName}`,[
@@ -12524,9 +12520,6 @@ async function openRefDetail(instrId,allTime){
               <button onclick="toggleRefInformed('${r.id}')" style="background:${_refInformed(r)?'rgba(96,165,250,.25)':'rgba(96,165,250,.06)'};border:1px solid ${_refInformed(r)?'rgba(96,165,250,.65)':'rgba(96,165,250,.25)'};color:#60a5fa;border-radius:6px;padding:2px 7px;font-size:.58rem;cursor:pointer;font-weight:700" title="${_refInformed(r)?'Informed: no check-in messages go to the student or the instructor. Press to resume check-ins':'Press when you already know how this student is getting on: stops the WhatsApp check-ins to the student and the instructor'}">${_refInformed(r)?'ℹ️ Informed ✓':'ℹ️ Been informed'}</button>
               ${r.notes?`<button onclick="setRefNotesVisible('${r.id}',${!notesVisible})" style="background:${notesVisible?'rgba(96,165,250,.15)':'rgba(100,116,139,.08)'};border:1px solid ${notesVisible?'rgba(96,165,250,.35)':'rgba(100,116,139,.2)'};color:${notesVisible?'#60a5fa':'#94a3b8'};border-radius:6px;padding:2px 7px;font-size:.58rem;cursor:pointer;white-space:nowrap" title="${notesVisible?'Hide note from instructor':'Show note to instructor'}"><i class="bi bi-eye${notesVisible?'':'-slash'} me-1"></i>${notesVisible?'Visible':'Hidden'}</button>`:''}
               ${stuWaNum?`<a href="https://wa.me/${stuWaNum}?text=${encodeURIComponent(waFollowUpMsg)}" target="_blank" style="display:inline-flex;align-items:center;gap:3px;background:rgba(37,211,102,.1);border:1px solid rgba(37,211,102,.25);color:#25d366;border-radius:6px;padding:2px 8px;font-size:.58rem;font-weight:600;text-decoration:none;white-space:nowrap"><i class="bi bi-whatsapp"></i>Follow Up</a>`:''}
-              ${stuWaNum&&!isCancelled?`<a href="https://wa.me/${stuWaNum}?text=${encodeURIComponent(studentRegisteredMsg(r.student_name,r.student_phone,instr.full_name,instr.phone,instr.car_type))}" target="_blank" onclick="refDetailsSent('${r.id}','student')" style="display:inline-flex;align-items:center;gap:3px;background:rgba(37,211,102,.16);border:1px solid rgba(37,211,102,.45);color:#4ade80;border-radius:6px;padding:2px 8px;font-size:.58rem;font-weight:700;text-decoration:none;white-space:nowrap" title="Opens WhatsApp with the same welcome message sent when an account is created: portal links, instructor name, phone and transmission, and the terms"><i class="bi bi-send-fill"></i>Send student details</a>`:''}
-              ${(()=>{const iw=buildWaNum(instr.phone||'');return iw&&!isCancelled?`<a href="https://wa.me/${iw}?text=${encodeURIComponent(refInstructorMsg(r,instr))}" target="_blank" onclick="refDetailsSent('${r.id}','instructor')" style="display:inline-flex;align-items:center;gap:3px;background:rgba(59,130,246,.16);border:1px solid rgba(59,130,246,.45);color:#60a5fa;border-radius:6px;padding:2px 8px;font-size:.58rem;font-weight:700;text-decoration:none;white-space:nowrap" title="Opens WhatsApp to the instructor with the new-student details: name, phone, pick-up, postcode, lessons, availability"><i class="bi bi-send-fill"></i>Send instructor details</a>`:''})()}
-              <button onclick="deleteRef('${r.id}','${jsEsc(r.student_name||'')}')" style="display:inline-flex;align-items:center;gap:3px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.4);color:#f87171;border-radius:6px;padding:2px 8px;font-size:.58rem;font-weight:700;cursor:pointer;white-space:nowrap" title="Delete this referral permanently (the student stays in the instructor's portal)"><i class="bi bi-trash3-fill"></i>Delete</button>
               ${stuWaNum?`<a href="${buildReviewWaLink(stuWaNum)}" target="_blank" style="display:inline-flex;align-items:center;gap:3px;background:rgba(245,197,24,.1);border:1px solid rgba(245,197,24,.3);color:var(--gold);border-radius:6px;padding:2px 8px;font-size:.58rem;font-weight:600;text-decoration:none;white-space:nowrap" title="Ask student to leave a Google review"><i class="bi bi-star-fill"></i>Review</a>`:''}
             </div>
           </td>
@@ -12597,21 +12590,6 @@ async function markRefPaid(refId){
   renderReferrals();
 }
 
-/* Delete one referral row for good (any state: paid, unpaid, cancelled, credit). It removes the referral record only: the student's profile in the instructor's portal is NOT touched. */
-async function deleteRef(refId,studentName){
-  const r=(_refData||[]).find(x=>x.id===refId); if(!r)return;
-  const extra=r.is_paid?'\n\n⚠️ This referral is marked PAID. Deleting it removes that payment from the totals.':(parseFloat(r.amount)||0)>0&&!r.is_cancelled&&!r.is_credit?'\n\nIt is currently counted in what this instructor owes. Deleting it removes the fee.':'';
-  if(!confirm('Delete the referral for "'+(studentName||'this student')+'" permanently?'+extra+'\n\nThe student stays in the instructor\'s portal. This cannot be undone.'))return;
-  const instrId=r.instructor_id;
-  const {error}=await sb.from('referrals').delete().eq('id',refId);
-  if(error){showToast('Could not delete: '+error.message,'error');return;}
-  _refData=_refData.filter(x=>x.id!==refId);
-  try{await sb.from('admin_activity_log').insert([{area:'referrals',action:'deleted',summary:'🗑️ Referral deleted: '+(studentName||'student')+(r.is_paid?' (was paid)':''),actor_role:'admin',actor_name:'Admin',instructor_id:String(instrId||''),student_name:studentName||null}]);}catch(e){}
-  showToast('Referral deleted ✓','success');
-  try{_buildUnpaidRefIndex();}catch(e){}
-  if(instrId)try{openRefDetail(instrId);}catch(e){}
-  renderReferrals();
-}
 async function cancelRef(refId, studentName){
   if(!confirm(`Mark "${studentName}" as no longer taking lessons?\n\nThis voids the referral fee and removes the student from the instructor dashboard and admin view. This cannot be undone.`))return;
   const r=_refData.find(x=>x.id===refId);
@@ -12787,21 +12765,6 @@ async function uncancelRef(refId, studentName){
 }
 
 // Toggle contacted status
-/* the message an instructor gets about a new student, built from the referral row (same wording as when a student is assigned) */
-function refInstructorMsg(r,instr){
-  const n=String(r.notes||''), g=k=>{const m=n.match(new RegExp('(?:^|\\n)\\s*'+k+':\\s*([^\\n]+)','i'));return m?m[1].trim():'';};
-  return instrNewStudentMsg({instrName:instr.full_name,name:r.student_name,phone:r.student_phone,addr:g('Address')||g('Pick-up street'),postcode:g('Postcode'),notes:n,source:/\[WEB\]|website booking/i.test(n)?'website booking':''});
-}
-/* "Send student details" / "Send instructor details" pressed on a referral row: a short note so you can see what was sent (best effort: it never blocks opening WhatsApp) */
-async function refDetailsSent(refId,who){
-  try{
-    const r=_refData.find(x=>x.id===refId); if(!r)return;
-    const line=new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short'})+' · '+(who==='instructor'?'📤 New-student details sent to the instructor':'📤 Instructor details sent to the student')+' (WhatsApp, by admin)';
-    const notes=[r.admin_notes||'',line].filter(Boolean).join('\n');
-    const {error}=await sb.from('referrals').update({admin_notes:notes}).eq('id',refId);
-    if(!error){r.admin_notes=notes;showToast('Noted on the referral ✓','success');}
-  }catch(e){console.warn('refDetailsSent',e);}
-}
 async function toggleContacted(refId){
   const r=_refData.find(x=>x.id===refId);
   if(!r)return;
