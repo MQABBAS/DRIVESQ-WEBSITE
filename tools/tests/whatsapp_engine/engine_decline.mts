@@ -153,4 +153,17 @@ reset({ autoAssignAfterMinutes: 35 }); DB.waiting_list = [W("Twice Tess", "M13 9
 reset({ autoMiles: 5 }); globalThis.FAIL_TO = { "447700900001": 131042 }; DB.waiting_list = [W("Fail Fiona", "M13 9AA")]; await run(); { const j = jobOf(DB.waiting_list[0]);
   ok(DB.referrals.length === 1 && DB.admin_messages.length === 1 && /FAILED/.test(j.note || "") && /FAILED/.test(DB.waiting_list[0].notes) && attn(/WhatsApp to Dawood Khan did not send/).length === 1, "instructor WhatsApp fails: the in-app message exists, job note + waiting-list note say FAILED, attention raised");
 }
+console.log("== L. An instructor Meta will not deliver to (131049 healthy ecosystem) is skipped: the student goes to the next instructor ==");
+reset({ autoMiles: 5 }); globalThis.FAIL_TO = { "447700900001": 131049 }; DB.waiting_list = [W("Eco Ella", "M13 9AA")]; await run(); globalThis.FAIL_TO = {}; { const j = jobOf(DB.waiting_list[0]), r1 = DB.referrals.find((r) => r.instructor_id === "i1");
+  ok(r1 && r1.is_cancelled === true && !DB.student_profiles.some((x) => x.name === "Eco Ella" && x.instructor_id === "i1"), "sent straight away: the first instructor's referral is cancelled and the student is taken off their list");
+  ok(j && j.instructor_id && j.instructor_id !== "i1" && (j.tried || []).includes("i1"), "the next instructor was asked / given the student (" + (j && j.instructor_id) + ")");
+  ok(!DB.wa_log.some((l) => /student_welcome/.test(l.template) && l.instructor_id === "i1"), "the student was not welcomed with the instructor who was never told");
+}
+console.log("== M. The same refusal arriving later as a delivery receipt ==");
+reset({ autoMiles: 5 }); DB.waiting_list = [W("Eco Evie", "M13 9AA")]; await run(); { const row = DB.wa_log.find((l) => /^dsq_(new_student|student_details)$/.test(l.template) && l.instructor_id === "i1");
+  ok(!!row, "details were sent to the first instructor"); if (row) { await status(row.wa_message_id, "failed", [{ code: 131049, title: "This message was not delivered to maintain healthy ecosystem engagement." }]);
+    const r1 = DB.referrals.find((r) => r.instructor_id === "i1" && r.student_name === "Eco Evie");
+    ok(r1 && r1.is_cancelled === true, "receipt says Meta refused: the first referral is cancelled");
+    ok(DB.auto_assign_jobs.some((j) => (j.tried || []).includes("i1")) || DB.referrals.some((r) => r.student_name === "Eco Evie" && r.instructor_id !== "i1" && !r.is_cancelled), "the student was moved on to another instructor"); }
+}
 const fails = 0; console.log("== done ==");
