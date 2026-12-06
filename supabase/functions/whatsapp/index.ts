@@ -18,7 +18,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 /* bump this whenever the function changes: the admin screen compares it and warns when the copy deployed in Supabase is out of date */
-const FN_VERSION = "2026-12-06-features-long-messages";
+const FN_VERSION = "2026-12-06-ack-at-assign";
 const env = (k: string) => Deno.env.get(k) || "";
 const SUPABASE_URL = env("SUPABASE_URL") || "https://vwvbfqrlumvoabzkjxoa.supabase.co";
 const SERVICE_KEY = env("SUPABASE_SERVICE_ROLE_KEY") || env("SERVICE_ROLE_KEY");
@@ -456,6 +456,23 @@ async function candidateData(sb: any) {
 }
 
 
+/* the student is told we have their booking the moment it is assigned, even while the instructor has not accepted yet (the welcome with the instructor's name still waits for the accept).
+   Sent once per booking (a marker in the waiting-list notes, shared with sendAcks, stops a second one); respects the student-message switch and the daily limit. */
+async function ackAtAssign(sb: any, cfg: any, b: any): Promise<string> {
+  try {
+    if (cfg.messageStudent === false || !TOKEN || !PHONE_ID || !waNumber(b.phone)) return "";
+    const { data: wcA } = await sb.from("growth_settings").select("value").eq("key", "whatsapp_cfg").maybeSingle(); if (wcA && wcA.value && wcA.value.student === false) return "";
+    const { data: wl } = await sb.from("waiting_list").select("notes").eq("id", b.id).maybeSingle(), n = String((wl && wl.notes) || "");
+    if (n.includes("📱 WhatsApp booking acknowledgement sent") || n.includes("💬 Student welcomed")) return "";
+    if (await tooManyToday(sb, cfg, b.phone, "student")) return "";
+    const hA = londonHour(), awake = hA >= cfg.hours[0] && hA < cfg.hours[1];
+    const r = await sendTemplate(sb, { to: b.phone, template: awake ? "dsq_booking_received" : "dsq_booking_received_later", lang: "en_GB", params: [first(b.name)], student_name: b.name });
+    const line = r.ok ? `${today()} · 📱 WhatsApp booking acknowledgement sent (at assignment)` : `${today()} · 📱 WhatsApp booking acknowledgement failed: ${r.error}`;
+    await sb.from("waiting_list").update({ notes: [n, line].filter(Boolean).join("\n") }).eq("id", b.id);
+    return r.ok ? "student told their booking is received" : "student acknowledgement failed: " + r.error;
+  } catch (_) { return ""; }   // best effort: never breaks the assignment
+}
+
 /* a short WhatsApp to the student as soon as a WEBSITE booking is seen (the booking may then wait for you or an instructor) */
 async function sendAcks(sb: any, cfg: any) {
   if (!cfg.ackStudent || cfg.messageStudent === false || !TOKEN || !PHONE_ID) return [];
@@ -707,7 +724,7 @@ async function assign(sb: any, cfg: any, b: any, c: any, agreed = false, via = "
   //   - after an offer was accepted (agreed = true) the welcome goes now
   //   - for a direct assignment it goes when the instructor taps Accept (see assignedReply)
   if (agreed || direct) { const w = await welcomeStudent(sb, cfg, { id: ref.id, student_name: b.name, student_phone: b.phone, notes: ref.admin_notes }, c, b.id, noReply ? "assigned after no reply, the instructor has not answered yet" : ""); if (w) msgs.push(w); }   // an instructor who is sent students directly: the student hears who their instructor is now
-  else msgs.push("student welcome waits for the instructor to accept");
+  else { const ak = await ackAtAssign(sb, cfg, b); if (ak) msgs.push(ak); msgs.push("student welcome waits for the instructor to accept"); }
   return { referral_id: ref.id, msgs };
 }
 
