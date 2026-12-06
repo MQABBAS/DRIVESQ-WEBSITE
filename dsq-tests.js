@@ -177,7 +177,7 @@
     if (f === 'results') list = list.slice().reverse();
     var stat = function (n, l, c) { return '<div style="flex:1;min-width:92px;background:var(--card-bg);border:1px solid var(--bdr);border-radius:12px;padding:10px;text-align:center"><div style="font-family:Oswald,sans-serif;font-size:1.3rem;font-weight:700;color:' + c + '">' + n + '</div><div style="font-size:.62rem;color:var(--txt4);text-transform:uppercase">' + l + '</div></div>'; };
     var tab = function (k, l) { return '<button class="dsq-tab' + (f === k ? ' active' : '') + '" style="font-size:.74rem;padding:5px 10px" onclick="DSQTests._filter(\'' + host + '\',\'' + k + '\')">' + l + '</button>'; };
-    el.innerHTML = '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">' + stat(S.rows.filter(function (t) { return t.status === 'booked' && t.test_date >= t0; }).length, 'Upcoming', '#60a5fa') + stat(done.length, 'Taken', 'var(--txt)') + stat(pct(prp.length, pr.length), 'Practical pass rate', '#22c55e') + stat(pct(firstP.length, first.length), 'First-time pass', '#f5c518') + '</div>' +
+    el.innerHTML = (window.DSQCal ? '<div style="text-align:right;margin-bottom:8px"><button class="btn-ghost" style="font-size:.74rem;padding:5px 10px" onclick="DSQTests._cal()">📅 Add my lessons and tests to my phone calendar</button></div>' : '') + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">' + stat(S.rows.filter(function (t) { return t.status === 'booked' && t.test_date >= t0; }).length, 'Upcoming', '#60a5fa') + stat(done.length, 'Taken', 'var(--txt)') + stat(pct(prp.length, pr.length), 'Practical pass rate', '#22c55e') + stat(pct(firstP.length, first.length), 'First-time pass', '#f5c518') + '</div>' +
       '<div style="display:flex;gap:4px;margin-bottom:10px;flex-wrap:wrap">' + tab('upcoming', 'Upcoming') + tab('week', 'Next 7 days') + tab('results', 'Results') + tab('all', 'All') + '</div>' +
       (list.length ? list.map(function (t) {
         var n = daysTo(t.test_date);
@@ -185,6 +185,7 @@
           (t.status === 'booked' ? '<span style="font-size:.74rem;font-weight:700;color:' + (n !== null && n <= 2 ? '#f59e0b' : 'var(--txt3)') + '">' + E(countdown(t)) + '</span>' : '') + '</div>';
       }).join('') : '<div style="text-align:center;color:var(--txt4);padding:24px;font-size:.82rem">Nothing here yet. Open a student and use their <b>Tests</b> tab to add a test date.</div>');
   }
+  function _cal() { try { DSQCal.downloadInstructor(C.sb, C.instr, C.toast); } catch (e) { } }
   function _filter(host, k) { S.filter = k; drawTab(host); }
   function _open(name) { try { (C.openStudent || window.openStudentMgmt)(name, 'tests'); } catch (e) { } }
 
@@ -194,16 +195,17 @@
     sb.from('student_tests').select('*').eq('student_account_id', accId).in('status', ['booked', 'passed']).order('test_date', { ascending: true }).then(function (r) {
       if (r.error || !r.data || !r.data.length) { el.innerHTML = ''; return; }
       var t0 = today(), up = r.data.filter(function (t) { return t.status === 'booked' && t.test_date >= t0; }), pass = r.data.filter(function (t) { return t.status === 'passed'; }).pop();
-      var next = up[0], html = '';
+      var next = up[0], html = ''; window.__dsqCardTest = next || null;
       if (pass && !next) html = '<div style="background:linear-gradient(135deg,rgba(34,197,94,.18),rgba(34,197,94,.06));border:1px solid rgba(34,197,94,.45);border-radius:14px;padding:14px;margin-bottom:12px;text-align:center"><div style="font-size:1.6rem">🎉</div><div style="font-weight:800;color:#22c55e;font-size:1rem">You passed your ' + E((TYPES[pass.test_type] || 'test').toLowerCase()) + '!</div><div style="font-size:.78rem;color:var(--txt3)">Congratulations from everyone at DriveSQ.</div></div>';
       if (next) {
         var n = daysTo(next.test_date);
         html += '<div style="background:var(--dk2);border:1px solid rgba(96,165,250,.4);border-radius:14px;padding:14px;margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px"><div style="text-align:center;min-width:64px"><div style="font-family:\'Barlow Condensed\',\'Oswald\',sans-serif;font-size:2.2rem;font-weight:800;line-height:1;color:#60a5fa">' + (n === 0 ? 'TODAY' : n) + '</div><div style="font-size:.6rem;color:var(--txt4);text-transform:uppercase">' + (n === 0 ? '' : n === 1 ? 'day to go' : 'days to go') + '</div></div><div style="flex:1"><div style="font-weight:700;color:var(--txt);font-size:.9rem">' + E(TYPES[next.test_type] || 'Driving test') + '</div><div style="font-size:.78rem;color:var(--txt2)">📅 ' + E(when(next)) + '</div><div style="font-size:.78rem;color:var(--txt2)">📍 ' + (next.centre ? '<a href="' + mapsUrl(next.centre) + '" target="_blank" rel="noopener" style="color:#60a5fa">' + E(next.centre) + '</a>' : 'Centre to be confirmed') + (next.booking_ref ? ' · ref ' + E(next.booking_ref) : '') + '</div></div></div>' +
           '<div style="font-size:.72rem;color:var(--txt3);margin-top:8px;border-top:1px solid var(--bdr);padding-top:8px">Arrive 10 minutes early. Bring your photocard licence' + (next.test_type === 'theory' ? '.' : ' and your theory pass details. Check our <a href="/academy.html#/tools/revision/testday" style="color:#60a5fa">test day checklist</a>.') + '</div></div>';
       }
+      if (next && window.DSQCal) html = html.replace(/<\/div>$/, '<div style="margin-top:8px"><button onclick="DSQCal.downloadTest(window.__dsqCardTest)" style="background:none;border:1px solid var(--bdr);color:var(--txt2);border-radius:8px;padding:6px 10px;font-size:.74rem;cursor:pointer">📅 Add to my calendar</button></div></div>');
       el.innerHTML = html;
     });
   }
 
-  window.DSQTests = { init: init, renderStudent: renderStudent, renderTab: renderTab, renderStudentCard: renderStudentCard, _add: _add, _edit: _edit, _result: _result, _refresh: _refresh, _save: _save, _saveResult: _saveResult, _cancel: _cancel, _del: _del, _filter: _filter, _open: _open };
+  window.DSQTests = { _cal: _cal, init: init, renderStudent: renderStudent, renderTab: renderTab, renderStudentCard: renderStudentCard, _add: _add, _edit: _edit, _result: _result, _refresh: _refresh, _save: _save, _saveResult: _saveResult, _cancel: _cancel, _del: _del, _filter: _filter, _open: _open };
 })();

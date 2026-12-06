@@ -22,7 +22,7 @@
     el.innerHTML = '<div style="text-align:center;color:var(--txt4);padding:24px;font-size:.82rem">Loading…</div>';
     var r = range(S.year);
     Promise.all([C.sb.from('instructor_books').select('*').eq('instructor_id', C.instr.id).gte('entry_date', r[0]).lte('entry_date', r[1]).order('entry_date', { ascending: false }).limit(2000),
-      C.sb.from('lessons').select('id,student_name,lesson_date,payment_received').eq('instructor_id', C.instr.id).gte('lesson_date', r[0]).lte('lesson_date', r[1]).gt('payment_received', 0).limit(5000)]).then(function (a) {
+      C.sb.from('lessons').select('id,student_name,lesson_date,payment_received,duration_hours,lesson_type').eq('instructor_id', C.instr.id).gte('lesson_date', r[0]).lte('lesson_date', r[1]).gt('payment_received', 0).limit(5000)]).then(function (a) {
       if (a[0].error) { S.missing = MISS.test(a[0].error.message || ''); el.innerHTML = S.missing ? '<div style="padding:14px;font-size:.8rem;color:#fbbf24;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.3);border-radius:10px">Business books need a one-off set-up: ask the admin to run <b>supabase/migrations/20261205_instructor_books.sql</b> in Supabase.</div>' : '<div style="color:#f87171;padding:14px;font-size:.8rem">' + E(a[0].error.message) + '</div>'; return; }
       S.rows = a[0].data || []; S.lessons = (a[1] && a[1].data) || []; draw();
     });
@@ -50,7 +50,29 @@
     el.innerHTML = '<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap"><label style="font-size:.72rem;color:var(--txt3)">Tax year <select onchange="DSQBooks._year(this.value)" class="dsq-inp" style="width:auto;display:inline-block;font-size:.8rem">' + yrs + '</select></label><button class="btn-s" style="margin-left:auto;font-size:.74rem" onclick="DSQBooks._csv()">⬇️ Download CSV for your accountant</button></div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">' + stat(money(t.income), 'Income', '#22c55e') + stat(money(t.exp), 'Expenses', '#f87171') + stat(money(t.profit), 'Estimated profit', '#f5c518') + stat(Math.round(t.miles).toLocaleString('en-GB') + ' mi', 'Business miles', '#60a5fa') + '</div>' +
       '<div style="background:var(--card-bg);border:1px solid var(--bdr);border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:.76rem;color:var(--txt2)"><div style="display:flex;justify-content:space-between"><span>Lesson payments recorded in your calendar</span><b>' + money(t.lessonInc) + '</b></div><div style="display:flex;justify-content:space-between"><span>Extra income you added</span><b>' + money(t.extraInc) + '</b></div><div style="display:flex;justify-content:space-between"><span>Mileage allowance (simplified rates: 45p to 10,000 miles, then 25p)</span><b>' + money(t.mileAllow) + '</b></div>' + (cat ? '<div style="border-top:1px solid var(--bdr);margin-top:6px;padding-top:6px"><div style="font-size:.62rem;color:var(--txt4);text-transform:uppercase;margin-bottom:3px">Expenses by category</div>' + cat + '</div>' : '') + '<div style="font-size:.66rem;color:var(--txt4);margin-top:6px">A record-keeping aid, not tax advice. If you claim mileage allowance you normally cannot also claim fuel and car running costs for the same car: ask your accountant. Check gov.uk for current rates.</div></div>' +
-      form + (list ? '<div style="font-size:.62rem;color:var(--txt4);text-transform:uppercase;letter-spacing:1px;margin-bottom:2px">Entries</div>' + list : '<div style="text-align:center;color:var(--txt4);padding:14px;font-size:.8rem">No entries for this tax year yet.</div>');
+      rcpt() + form + (list ? '<div style="font-size:.62rem;color:var(--txt4);text-transform:uppercase;letter-spacing:1px;margin-bottom:2px">Entries</div>' + list : '<div style="text-align:center;color:var(--txt4);padding:14px;font-size:.8rem">No entries for this tax year yet.</div>');
+  }
+  /* receipts: a printable receipt for a lesson payment the student asks for */
+  function rcpt() {
+    var ls = S.lessons.slice().sort(function (a, b) { return String(b.lesson_date).localeCompare(String(a.lesson_date)); }).slice(0, 12); if (!ls.length) return '';
+    return '<details style="background:var(--card-bg);border:1px solid var(--bdr);border-radius:12px;padding:8px 12px;margin-bottom:12px"><summary style="cursor:pointer;font-size:.8rem;font-weight:700;color:var(--txt)">🧾 Receipts for lesson payments</summary><div style="margin-top:8px">' +
+      ls.map(function (l) { return '<div style="display:flex;gap:8px;align-items:center;font-size:.76rem;color:var(--txt2);padding:4px 0;border-top:1px solid var(--bdr)"><span style="flex:1;min-width:0">' + E(l.lesson_date) + ' · ' + E(l.student_name || 'Student') + '</span><b>' + money(l.payment_received) + '</b><button class="btn-ghost" style="font-size:.7rem;padding:3px 9px" onclick="DSQBooks._receipt(\'' + JS(l.id) + '\')">Receipt</button></div>'; }).join('') + '</div></details>';
+  }
+  function receiptHtml(l, name) {
+    var no = 'DSQ-' + String(l.lesson_date || '').replace(/-/g, '') + '-' + String(l.id || '').replace(/\W/g, '').slice(0, 6).toUpperCase();
+    var hrs = +l.duration_hours || 0, d = new Date(l.lesson_date + 'T12:00:00');
+    return '<!doctype html><meta charset="utf-8"><title>Receipt ' + E(no) + '</title><body style="font-family:Arial,sans-serif;max-width:560px;margin:30px auto;padding:0 18px;color:#111"><h1 style="margin:0 0 4px;font-size:1.5rem">Receipt</h1><div style="color:#666;font-size:.9rem;margin-bottom:20px">' + E(no) + '</div>' +
+      '<table style="width:100%;border-collapse:collapse;font-size:.95rem"><tr><td style="padding:8px 0;color:#666">Received from</td><td style="text-align:right"><b>' + E(l.student_name || 'Student') + '</b></td></tr>' +
+      '<tr><td style="padding:8px 0;color:#666">For</td><td style="text-align:right">' + E(l.lesson_type || 'Driving lesson') + (hrs ? ' (' + hrs + ' hour' + (hrs === 1 ? '' : 's') + ')' : '') + '</td></tr>' +
+      '<tr><td style="padding:8px 0;color:#666">Lesson date</td><td style="text-align:right">' + E(d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })) + '</td></tr>' +
+      '<tr><td style="padding:12px 0;border-top:2px solid #111;font-size:1.1rem"><b>Amount paid</b></td><td style="text-align:right;border-top:2px solid #111;font-size:1.2rem"><b>' + money(l.payment_received) + '</b></td></tr></table>' +
+      '<div style="margin-top:28px;font-size:.9rem">Paid to <b>' + E(name || 'your instructor') + '</b>, DriveSQ driving instructor.</div><div style="margin-top:24px;color:#888;font-size:.78rem">Thank you. DriveSQ Driving School, drivesq.co.uk</div>' +
+      '<div style="margin-top:20px"><button onclick="window.print()" style="padding:8px 16px;font-size:.9rem">Print or save as PDF</button></div></body>';
+  }
+  function _receipt(id) {
+    var l = S.lessons.filter(function (x) { return String(x.id) === String(id); })[0]; if (!l) return;
+    var w = window.open('', '_blank'); if (!w) { toast('Allow pop-ups to see the receipt.', 'error'); return; }
+    w.document.write(receiptHtml(l, C.instr && (C.instr.full_name || C.instr.name))); w.document.close();
   }
   function _kind(k) { S.kind = k; draw(); }
   function _year(y) { S.year = +y; render(S.host); }
@@ -68,5 +90,5 @@
     var blob = new Blob([out.map(function (r) { return r.map(q).join(','); }).join('\n')], { type: 'text/csv' }), a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = 'drivesq-books-' + label(S.year).replace('/', '-') + '.csv'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
-  window.DSQBooks = { init: init, render: render, totals: totals, _kind: _kind, _year: _year, _add: _add, _del: _del, _csv: _csv };
+  window.DSQBooks = { receiptHtml: receiptHtml, _receipt: _receipt, init: init, render: render, totals: totals, _kind: _kind, _year: _year, _add: _add, _del: _del, _csv: _csv };
 })();
