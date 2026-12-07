@@ -21,4 +21,12 @@ ok(r.flag==='1'&&r.hasTok,'admin session stored in the browser');r=await run('no
  await p.addInitScript(()=>{localStorage.setItem('dsq_admin_session',JSON.stringify({ok:true,ts:Date.now(),email:'a@a'}));localStorage.setItem('dsq_admin_sbsess','1');});
  await p.goto('http://localhost:8765/admin.html',{waitUntil:'domcontentloaded'});await p.waitForTimeout(3000);
  const gone=await p.evaluate(()=>localStorage.getItem('dsq_admin_session'));ok(gone===null,'returning admin with no stored session is sent back to sign in');await p.close();}
+
+for(const [isAdmin,label] of [[false,'a browser flag typed in by hand (no real admin session) is NOT let into the admin page'],[true,'a real admin session is let in']]){const p=await b.newPage();
+ await p.route('**/*',async r=>{const u=new URL(r.request().url());if(u.href.includes('supabase-js'))return r.fulfill({path:'/tmp/claude-0/sbjs/package/dist/umd/supabase.js',contentType:'application/javascript'});
+  if(u.pathname.startsWith('/rest/v1/rpc/dsq_is_admin'))return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(isAdmin)});
+  if(u.pathname.startsWith('/rest/v1/'))return r.fulfill({status:200,contentType:'application/json',body:'[]'});if(u.pathname.includes('/functions/'))return r.fulfill({status:200,contentType:'application/json',body:'{}'});return u.hostname==='localhost'?r.continue():r.fulfill({status:200,body:''});});
+ await p.addInitScript(()=>{localStorage.setItem('dsq_admin_session',JSON.stringify({ok:true,ts:Date.now(),email:'forged@x'}));});
+ await p.goto('http://localhost:8765/admin.html',{waitUntil:'domcontentloaded'});await p.waitForTimeout(3000);
+ const shown=await p.evaluate(()=>!document.getElementById('mainPage').classList.contains('hidden'));ok(shown===isAdmin,label);await p.close();}
 console.log(f?'FAILED':'ALL PASS');await b.close();})();

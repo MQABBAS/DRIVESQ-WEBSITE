@@ -4062,8 +4062,14 @@ async function _secureBadge(){
     el.textContent=ok?'🔒 Secure admin session':'⚠ Not a secure admin session — sign out and in again';
   }catch(e){}
 }
+/* A saved "signed in" flag in the browser is NOT proof of anything (anyone can type one into the console). The server decides: dsq_is_admin() is true only for a real admin session
+   made by the admin-login function (the role is set on the server and cannot be edited by the user). If that check is not installed yet, or the network is down, the old behaviour stays. */
 async function _sbSessionOk(){
-  try{if(localStorage.getItem('dsq_admin_sbsess')!=='1')return true;const r=await sb.auth.getSession();return !!(r&&r.data&&r.data.session);}catch(e){return true;}
+  try{
+    const r=await sb.rpc('dsq_is_admin');
+    if(r&&r.error)return localStorage.getItem('dsq_admin_sbsess')!=='1'||!!((await sb.auth.getSession()).data||{}).session;   // check not installed / unreachable
+    return r.data===true;
+  }catch(e){return true;}
 }
 if(_isSessionValid()){
   const _go=async()=>{if(await _sbSessionOk()){showApp();_secureBadge();}else{_clearSession();}};
