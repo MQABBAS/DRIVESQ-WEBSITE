@@ -4059,7 +4059,7 @@ async function _secureBadge(){
     if(missing)return; // step A SQL not run yet: nothing to show
     let el=document.getElementById('secBadge');if(!el){el=document.createElement('div');el.id='secBadge';el.style.cssText='position:fixed;left:10px;bottom:10px;z-index:9999;font:700 .7rem Inter,sans-serif;padding:5px 10px;border-radius:99px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.4)';el.onclick=()=>el.remove();document.body.appendChild(el);}
     el.style.background=ok?'#14532d':'#7f1d1d';el.style.color=ok?'#bbf7d0':'#fecaca';
-    el.textContent=ok?'🔒 Secure admin session':'⚠ Not a secure admin session — sign out and in again';
+    el.textContent=ok?'🔒 Secure admin session':'⚠ Not a secure admin session — sign out and in again';if(ok)dsqMigrateInstrPw();
   }catch(e){}
 }
 /* A saved "signed in" flag in the browser is NOT proof of anything (anyone can type one into the console). The server decides: dsq_is_admin() is true only for a real admin session
@@ -4076,6 +4076,31 @@ if(_isSessionValid()){
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',_go,{once:true});else setTimeout(_go,0);
 }
 
+/* instructor passwords are checked and stored by the instructor-login function (hash on the server + an admin-only copy). Best effort: returns true when saved there. */
+async function dsqInstrFnAdmin(body){
+  try{
+    const r=await sb.auth.getSession(),tok=r&&r.data&&r.data.session&&r.data.session.access_token;if(!tok)return null;
+    const rr=await fetch(SB_URL+'/functions/v1/instructor-login',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+tok},body:JSON.stringify(body)});
+    if(rr.status===404)return null;return await rr.json().catch(()=>null);
+  }catch(e){return null;}
+}
+async function dsqAdminInstrPw(idOrBadge,pw){
+  try{
+    let id=String(idOrBadge||'');
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(id)){const{data}=await sb.from('instructors').select('id').eq('badge_number',id).maybeSingle();id=data&&data.id;}
+    if(!id||!pw)return false;
+    const j=await dsqInstrFnAdmin({action:'set_password',instructor_id:id,password:pw});return !!(j&&j.ok);
+  }catch(e){return false;}
+}
+/* once per browser session, with a real admin session: copy every instructor's existing password into the locked tables (nothing is removed; the readable copies are wiped later by SQL) */
+async function dsqMigrateInstrPw(){
+  try{
+    if(sessionStorage.getItem('dsq_instr_pw_migrated'))return;
+    const j=await dsqInstrFnAdmin({action:'migrate_all'});if(!j||!j.ok)return;
+    sessionStorage.setItem('dsq_instr_pw_migrated','1');
+    if(j.moved>0&&typeof showToast==='function')showToast('🔒 '+j.moved+' instructor password'+(j.moved===1?'':'s')+' now stored securely','success',5000);
+  }catch(e){}
+}
 async function doLogin(){
   const btn=document.getElementById('loginBtn');
   const errEl=document.getElementById('loginErr');
@@ -4734,6 +4759,8 @@ function stopInstrAssignStatsRefresh(){
 async function loadInstrs(){
   const{data}=await sb.from('instructors').select('*').order('created_at',{ascending:false});
   allInstrs=data||[];
+  // the admin's own copy of each password (admin-only table): used by "Send Login Details" and the edit screen, so they keep working once the readable column is wiped
+  try{const sec=await sb.from('instructor_secrets').select('instructor_id,password');if(!sec.error&&sec.data){const m={};sec.data.forEach(x=>{if(x.password)m[x.instructor_id]=x.password;});allInstrs.forEach(i=>{if(m[i.id])i.password=m[i.id];});}}catch(e){}
   // Compute weekly hours per instructor
   const mon=getMonday(0),sun=new Date(mon);sun.setDate(sun.getDate()+6);
   const weekStart=new Date(mon);weekStart.setHours(0,0,0,0);
@@ -8449,10 +8476,11 @@ async function saveEdit(){
       const{error:e3}=await sb.from('instructors').update(safeBase).eq('id',id);
       if(e3){showToast('Failed to save: '+e3.message,'error',6000);console.error('saveEdit error:',e3);return;}
       showToast('Saved (instructor_model column not in DB yet — add it in Supabase to persist this field)','warn',7000);
-      await _frFeeSave(id);closeModal('editModal');await loadInstrs();_catchUp();return;
+      if(np)await dsqAdminInstrPw(id,np);await _frFeeSave(id);closeModal('editModal');await loadInstrs();_catchUp();return;
     }
   }
 
+  if(np)await dsqAdminInstrPw(id,np);
   await _frFeeSave(id);
   showToast('Changes saved ✓','success');closeModal('editModal');
   await loadInstrs();_catchUp();
@@ -8998,12 +9026,12 @@ async function createInstructor(){
       if(e3){showToast('Failed. Email or badge may already exist.','error');return;}
       showToast('Account created (add instructor_model column in Supabase to save the model label)','warn',7000);
       ['ai-name','ai-badge','ai-phone','ai-email','ai-area','ai-coverage','ai-address','ai-password'].forEach(id=>document.getElementById(id).value='');
-      await loadInstrs();populateDropdowns();_newInstrCatchUp(badge);return;
+      await dsqAdminInstrPw(badge,password);await loadInstrs();populateDropdowns();_newInstrCatchUp(badge);return;
     }
   }
   showToast(`✅ Account created for ${name}!`,'success');
   ['ai-name','ai-badge','ai-phone','ai-email','ai-area','ai-coverage','ai-address','ai-password'].forEach(id=>document.getElementById(id).value='');
-  await loadInstrs();populateDropdowns();_newInstrCatchUp(badge);
+  await dsqAdminInstrPw(badge,password);await loadInstrs();populateDropdowns();_newInstrCatchUp(badge);
 }
 function _newInstrCatchUp(badge){try{const i=(allInstrs||[]).find(x=>String(x.badge_number||'')===String(badge));if(i&&window.DSQAutoMail&&DSQAutoMail.catchUp)DSQAutoMail.catchUp(i,'');}catch(e){}}
 
@@ -18443,6 +18471,7 @@ document.addEventListener('click',e=>{
     btn.disabled = false; btn.innerHTML = label0;
     if (r.error || !r.data) { const msg = (r.error && r.error.message) || "unknown error"; return showErr(/email/i.test(msg) && /null|not-null/i.test(msg) ? "Your database needs an email for instructors — add their email and try again." : /duplicate|unique/i.test(msg) ? "That badge number or email is already used by another account." : "Couldn't create the account: " + msg); }
     const newId = r.data.id;
+    try { await dsqAdminInstrPw(newId, pass); } catch (e) {}
     try { await c.from("external_drivers").update({ instructor_id: newId, phone: v("phone"), updated_at: new Date().toISOString() }).eq("id", d.id); } catch (e) {}
     d.instructor_id = newId; d.phone = v("phone");
     try { if (typeof loadInstrs === "function") await loadInstrs(); if (typeof populateDropdowns === "function") populateDropdowns(); } catch (e) {}

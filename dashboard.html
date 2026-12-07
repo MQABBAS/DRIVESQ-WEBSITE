@@ -2806,7 +2806,7 @@ if(instr&&instr.id){
 }else{
   showLoginOverlay();
 }
-function logout(){localStorage.removeItem('dsq_instructor');location.reload();}
+function logout(){localStorage.removeItem('dsq_instructor');localStorage.removeItem('dsq_instr_sbsess');let done=false;const go=()=>{if(!done){done=true;location.reload();}};try{Promise.resolve(sb.auth.signOut()).catch(()=>{}).then(go);setTimeout(go,800);}catch(e){go();}}
 
 /* ── LOGIN OVERLAY LOGIC ── */
 function showLoginOverlay(){
@@ -2879,6 +2879,17 @@ function loShowRegMsg(type,text){
   el.style.color=type==='error'?'#f87171':'#4ade80';
   el.textContent=text;
 }
+/* instructor-login function: returns {available:false} when it is not deployed yet (404 / unreachable) so the old behaviour keeps working until then */
+async function dsqInstrFn(body){
+  try{
+    let tok=SB_KEY;try{const r=await sb.auth.getSession();if(r&&r.data&&r.data.session)tok=r.data.session.access_token;}catch(e){}
+    const rr=await fetch(SB_URL+'/functions/v1/instructor-login',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+tok},body:JSON.stringify(body)});
+    if(rr.status===404)return{available:false};
+    const j=await rr.json().catch(()=>null);if(!j||typeof j.ok!=='boolean')return{available:false};
+    if(j.error&&/Run the instructor-login SQL first/.test(j.error))return{available:false};   // function there, tables not made yet: old behaviour
+    return{available:true,status:rr.status,j};
+  }catch(e){return{available:false};}
+}
 async function loHandleLogin(e){
   e.preventDefault();
   const btn=document.getElementById('lo-loginBtn');
@@ -2889,15 +2900,32 @@ async function loHandleLogin(e){
   const badge=document.getElementById('lo-badge').value.trim().toUpperCase();
   const pass=document.getElementById('lo-pass').value;
   try{
-    const{data,error}=await sb.from('instructors').select('*').eq('badge_number',badge).maybeSingle();
-    if(error){showMsg('Connection error. Please try again.');return;}
-    if(!data){showMsg('Badge number not found.');return;}
-    if(data.status==='pending'){showMsg('⏳ Your account is pending admin approval. Usually within 24 hours.','info');return;}
-    if(data.status==='rejected'){showMsg('Your application was not approved. Please WhatsApp DriveSQ.');return;}
-    // a blocked ('suspended') instructor can still sign in: they only see their outstanding balance (see checkSuspended)
-    let hashPass;try{hashPass=btoa(pass);}catch(ex){hashPass=btoa(encodeURIComponent(pass));}
-    if(data.password_hash!==hashPass){showMsg('Incorrect password. Please try again.');return;}
-    localStorage.setItem('dsq_instructor',JSON.stringify({id:data.id,name:data.full_name,badge:data.badge_number,type:data.badge_type,phone:data.phone,email:data.email,area:data.area,profile_photo_url:data.profile_photo_url}));
+    // Safer login: the password is checked on the server (instructor-login function), never in the browser. Until that function is deployed the old check below is used.
+    const fr=await dsqInstrFn({action:'login',badge,password:pass});
+    let prof=null;
+    if(fr.available){
+      const j=fr.j||{};
+      if(!j.ok){
+        if(j.status==='pending'){showMsg(j.error,'info');return;}
+        showMsg(j.error||'Could not sign in. Please try again.');return;
+      }
+      prof=j.instructor;
+      try{
+        if(j.session&&j.session.access_token){await sb.auth.setSession({access_token:j.session.access_token,refresh_token:j.session.refresh_token});localStorage.setItem('dsq_instr_sbsess','1');}
+        else localStorage.removeItem('dsq_instr_sbsess');
+      }catch(ex){localStorage.removeItem('dsq_instr_sbsess');}
+    }else{
+      const{data,error}=await sb.from('instructors').select('*').eq('badge_number',badge).maybeSingle();
+      if(error){showMsg('Connection error. Please try again.');return;}
+      if(!data){showMsg('Badge number not found.');return;}
+      if(data.status==='pending'){showMsg('⏳ Your account is pending admin approval. Usually within 24 hours.','info');return;}
+      if(data.status==='rejected'){showMsg('Your application was not approved. Please WhatsApp DriveSQ.');return;}
+      // a blocked ('suspended') instructor can still sign in: they only see their outstanding balance (see checkSuspended)
+      let hashPass;try{hashPass=btoa(pass);}catch(ex){hashPass=btoa(encodeURIComponent(pass));}
+      if(data.password_hash!==hashPass){showMsg('Incorrect password. Please try again.');return;}
+      prof={id:data.id,name:data.full_name,badge:data.badge_number,type:data.badge_type,phone:data.phone,email:data.email,area:data.area,profile_photo_url:data.profile_photo_url};
+    }
+    localStorage.setItem('dsq_instructor',JSON.stringify({id:prof.id,name:prof.name,badge:prof.badge,type:prof.type,phone:prof.phone,email:prof.email,area:prof.area,profile_photo_url:prof.profile_photo_url}));
     btn.textContent='✓ Signed in…';
     btn.style.background='linear-gradient(135deg,#16a34a,#15803d)';
     try{_sfx.login();}catch(e){}
@@ -2928,21 +2956,27 @@ async function loHandleRegister(e){
   document.getElementById('lo-regMsg').style.display='none';
   const badge=document.getElementById('lo-rBadge').value.trim().toUpperCase();
   try{
+    const fields={full_name:document.getElementById('lo-rName').value.trim(),badge_type:document.getElementById('lo-rType').value,car_type:document.getElementById('lo-rCarType').value,phone:document.getElementById('lo-rPhone').value.trim(),email:document.getElementById('lo-rEmail').value.trim().toLowerCase(),area:document.getElementById('lo-rArea').value.trim()};
+    const fr=await dsqInstrFn({action:'register',badge,password:pass,fields});
+    if(fr.available){
+      if(!(fr.j&&fr.j.ok)){loShowRegMsg('error',(fr.j&&fr.j.error)||'Something went wrong. Please try again or WhatsApp DriveSQ.');return;}
+    }else{
     const{data:existing}=await sb.from('instructors').select('id').eq('badge_number',badge).maybeSingle();
     if(existing){loShowRegMsg('error','This badge number is already registered.');return;}
     const{error}=await sb.from('instructors').insert([{
-      full_name:document.getElementById('lo-rName').value.trim(),
+      full_name:fields.full_name,
       badge_number:badge,
-      badge_type:document.getElementById('lo-rType').value,
-      car_type:document.getElementById('lo-rCarType').value,
-      phone:document.getElementById('lo-rPhone').value.trim(),
-      email:document.getElementById('lo-rEmail').value.trim().toLowerCase(),
-      area:document.getElementById('lo-rArea').value.trim(),
+      badge_type:fields.badge_type,
+      car_type:fields.car_type,
+      phone:fields.phone,
+      email:fields.email,
+      area:fields.area,
       password_hash:(()=>{try{return btoa(pass);}catch(ex){return btoa(encodeURIComponent(pass));}})(),
       status:'pending',
       created_at:new Date().toISOString()
     }]);
     if(error)throw error;
+    }
     document.getElementById('lo-regForm').style.display='none';
     document.getElementById('lo-pendingView').style.display='block';
   }catch(err){
@@ -5627,7 +5661,15 @@ async function saveProfile(){
   const badgeExpiry=document.getElementById('pBadgeExpiry')?.value||null;
   const coveragePostcodes=(document.getElementById('pCoverage')?.value||'').toUpperCase().trim()||null;
   const updates={full_name:document.getElementById('pName').value.trim(),phone:document.getElementById('pPhone').value.trim(),email:document.getElementById('pEmail').value.trim(),area:document.getElementById('pArea').value.trim(),car_model:document.getElementById('pCarModel').value.trim(),car_plate:document.getElementById('pCarPlate').value.trim().toUpperCase(),car_type:document.getElementById('pCarType').value,badge_expiry:badgeExpiry||null,coverage_postcodes:coveragePostcodes};
-  if(newPwd){updates.password=newPwd;updates.password_hash=btoa(newPwd);}
+  let pwViaFn=false;
+  if(newPwd){
+    // Safer: the server saves it (it needs the signed-in instructor session from the new login). Until the function is deployed, the old way is used.
+    const fr=await dsqInstrFn({action:'set_password',instructor_id:instr.id,password:newPwd});
+    if(fr.available){
+      if(!(fr.j&&fr.j.ok)){showToast(fr.status===401||fr.status===403?'Please sign out and sign in again, then change your password.':((fr.j&&fr.j.error)||'Could not change your password.'));btn.innerHTML='<i class="bi bi-check-lg me-1"></i>Save All Changes';btn.disabled=false;return;}
+      pwViaFn=true;
+    }else{updates.password=newPwd;updates.password_hash=btoa(newPwd);}
+  }
   try{
     const pFile=document.getElementById('profilePhotoInput').files[0];
     const bFile=document.getElementById('badgeInput').files[0];
@@ -5702,6 +5744,11 @@ async function saveForgotPwd(){
   if(!newPwd||!confirmPwd){showToast('Fill both password fields.');return;}
   if(newPwd!==confirmPwd){showToast('Passwords do not match.');return;}
   if(newPwd.length<6){showToast('Password must be at least 6 characters.');return;}
+  // Safer: the server checks badge + phone and saves the new password. Until that function is deployed the old way below is used.
+  const fr=await dsqInstrFn({action:'reset',badge:fpVerifiedBadge,phone:fpVerifiedPhone,password:newPwd});
+  if(fr.available){
+    if(!(fr.j&&fr.j.ok)){showToast((fr.j&&fr.j.error)||'Error resetting password. Contact admin.');return;}
+  }else{
   // Try RPC first, fallback to direct update
   const{data,error}=await sb.rpc('reset_instructor_password',{p_badge_number:fpVerifiedBadge,p_phone:fpVerifiedPhone,p_new_password:newPwd});
   if(error||data==='not_found'){
@@ -5711,6 +5758,7 @@ async function saveForgotPwd(){
     if(instr2){
       await sb.from('instructors').update({password:newPwd,password_hash:btoa(newPwd)}).eq('id',instr2.id);
     } else {showToast('Error resetting password. Contact admin.');return;}
+  }
   }
   closeModal('forgotPwdModal');
   showToast('Password updated ✓ You can now log in.','success');
