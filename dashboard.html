@@ -3036,6 +3036,23 @@ function esc(s){return(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace
 function jsEsc(s){return String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\n/g,'\\n').replace(/\r/g,'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 function lClass(t){return(t||'Manual').replace(/\s+/g,'-');}
 function normalizePhone(raw){let p=(raw||'').replace(/[\s\-\(\)\.]/g,'');if(p.startsWith('+44'))p='0'+p.slice(3);if(p.startsWith('0044'))p='0'+p.slice(4);return p;}
+// Find the student's app account so a lesson shows up in their portal. Tries name under this instructor,
+// then phone under this instructor, then phone across ALL instructors (reassigned / not yet moved accounts).
+// Several matches: prefer this instructor's account, then the most recently used one. Returns id or null.
+async function resolveStudentAccountId(name,phone){
+  const pick=(rows)=>{if(!rows||!rows.length)return null;if(rows.length===1)return rows[0].id;const mine=rows.filter(r=>r.instructor_id===instr.id);const pool=mine.length?mine:rows;return pool.slice().sort((a,b)=>String(b.last_login||'').localeCompare(String(a.last_login||'')))[0].id;};
+  const cols='id,instructor_id,last_login';
+  try{
+    const nm=(name||'').trim();
+    if(nm){const{data}=await sb.from('student_accounts').select(cols).eq('instructor_id',instr.id).ilike('full_name',nm).limit(5);if(data&&data.length===1)return data[0].id;}
+    const d=(phone||'').replace(/\D/g,'');
+    if(d.length>=10){const p7=d.replace(/^44/,'0').replace(/^(?!0)/,'0'),p4='44'+p7.replace(/^0/,'');
+      const{data}=await sb.from('student_accounts').select(cols).in('phone',[p7,p4,'+'+p4,p7.replace(/^(\d{5})(\d{6})$/,'$1 $2')]).limit(10);
+      const r=pick(data);if(r)return r;}
+    if(nm){const{data}=await sb.from('student_accounts').select(cols).eq('instructor_id',instr.id).ilike('full_name',nm).limit(5);const r=pick(data);if(r)return r;}
+  }catch(e){}
+  return null;
+}
 function cleanPhone(p){return normalizePhone(p).replace(/\D/g,'');}
 function waLink(phone,msg){const p=cleanPhone(phone);if(!p)return null;return'https://wa.me/44'+p.replace(/^0/,'')+(msg?'?text='+encodeURIComponent(msg):'');}
 function gen5Code(){return String(Math.floor(10000+Math.random()*90000));}
@@ -4653,10 +4670,7 @@ async function saveLesson(e){
   try{
     const _pay=parseFloat(document.getElementById('lPayment')?.value)||null;
     // Look up student_account_id so student can find this lesson in their app
-    let _sAccId=null;
-    try{const{data:_sa}=await sb.from('student_accounts').select('id').eq('instructor_id',instr.id).ilike('full_name',studentName).limit(2);_sAccId=(_sa&&_sa.length===1)?_sa[0].id:null;}catch(e){}
-    // names often differ a little ("Sam" / "Sam Student"), so fall back to the phone number the student signs in with
-    if(!_sAccId){try{const _p0=normalizePhone(document.getElementById('lPhone').value.trim()).replace(/\D/g,'');if(_p0.length>=10){const _p7=_p0.replace(/^44/,'0').replace(/^(?!0)/,'0'),_p4='44'+_p7.replace(/^0/,'');const{data:_sp}=await sb.from('student_accounts').select('id').eq('instructor_id',instr.id).in('phone',[_p7,_p4,'+'+_p4]).limit(2);if(_sp&&_sp.length===1)_sAccId=_sp[0].id;}}catch(e){}}
+    let _sAccId=await resolveStudentAccountId(studentName,document.getElementById('lPhone').value);
     const lessonPayload={instructor_id:instr.id,lesson_date:activeDate,start_time:document.getElementById('lTime').value,duration_hours:parseFloat(document.getElementById('lDur').value),student_name:studentName,student_phone:normalizePhone(document.getElementById('lPhone').value.trim()).replace(/\D/g,'')||null,pickup_address:document.getElementById('lAddr').value.trim(),lesson_type:document.getElementById('lType').value,notes:document.getElementById('lNotes').value.trim(),payment_received:_pay,student_account_id:_sAccId,created_at:new Date().toISOString()};
     let lessonSaved=false;
     const tryInsertLesson=async(payload)=>{
@@ -4864,7 +4878,7 @@ async function saveEditedLesson(){
   // Build update payload — no updated_at as lessons table may not have it
   // Also look up student_account_id in case it wasn't set when lesson was created
   let _updAccId=null;
-  try{const{data:_sa2}=await sb.from('student_accounts').select('id').eq('instructor_id',instr.id).ilike('full_name',studentName).maybeSingle();_updAccId=_sa2?.id||null;}catch(e){}
+  try{_updAccId=await resolveStudentAccountId(studentName,(document.getElementById('elPhone')||{}).value||'');}catch(e){}
   const updates={
     student_name:studentName,
     lesson_date:newDate,
@@ -4874,9 +4888,9 @@ async function saveEditedLesson(){
     pickup_address:addr,
     lesson_type:ltype,
     notes:notes,
-    payment_received:pay,
-    student_account_id:_updAccId
+    payment_received:pay
   };
+  if(_updAccId)updates.student_account_id=_updAccId; // never wipe an existing link with null
   // Reschedule detection — compare against the lesson as it was before this edit opened
   const wasRescheduled=detailData&&detailData.id===id&&(detailData.lesson_date!==newDate||detailData.start_time!==newTime);
 
@@ -5556,7 +5570,7 @@ async function confirmApprove(){
   try{
     const{data:req}=await sb.from('student_requests').select('*').eq('id',id).single();if(!req)return;
     let _caAccId2=null;
-    try{const{data:_ca2}=await sb.from('student_accounts').select('id').eq('instructor_id',instr.id).ilike('full_name',req.student_name).maybeSingle();_caAccId2=_ca2?.id||null;}catch(e){}
+    try{_caAccId2=await resolveStudentAccountId(req.student_name,req.student_phone);}catch(e){}
     const{data:lesson,error}=await sb.from('lessons').insert([{instructor_id:instr.id,lesson_date:date,start_time:time,duration_hours:dur,student_name:req.student_name,student_phone:req.student_phone,pickup_address:req.pickup_address,lesson_type:req.lesson_type||'Manual',notes:document.getElementById('approveNotes').value.trim(),student_account_id:_caAccId2,created_at:new Date().toISOString()}]).select().single();
     if(error){showToast('Error adding lesson.');return;}
     await sb.from('student_requests').update({status:'approved',lesson_id:lesson.id,responded_at:new Date().toISOString()}).eq('id',id);

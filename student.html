@@ -1658,7 +1658,19 @@ async function loadTopics(){
   studentTopics=data||[];
 }
 
+/* Lessons booked or moved before the student's account was linked (reassign, name mismatch) have no student_account_id and would be invisible.
+   Claim the unlinked ones that carry this student's phone number, or this instructor's lessons under this name. */
+async function claimUnlinkedLessons(){
+  try{
+    const me=currentStudent,core=phoneCore(me.phone);
+    const rows=new Map();
+    if(core.length>=7){const{data}=await sb.from('lessons').select('id,student_phone').is('student_account_id',null).ilike('student_phone',phoneLikePat(core)).limit(200);(data||[]).filter(l=>samePhone(l.student_phone,me.phone)).forEach(l=>rows.set(l.id,1));}
+    const nmv=String(me.full_name||me.name||'').trim();if(me.instructor_id&&nmv){const{data}=await sb.from('lessons').select('id').is('student_account_id',null).eq('instructor_id',me.instructor_id).ilike('student_name',nmv).limit(200);(data||[]).forEach(l=>rows.set(l.id,1));}
+    if(rows.size)await sb.from('lessons').update({student_account_id:me.id}).in('id',[...rows.keys()]);
+  }catch(e){}
+}
 async function loadLessons(){
+  await claimUnlinkedLessons();
   const{data}=await sb.from('lessons').select('*').eq('student_account_id',currentStudent.id).order('lesson_date',{ascending:false});
   studentLessons=data||[];
   // Find next upcoming lesson

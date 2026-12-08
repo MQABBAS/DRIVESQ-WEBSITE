@@ -6456,6 +6456,13 @@ async function _moveStudentLinks(o){
     chk(await sb.from('student_accounts').update({instructor_id:nw,updated_at:ts}).in('id',accIds),'student_accounts');
     let q=sb.from('student_messages').update({instructor_id:nw}).in('student_account_id',accIds);if(old)q=q.eq('instructor_id',old);chk(await q,'student_messages');
     q=sb.from('student_progress').update({instructor_id:nw}).in('student_account_id',accIds);if(old)q=q.eq('instructor_id',old);chk(await q,'student_progress');
+    // lessons the student cannot see because they were never linked to the portal account (both instructors' rows)
+    try{
+      const ins=[nw].concat(old?[old]:[]);
+      const lr=chk(await sb.from('lessons').select('id,student_name,student_phone,student_account_id').in('instructor_id',ins).is('student_account_id',null),'lessons lookup');
+      const lids=(lr.data||[]).filter(same).map(x=>x.id);
+      if(lids.length)chk(await sb.from('lessons').update({student_account_id:accIds[0]}).in('id',lids),'lessons relink');
+    }catch(e){}
   }
   if(old){
     // 2. check-ins: the same referral continuing -> follow the new instructor; otherwise close the old instructor's pending ones
