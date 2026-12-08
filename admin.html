@@ -6389,6 +6389,45 @@ function quickDeleteStudent(idx){
   adminDeleteStudent(true);
 }
 
+/* Put a student back on their instructor's roster (student_profiles). Re-activates an existing/removed profile or creates one, re-activates the portal account and tells the instructor. */
+async function adminAddToRoster(){
+  const c=_adminStudentCtx;if(!c||!c.name){showToast('Open a student first','warn');return;}
+  const instrId=c.instrId||null;
+  if(!instrId){showToast('This student has no instructor yet. Use "Assign" to give them one first.','warn',5000);return;}
+  const instr=allInstrs.find(i=>i.id===instrId);
+  if(!confirm('Add "'+c.name+'" back to '+((instr&&instr.full_name)||'the instructor')+"'s roster?\n\nThey will appear in the instructor's Students list again and the instructor will be notified."))return;
+  const btns=document.querySelectorAll('[data-roster-add]');btns.forEach(b=>b.disabled=true);
+  try{
+    let acc=null;
+    if(c.accId){const r=await sb.from('student_accounts').select('id,phone,email,full_name,instructor_id').eq('id',c.accId).maybeSingle();acc=r.data||null;}
+    const cur=window._sdCurrentStudent;
+    const phone=c.phone||(acc&&acc.phone)||(cur&&cur.name===c.name?cur.phone:'')||null;
+    const address=c.address||(cur&&cur.name===c.name?cur.address:'')||null;
+    const ex=await sb.from('student_profiles').select('id,status,phone').eq('instructor_id',instrId).ilike('name',c.name).limit(1);
+    if(ex.error)throw new Error(ex.error.message);
+    const row=(ex.data||[])[0];
+    let already=false;
+    if(row){
+      already=!/^(inactive|removed|deleted_by_instructor|left|dropped)$/i.test(row.status||'');
+      if(!already){const u=await sb.from('student_profiles').update({status:'active'}).eq('id',row.id);if(u.error)throw new Error(u.error.message);}
+    }else{
+      const i=await sb.from('student_profiles').insert([{instructor_id:instrId,name:c.name,phone:phone,address:address,lesson_type:'Manual',status:'active',created_at:new Date().toISOString()}]);
+      if(i.error)throw new Error(i.error.message);
+    }
+    if(acc){const u=await sb.from('student_accounts').update({status:'active',instructor_id:instrId}).eq('id',acc.id);if(u.error)console.warn('account reactivate',u.error.message);}
+    if(already){showToast(c.name+' is already on the roster','info',4000);}
+    else{
+      sb.from('admin_messages').insert([{instructor_id:instrId,subject:'👤 Student added to your roster: '+c.name,body:'Hi '+(((instr&&instr.full_name)||'').split(' ')[0]||'there')+',\n\n'+c.name+' has been added back to your students by the DriveSQ admin team. They appear in your Students list again.\n\n— DriveSQ',message_type:'general',is_read:false,dismissed:false,created_at:new Date().toISOString()}]).then(()=>{},()=>{});
+      showToast(c.name+' added back to the roster','success');
+    }
+    allStudentsCache.forEach(x=>{if(x.name&&x.name.toLowerCase()===c.name.toLowerCase()&&(!x.instrId||x.instrId===instrId)){x.status='active';x.acctStatus='active';}});
+    try{if(viewingId)loadInstrRoster();}catch(e){}
+    try{filterAllStudents(document.getElementById('studentSearch')?.value||'');}catch(e){}
+  }catch(e){showToast('Could not add to roster: '+(e.message||e),'error',6000);}
+  btns.forEach(b=>b.disabled=false);
+}
+window.adminAddToRoster=adminAddToRoster;
+
 async function restoreStudent(idx){
   const s=_renderedStudents[idx];if(!s)return;
   if(!confirm(`Restore "${s.name}" as an active student?\n\nThis will reactivate their profile and account.`))return;
@@ -7341,6 +7380,7 @@ async function openStudentDetail(idx,_directData){
     <button class="abtn" onclick="adminOpenStudentReferral()" title="Open this student's row in the Referrals section" style="background:rgba(245,197,24,.1);border:1px solid rgba(245,197,24,.35);color:var(--gold);border-radius:8px;padding:6px 12px;font-size:.82rem;min-height:36px;cursor:pointer"><i class="bi bi-cash-coin me-1"></i>Open in Referrals</button><button class="abtn" onclick="adminReassignStudent(null)" title="Pick an instructor from a list instead" style="font-size:.72rem;min-height:36px;padding:6px 10px"><i class="bi bi-list-ul me-1"></i>Quick pick</button>
     <button class="abtn" onclick="openStudentEditModal()" style="background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.3);color:#60a5fa;border-radius:8px;padding:6px 12px;font-size:.82rem;min-height:36px;cursor:pointer"><i class="bi bi-pencil-square me-1"></i>Edit Profile</button>
     <button id="_sdFlagBtn" class="abtn" onclick="toggleStuFlagFromDetail(window._sdCurrentStudent)" style="background:${_isStuFlagged(s)?'rgba(239,68,68,.15)':'rgba(100,116,139,.1)'};border:1px solid ${_isStuFlagged(s)?'rgba(239,68,68,.35)':'rgba(100,116,139,.25)'};color:${_isStuFlagged(s)?'#f87171':'var(--txt3)'};border-radius:8px;padding:6px 12px;font-size:.82rem;min-height:36px;cursor:pointer"><i class="bi bi-flag${_isStuFlagged(s)?'-fill':''} me-1"></i>${_isStuFlagged(s)?'Unflag Student':'Flag Student'}</button>
+    <button class="abtn" data-roster-add onclick="adminAddToRoster()" title="Put this student back on the instructor's roster" style="background:rgba(74,222,128,.12);border:1px solid rgba(74,222,128,.35);color:#4ade80;border-radius:8px;padding:6px 12px;font-size:.82rem;min-height:36px;cursor:pointer"><i class="bi bi-person-plus-fill me-1"></i>Add to Roster</button>
     <button class="abtn" onclick="adminDeleteStudentFromDetail()" style="background:rgba(209,10,17,.12);border:1px solid rgba(209,10,17,.3);color:#f87171;border-radius:8px;padding:6px 12px;font-size:.82rem;min-height:36px;cursor:pointer"><i class="bi bi-trash3-fill me-1"></i>Delete Student</button>`;
   const tc={'Manual':'#3b82f6','Automatic':'#22c55e','Mock Test':'#ef4444','Intensive':'#f97316','Pass Plus':'#a855f7','Refresher':'#eab308'};
   const recentLessons=s.lessons.slice(0,8);
@@ -15394,6 +15434,7 @@ function renderTheoryList(rows){
     <h5><i class="bi bi-person-badge-fill me-2" style="color:#c084fc"></i>Student Profile</h5>
     <div id="adminStudentProfileContent" style="overflow-y:auto;flex:1;margin-top:10px"></div>
     <div style="padding-top:10px;border-top:1px solid var(--bdr);margin-top:8px">
+      <button class="btn-g w-100" data-roster-add onclick="adminAddToRoster()" style="font-size:.8rem;padding:9px;margin-bottom:6px;background:rgba(74,222,128,.12);border:1px solid rgba(74,222,128,.35);color:#4ade80;border-radius:8px"><i class="bi bi-person-plus-fill me-1"></i>Add Student Back to Instructor's Roster</button>
       <button class="btn-r-sm w-100" id="adminDeleteStudentBtn" onclick="adminDeleteStudent()" style="font-size:.8rem;padding:9px"><i class="bi bi-trash3-fill me-1"></i>Permanently Delete Student from System</button>
     </div>
   </div>
