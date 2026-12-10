@@ -1,0 +1,17 @@
+# Bolton SEO pages: log and backlog
+
+Generators (re-run safely, they rewrite pages + sitemap + chips): `generate_bolton.py` (centre/areas/students/prices), `generate_bolton_topics.py` (age, auto vs manual, vs-pages...), `generate_bolton_more.py` (batch 3).
+Tests: `tools/tests/bolton_topics.js`, `tools/tests/bolton_more.js` (server on :8765).
+Rules: only facts from repo data (DVSA, OS Code-Point/Open Roads, DfT, Bolton Council) or computed; no invented instructor/language/price claims. Titles <=60 chars, descriptions 100-160.
+
+## Done
+- Batch 1-2: test centre, compare, theory, roads, town/bus lanes, 20 ward pages, students, prices, age, auto-vs-manual, first-time, waits, best month, cancelled, is-hard, gender, vs-pages x6 + hub, ~45 service/topic pages.
+- Batch 3 (2026-12-10): postcode districts BL1-BL7, pass-rate history, how many lessons calculator, driving in the dark (sunrise/sunset).
+
+## Backlog (ideas, data-backed first)
+- Ward x topic pages: "test centre nearest <ward>" is covered; add "<ward> road safety" from DfT casualty data if ward-level data is available.
+- Theory test: pass rate history by year (X['theory'] has 2022-23+), best month for theory.
+- "Bolton test centre: how to get there / parking / waiting room" (only with verified facts).
+- Retake rules and fees page (GOV.UK: fees, 10 working-day notice, 3 working days between tests).
+- Learner-group pages (over 25s, parents, shift workers, nervous drivers exist) - write only generic, accurate guidance.
+- Province comparison pages: Bolton vs Wigan/Salford/Manchester centres if DVSA data added to _data/dvsa_centres_gm.json.
