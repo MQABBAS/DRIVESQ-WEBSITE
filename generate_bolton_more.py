@@ -22,7 +22,8 @@ F_APP_ = "driving-lesson-app-bolton.html"
 DISTRICTS = ["BL1", "BL2", "BL3", "BL4", "BL5", "BL6", "BL7"]
 F_DIST = {d: f"driving-lessons-{d.lower()}-bolton.html" for d in DISTRICTS}
 F_APP = "driving-lesson-app-bolton.html"
-NEW = [(F_DIST[d], f"Driving lessons {d}") for d in DISTRICTS] + [(F_APP, "Free driving lesson app"), (F_THH, "Bolton theory pass rate history"), (F_BUSY, "How busy is Bolton test centre?"), (F_HIST, "Bolton pass rate history"), (F_HOW, "How many lessons do I need?"), (F_DARK, "Driving in the dark in Bolton")]
+F_GM = "easiest-driving-test-centre-greater-manchester.html"
+NEW = [(F_GM, "Greater Manchester centres ranked")] + [(F_DIST[d], f"Driving lessons {d}") for d in DISTRICTS] + [(F_APP, "Free driving lesson app"), (F_THH, "Bolton theory pass rate history"), (F_BUSY, "How busy is Bolton test centre?"), (F_HIST, "Bolton pass rate history"), (F_HOW, "How many lessons do I need?"), (F_DARK, "Driving in the dark in Bolton")]
 
 
 def more(exclude):
@@ -329,6 +330,43 @@ def app_page():
                           "driving lesson app bolton, theory test app bolton, driving school app, learner driver app, drivesq portal app", hero, secs, faqs, {}, "", (0, 4, 7), ds=False))
 
 
+# ───────────── Greater Manchester league table ─────────────
+F_GM = "easiest-driving-test-centre-greater-manchester.html"
+
+
+def gm_rank():
+    ks = list(C)
+    nm = {k: B.SHORT.get(k) or C[k]["name"].split(" (")[0] for k in ks}
+    cur = {k: C[k]["years"][Y] for k in ks}
+    order = sorted(ks, key=lambda k: -cur[k]["p"]); rank = order.index("bolton") + 1
+    def row(i, k):
+        c = cur[k]; w8 = lastwait(k)
+        return (f'<tr{" style=" + chr(34) + "background:rgba(209,10,17,.06);font-weight:700" + chr(34) if k == "bolton" else ""}><td>{i}</td><td>{e(nm[k])}</td><td data-l="Pass rate"><b>{c["p"]}%</b></td>'
+                f'<td data-l="First time">{C[k]["first"][Y]["p"]}%</td><td data-l="Automatic">{C[k]["auto"][Y]["p"]}%</td><td data-l="Median wait">{w8["med"]} wks</td><td data-l="Tests">{c["n"]:,}</td></tr>')
+    rows = "".join(row(i + 1, k) for i, k in enumerate(order))
+    top, bot = order[0], order[-1]
+    wo = sorted(ks, key=lambda k: lastwait(k)["med"])
+    items = [{"label": nm[k], "value": cur[k]["p"], "hi": k == "bolton"} for k in order]
+    secs = [
+        kpis([(cur["bolton"]["p"], 1, "%", "Bolton pass rate"), (rank, 0, f" of {len(ks)}", "Bolton's rank on pass rate"), (cur[top]["p"], 1, "%", f"highest: {nm[top]}"), (cur[bot]["p"], 1, "%", f"lowest: {nm[bot]}")]),
+        L.sec("table", "League table", f"Greater Manchester driving test centres ranked by pass rate, {Y}", f"The {len(ks)} centres in DVSA's data around Greater Manchester and East Lancashire. Median wait is DVSA's figure for {lastwait('bolton')['mo'].replace('-', ' ')}. Bolton is highlighted.",
+              f'<div class="sol-wrap reveal"><table class="sol-tbl"><thead><tr><th>#</th><th>Centre</th><th>Pass rate</th><th>First time</th><th>Automatic</th><th>Median wait</th><th>Tests</th></tr></thead><tbody>{rows}</tbody></table></div>'),
+        L.sec("chart", "At a glance", "Pass rate by centre", "Red: Bolton.", card("chR"), alt=True),
+        L.sec("wait", "Shortest waits", "Which centre has the shortest wait?", "", L.cards([("bi-hourglass-split", f"{nm[k]}: {lastwait(k)['med']} weeks", f"Pass rate {cur[k]['p']}%") for k in wo[:3]])),
+        L.sec("easy", "Easiest?", "Is 'easiest test centre' the right question?", "", L.cards([("bi-people", "Different candidates", "Pass rates reflect who takes the test, not only the roads."), ("bi-geo-alt", "Distance matters", f'A Bolton test can only be moved to Atherton, Bury or Cheetham Hill. <a href="{B.F_CMP}">Compare the seven centres around Bolton</a>.'), ("bi-bullseye", "Be ready", "Book when your mock tests and instructor say you are consistent.")]), alt=True),
+        B.photos((1, 5, 9), "Recent DriveSQ passes"), more(F_GM), B.sources(("dvsa", "finder"), NOTE)]
+    faqs = [("Which driving test centre has the highest pass rate in Greater Manchester?", f"{nm[top]} at {cur[top]['p']}% in {Y}, on DVSA data for the {len(ks)} centres around Greater Manchester."),
+            ("Where does Bolton rank?", f"{rank} of {len(ks)} on pass rate ({cur['bolton']['p']}%), against a top of {cur[top]['p']}% and a bottom of {cur[bot]['p']}%."),
+            ("Which centre has the shortest wait?", f"{nm[wo[0]]}, at {lastwait(wo[0])['med']} weeks (latest DVSA median).")]
+    data = {"items": items}
+    script = "DSQCharts.bars(document.getElementById('chR'),D.items,{unit:'%',max:80});"
+    hero = L.hero("Official DVSA data · Greater Manchester", '<span class="w">Easiest Test Centre</span> <span class="w w--red">Greater</span> <span class="w">Manchester?</span>', f"all {len(ks)} centres ranked on DVSA {Y} data",
+                  [("bi-trophy", f"Bolton ranks {rank} of {len(ks)}"), ("bi-hourglass-split", "Waits"), ("bi-shield-check", "DVSA official")], [("red", "#table", "bi-table", "See the league table"), ("ghost", "#book", "bi-calendar-check-fill", "Book lessons")])
+    desc = f"Greater Manchester driving test centres ranked on DVSA {Y} data: {nm[top]} {cur[top]['p']}%, Bolton {cur['bolton']['p']}% ({rank} of {len(ks)}), plus waits and tests."
+    return f_(F_GM, page(F_GM, "Test centres ranked", "Easiest Driving Test Centre in Greater Manchester | DriveSQ", desc,
+                         "easiest driving test centre greater manchester, driving test pass rate manchester centres, best test centre near manchester, bolton test centre rank", hero, secs, faqs, data, script, (1, 5, 9)))
+
+
 def link_existing():
     chip = '<a href="bolton-driving-test-centre-pass-rate-wait-time.html">Bolton test centre data</a>'
     n = 0; names = {f for f, _ in NEW}
@@ -341,7 +379,7 @@ def link_existing():
 
 
 def main():
-    out = dict([district(d, i) for i, d in enumerate(DISTRICTS)] + [history(), how_many(), dark(), theory_hist(), busy(), app_page()])
+    out = dict([district(d, i) for i, d in enumerate(DISTRICTS)] + [history(), how_many(), dark(), theory_hist(), busy(), app_page(), gm_rank()])
     for f, h in out.items(): open(os.path.join(HERE, f), "w", encoding="utf-8").write(h)
     sm = os.path.join(HERE, "sitemap-1.xml"); x = open(sm, encoding="utf-8").read()
     for f in out:

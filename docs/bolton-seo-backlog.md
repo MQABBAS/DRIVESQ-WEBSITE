@@ -9,6 +9,7 @@ Rules: only facts from repo data (DVSA, OS Code-Point/Open Roads, DfT, Bolton Co
 - Batch 3 (2026-12-10): postcode districts BL1-BL7, pass-rate history, how many lessons calculator, driving in the dark (sunrise/sunset).
 - Batch 4: theory pass rate history, how busy is Bolton test centre.
 - Batch 5: free driving lesson app page; every Bolton page now carries App Store button + lesson alerts/chat/test-date cards (portal_sec in generate_bolton.py).
+- Batch 6: Greater Manchester centres ranked (all 11 centres in _data/dvsa_centres_gm.json). Unused data: vs-pages for Chadderton, Sale, West Didsbury, Bredbury (low relevance for Bolton learners).
 
 ## Backlog (ideas, data-backed first)
 - Ward x topic pages: "test centre nearest <ward>" is covered; add "<ward> road safety" from DfT casualty data if ward-level data is available.
