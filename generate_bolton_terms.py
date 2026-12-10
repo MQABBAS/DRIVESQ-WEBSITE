@@ -17,11 +17,6 @@ GOV = {"licence": ("GOV.UK - Apply for your first provisional driving licence", 
        "adi": ("GOV.UK - Become an approved driving instructor (ADI)", "https://www.gov.uk/become-a-driving-instructor"),
        "insure": ("GOV.UK - Learning to drive: insurance and supervision rules", "https://www.gov.uk/learn-to-drive-a-car")}
 for k, v in GOV.items(): B.SRC["g_" + k] = v
-TERMS = [("best-driving-school-bolton.html", "Best driving school in Bolton"), ("what-happens-on-driving-test-bolton.html", "What happens on the driving test"), ("show-me-tell-me-questions-bolton.html", "Show me tell me questions"),
-         ("provisional-licence-bolton.html", "Provisional licence guide"), ("learner-driver-insurance-bolton.html", "Learner driver insurance"), ("driving-test-day-checklist-bolton.html", "Test day checklist"),
-         ("test-manoeuvres-explained-bolton.html", "Test manoeuvres explained"), ("first-driving-lesson-bolton.html", "Your first driving lesson"), ("driving-lessons-17-year-olds-bolton.html", "Lessons for 17-year-olds"),
-         ("become-a-driving-instructor-bolton.html", "Become a driving instructor")]
-M.NEW.extend(TERMS)
 K = lambda *a: kpis(list(a))
 CARD = lambda *c: L.cards(list(c))
 

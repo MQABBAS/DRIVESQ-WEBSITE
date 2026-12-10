@@ -23,7 +23,15 @@ DISTRICTS = ["BL1", "BL2", "BL3", "BL4", "BL5", "BL6", "BL7"]
 F_DIST = {d: f"driving-lessons-{d.lower()}-bolton.html" for d in DISTRICTS}
 F_APP = "driving-lesson-app-bolton.html"
 F_GM = "easiest-driving-test-centre-greater-manchester.html"
-NEW = [(F_GM, "Greater Manchester centres ranked")] + [(F_DIST[d], f"Driving lessons {d}") for d in DISTRICTS] + [(F_APP, "Free driving lesson app"), (F_THH, "Bolton theory pass rate history"), (F_BUSY, "How busy is Bolton test centre?"), (F_HIST, "Bolton pass rate history"), (F_HOW, "How many lessons do I need?"), (F_DARK, "Driving in the dark in Bolton")]
+TERMS = [("best-driving-school-bolton.html", "Best driving school in Bolton"), ("what-happens-on-driving-test-bolton.html", "What happens on the driving test"), ("show-me-tell-me-questions-bolton.html", "Show me tell me questions"),
+         ("provisional-licence-bolton.html", "Provisional licence guide"), ("learner-driver-insurance-bolton.html", "Learner driver insurance"), ("driving-test-day-checklist-bolton.html", "Test day checklist"),
+         ("test-manoeuvres-explained-bolton.html", "Test manoeuvres explained"), ("first-driving-lesson-bolton.html", "Your first driving lesson"), ("driving-lessons-17-year-olds-bolton.html", "Lessons for 17-year-olds"),
+         ("become-a-driving-instructor-bolton.html", "Become a driving instructor")]
+TERMS2 = [("move-your-driving-test-from-bolton.html", "Move your test from Bolton"), ("failed-driving-test-retake-bolton.html", "Failed your test? Retakes in Bolton"),
+          ("driving-lessons-bolton-town-centre.html", "Town centre driving lessons"), ("lane-discipline-roundabouts-bolton.html", "Lane discipline and roundabouts"),
+          ("eco-driving-lessons-bolton.html", "Eco and smooth driving"), ("evening-driving-lessons-bolton.html", "Evening driving lessons"),
+          ("nhs-driving-lessons-bolton.html", "NHS staff driving lessons"), ("driving-lessons-mature-learners-bolton.html", "Lessons for mature learners")]
+NEW = TERMS + TERMS2 + [(F_GM, "Greater Manchester centres ranked")] + [(F_DIST[d], f"Driving lessons {d}") for d in DISTRICTS] + [(F_APP, "Free driving lesson app"), (F_THH, "Bolton theory pass rate history"), (F_BUSY, "How busy is Bolton test centre?"), (F_HIST, "Bolton pass rate history"), (F_HOW, "How many lessons do I need?"), (F_DARK, "Driving in the dark in Bolton")]
 
 
 def more(exclude):

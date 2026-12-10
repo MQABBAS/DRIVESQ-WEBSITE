@@ -11,7 +11,8 @@ Rules: only facts from repo data (DVSA, OS Code-Point/Open Roads, DfT, Bolton Co
 - Batch 5: free driving lesson app page; every Bolton page now carries App Store button + lesson alerts/chat/test-date cards (portal_sec in generate_bolton.py).
 - Batch 6: Greater Manchester centres ranked (all 11 centres in _data/dvsa_centres_gm.json). Unused data: vs-pages for Chadderton, Sale, West Didsbury, Bredbury (low relevance for Bolton learners).
 - Batch 7 (generate_bolton_terms.py): search-term pages: best driving school, what happens on the test, show me tell me, provisional licence, learner insurance, test day checklist, manoeuvres, first lesson, 17-year-olds, become an instructor. Plus a "More Bolton guides" block on the hubs and ~30 older Bolton service pages (link_hubs in generate_bolton_more.py).
-- Term ideas still open: night/eco/lane-discipline/city-centre angles (Manchester families exist, Bolton versions missing), over-40s, driving lessons Bolton Saturday evening, ADHD/autism-friendly lessons (write carefully).
+- Batch 8 (generate_bolton_terms2.py): move test from Bolton, failed test retakes (retake pass rate derived), town centre, roundabouts and lanes, eco driving, evening lessons, NHS lessons, mature learners.
+- Open: ADHD/autism-friendly lessons (needs careful wording), vs-pages for Chadderton/Sale/West Didsbury/Bredbury, ward x season pages. Safe data-backed ideas are now thin; new data (more DVSA centres, Search Console queries) would unlock the next wave.
 
 ## Backlog (ideas, data-backed first)
 - Ward x topic pages: "test centre nearest <ward>" is covered; add "<ward> road safety" from DfT casualty data if ward-level data is available.
