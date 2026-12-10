@@ -378,6 +378,22 @@ def link_existing():
     return n
 
 
+def link_hubs():
+    """one idempotent 'More Bolton guides' block on every page that already carries the Bolton data block (the hubs / service pages)"""
+    a, z = "<!-- DSQ-BOLTON-GUIDES -->", "<!-- /DSQ-BOLTON-GUIDES -->"
+    chips = "".join(f'<a href="/{f}" style="display:inline-block;margin:0 8px 8px 0;padding:7px 14px;border:1px solid #e5e7eb;border-radius:999px;font-size:.86rem;color:#111;text-decoration:none">{e(t)}</a>' for f, t in NEW)
+    blk = (a + '<section style="padding:10px 16px 30px"><div style="max-width:1100px;margin:0 auto"><h2 style="font-family:Oswald,sans-serif;font-size:1.4rem">More Bolton guides, data and tools</h2>'
+           '<p style="font-size:.9rem;color:#555">Test centre data, postcode areas, the free app and everything else for learning to drive in Bolton.</p>' + chips + "</div></section>" + z)
+    n = 0
+    for fn in sorted(os.listdir(HERE)):
+        if not fn.endswith(".html"): continue
+        p = os.path.join(HERE, fn); h = open(p, encoding="utf-8").read()
+        if "</main>" not in h or ("<!-- DSQ-BOLTON-DATA -->" not in h and not ("bolton" in fn and 'class="sol-' not in h)): continue
+        new = re.sub(re.escape(a) + ".*?" + re.escape(z), lambda m: blk, h, flags=re.S) if a in h else h.replace("</main>", blk + "</main>", 1)
+        if new != h: open(p, "w", encoding="utf-8").write(new); n += 1
+    return n
+
+
 def main():
     out = dict([district(d, i) for i, d in enumerate(DISTRICTS)] + [history(), how_many(), dark(), theory_hist(), busy(), app_page(), gm_rank()])
     for f, h in out.items(): open(os.path.join(HERE, f), "w", encoding="utf-8").write(h)
@@ -386,7 +402,7 @@ def main():
         loc = f"<loc>{L.SITE}/{f}</loc>"
         x = re.sub(re.escape(loc) + r"<lastmod>[^<]*</lastmod>", loc + f"<lastmod>{TODAY}</lastmod>", x) if loc in x else x.replace("</urlset>", f"  <url>{loc}<lastmod>{TODAY}</lastmod></url>\n</urlset>")
     open(sm, "w", encoding="utf-8").write(x)
-    print("wrote", len(out), "pages | linked from", link_existing(), "pages")
+    print("wrote", len(out), "pages | linked from", link_existing(), "pages | hubs", link_hubs())
 
 
 if __name__ == "__main__":
