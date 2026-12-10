@@ -7,6 +7,7 @@ Rules: only facts from repo data (DVSA, OS Code-Point/Open Roads, DfT, Bolton Co
 ## Done
 - Batch 1-2: test centre, compare, theory, roads, town/bus lanes, 20 ward pages, students, prices, age, auto-vs-manual, first-time, waits, best month, cancelled, is-hard, gender, vs-pages x6 + hub, ~45 service/topic pages.
 - Batch 3 (2026-12-10): postcode districts BL1-BL7, pass-rate history, how many lessons calculator, driving in the dark (sunrise/sunset).
+- Batch 4: theory pass rate history, how busy is Bolton test centre.
 
 ## Backlog (ideas, data-backed first)
 - Ward x topic pages: "test centre nearest <ward>" is covered; add "<ward> road safety" from DfT casualty data if ward-level data is available.

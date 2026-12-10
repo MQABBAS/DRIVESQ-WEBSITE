@@ -1,7 +1,7 @@
 // Bolton batch-3 SEO pages (districts, history, lessons calculator, daylight): load clean, JSON-LD valid, sitemap + internal links resolve. Needs server on :8765.
 const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..', '..');
 const { chromium } = require('playwright');
-const PAGES = ['driving-lessons-bl1-bolton','driving-lessons-bl2-bolton','driving-lessons-bl3-bolton','driving-lessons-bl4-bolton','driving-lessons-bl5-bolton','driving-lessons-bl6-bolton','driving-lessons-bl7-bolton','bolton-driving-test-pass-rate-history','how-many-driving-lessons-bolton','driving-lessons-in-the-dark-bolton'];
+const PAGES = ['driving-lessons-bl1-bolton','driving-lessons-bl2-bolton','driving-lessons-bl3-bolton','driving-lessons-bl4-bolton','driving-lessons-bl5-bolton','driving-lessons-bl6-bolton','driving-lessons-bl7-bolton','bolton-driving-test-pass-rate-history','how-many-driving-lessons-bolton','driving-lessons-in-the-dark-bolton','bolton-theory-test-pass-rate-history','how-busy-is-bolton-driving-test-centre'];
 (async () => {
   const b = await chromium.launch(); let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) bad++; };
   const sm = fs.readFileSync(path.join(root, 'sitemap-1.xml'), 'utf8');

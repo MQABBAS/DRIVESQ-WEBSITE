@@ -17,9 +17,10 @@ NOTE = "Official statistics on GOV.UK (Open Government Licence v3.0) and Ordnanc
 B.SRC["learn"] = ("GOV.UK - Learn to drive a car: step by step (DVSA)", "https://www.gov.uk/learn-to-drive-a-car")
 B.SRC["cpo"] = B.SRC.get("cpo", ("Ordnance Survey - Code-Point Open and OS Open Roads (Contains OS data © Crown copyright and database right 2026)", "https://www.ordnancesurvey.co.uk/products/os-open-roads"))
 F_HIST, F_HOW, F_DARK = "bolton-driving-test-pass-rate-history.html", "how-many-driving-lessons-bolton.html", "driving-lessons-in-the-dark-bolton.html"
+F_THH, F_BUSY = "bolton-theory-test-pass-rate-history.html", "how-busy-is-bolton-driving-test-centre.html"
 DISTRICTS = ["BL1", "BL2", "BL3", "BL4", "BL5", "BL6", "BL7"]
 F_DIST = {d: f"driving-lessons-{d.lower()}-bolton.html" for d in DISTRICTS}
-NEW = [(F_DIST[d], f"Driving lessons {d}") for d in DISTRICTS] + [(F_HIST, "Bolton pass rate history"), (F_HOW, "How many lessons do I need?"), (F_DARK, "Driving in the dark in Bolton")]
+NEW = [(F_DIST[d], f"Driving lessons {d}") for d in DISTRICTS] + [(F_THH, "Bolton theory pass rate history"), (F_BUSY, "How busy is Bolton test centre?"), (F_HIST, "Bolton pass rate history"), (F_HOW, "How many lessons do I need?"), (F_DARK, "Driving in the dark in Bolton")]
 
 
 def more(exclude):
@@ -227,6 +228,66 @@ document.getElementById('dkM').addEventListener('change',go);document.getElement
                            "sunset times bolton, driving lessons in the dark bolton, night driving lessons bolton, when does it get dark bolton, winter driving lessons bolton", hero, secs, faqs, data, script, (0, 5, 8), ds=False))
 
 
+# ───────────── theory history ─────────────
+
+
+def theory_hist():
+    T = B.X["theory"]["centres"]; G = B.X["theory"]["gb"]; b = T["Bolton"]
+    ys = sorted(b["years"]); gy = sorted(G)
+    bp = [b["years"][y]["p"] for y in ys]; gp = [G[y]["p"] for y in ys]
+    gap = [round(x - z, 1) for x, z in zip(bp, gp)]
+    rows = "".join(f'<tr{" style=" + chr(34) + "font-weight:700" + chr(34) if y == Y else ""}><td>{y}</td><td>{b["years"][y]["n"]:,}</td><td><b>{b["years"][y]["p"]}%</b></td><td>{b["years"][y]["m"]}%</td><td>{b["years"][y]["f"]}%</td><td>{G[y]["p"]}%</td><td>{b["years"][y]["p"] - G[y]["p"]:+.1f}</td></tr>' for y in reversed(ys))
+    gdrop = round(G["2007-08"]["p"] - G[gy[-1]]["p"], 1)
+    secs = [
+        kpis([(bp[-1], 1, "%", f"Bolton theory pass rate {ys[-1]}"), (G[gy[-1]]["p"], 1, "%", "Great Britain"), (b["years"][ys[-1]]["n"], 0, "", "theory tests at Bolton"), (gdrop, 1, " pts", f"fall in the GB pass rate since 2007-08")]),
+        L.sec("table", "Year by year", "Bolton theory test pass rate, every year DVSA gives", "Car theory tests at the Bolton centre. Great Britain for comparison. Difference = Bolton minus Great Britain.",
+              f'<div class="sol-wrap reveal"><table class="sol-tbl"><thead><tr><th>Year</th><th>Tests</th><th>Pass rate</th><th>Men</th><th>Women</th><th>Great Britain</th><th>Diff (pts)</th></tr></thead><tbody>{rows}</tbody></table></div>'),
+        L.sec("gb", "The bigger picture", f"The national theory pass rate has fallen from {G['2007-08']['p']}% to {G[gy[-1]]['p']}%", "Great Britain, car theory test, every year since 2007-08.", card("chG"), alt=True),
+        L.sec("tips", "What to do", "Beat the Bolton theory average", "", L.cards([("bi-journal-check", "Practise free", "DriveSQ learners get 700+ practice questions and 14 mock tests in the Student Portal."),
+              ("bi-graph-up", "Latest month-by-month data", f'<a href="{B.F_TH}">Bolton theory test pass rates</a> with men vs women by month.'),
+              ("bi-geo-alt", "Nearby centres", f"Bolton {bp[-1]}% against Manchester {T['Manchester']['years'][Y]['p']}%, Stockport {T['Stockport']['years'][Y]['p']}% and Preston {T['Preston']['years'][Y]['p']}% in {Y}.")])),
+        B.photos((4, 6, 8), "Recent DriveSQ passes"), more(F_THH), B.sources(("dvsa", "theory"), NOTE)]
+    faqs = [("Has the Bolton theory test pass rate changed over time?", f"At Bolton it went from {bp[0]}% in {ys[0]} to {bp[-1]}% in {ys[-1]}. Great Britain went from {gp[0]}% to {gp[-1]}% over the same years."),
+            ("Do women pass the theory test more often in Bolton?", f"Yes. In {ys[-1]}, {b['years'][ys[-1]]['f']}% of women passed against {b['years'][ys[-1]]['m']}% of men."),
+            ("How many people take the theory test at Bolton?", f"{b['years'][ys[-1]]['n']:,} car theory tests in {ys[-1]}, up from {b['years'][ys[0]]['n']:,} in {ys[0]}.")]
+    data = {"gl": [lab(y) for y in gy], "gv": [G[y]["p"] for y in gy]}
+    script = "DSQCharts.line(document.getElementById('chG'),{label:'GB theory pass rate',unit:'%',digits:1,min:30,series:[{name:'Great Britain',color:'#111',pts:D.gl.map(function(l,i){return[l,D.gv[i]];})}]});"
+    hero = L.hero("Official DVSA data · Bolton", '<span class="w">Theory Pass Rate</span> <span class="w w--red">History</span> <span class="w">Bolton.</span>', "every year of DVSA theory test data for the Bolton centre",
+                  [("bi-graph-up", f"{lab(ys[0])} to {lab(ys[-1])}"), ("bi-people", "Men vs women"), ("bi-shield-check", "DVSA official")], [("red", "#table", "bi-table", "See the years"), ("ghost", "#book", "bi-calendar-check-fill", "Book lessons")])
+    desc = f"Bolton theory test pass rate by year from DVSA: {bp[-1]}% in {ys[-1]} ({G[gy[-1]]['p']}% nationally), men vs women, and the fall since 2007-08."
+    return f_(F_THH, page(F_THH, "Theory pass rate history", "Bolton Theory Test Pass Rate History (DVSA) | DriveSQ", desc,
+                          "bolton theory test pass rate history, theory test pass rate by year, is the theory test getting harder, bolton theory test centre", hero, secs, faqs, data, script, (4, 6, 8)))
+
+
+# ───────────── how busy ─────────────
+def busy():
+    ys = [y for y in sorted(C["bolton"]["years"]) if y >= "2015-16"]
+    last = ys[-1]; n = {k: C[k]["years"][last]["n"] for k in NEAR}
+    order = sorted(NEAR, key=lambda k: -n[k]); rank = order.index("bolton") + 1
+    bn = [C["bolton"]["years"][y]["n"] for y in ys]
+    rows = "".join(f'<tr{" style=" + chr(34) + "font-weight:700;background:rgba(209,10,17,.06)" + chr(34) if k == "bolton" else ""}><td>{e(SHORT[k])}</td><td>{n[k]:,}</td><td>{round(n[k] / 253)}</td><td>{C[k]["years"][last]["p"]}%</td></tr>' for k in order)
+    series = {k: [C[k]["years"][y]["n"] if y in C[k]["years"] else None for y in ys] for k in NEAR}
+    peak = ys[bn.index(max(bn))]
+    secs = [
+        kpis([(n["bolton"], 0, "", f"car tests at Bolton in {last}"), (round(n["bolton"] / 253), 0, "", "tests per working day (about)"), (rank, 0, f" of {len(NEAR)}", "Bolton's rank by tests among nearby centres"), (round(100 * (bn[-1] - bn[0]) / bn[0]), 0, "%", f"change in tests since {lab(ys[0])}")]),
+        L.sec("table", "The seven centres", f"How many tests each centre ran in {last}", "Tests per working day is an estimate: the year's total divided by about 253 working days.",
+              f'<div class="sol-wrap reveal"><table class="sol-tbl"><thead><tr><th>Centre</th><th>Tests in {last}</th><th>Per working day (est.)</th><th>Pass rate</th></tr></thead><tbody>{rows}</tbody></table></div>'),
+        L.sec("trend", "Over time", f"Tests taken at the centres around Bolton since {lab(ys[0])}", f"Bolton's busiest year was {peak} with {max(bn):,} tests. Red: Bolton.", card("chB"), alt=True),
+        L.sec("so", "So what?", "Why volume matters", "", L.cards([("bi-hourglass-split", "Waits", f'A busy centre usually has a longer queue. See the <a href="driving-test-waiting-times-bolton.html">book-by planner</a> for current waits.'),
+              ("bi-bar-chart", "Pass rates", f'Compare <a href="{B.F_CMP}">all seven centres</a> on DVSA {Y} data.')])),
+        B.photos((3, 7, 9), "Recent DriveSQ passes"), more(F_BUSY), B.sources(("dvsa", "finder"), NOTE)]
+    faqs = [("How busy is Bolton driving test centre?", f"{n['bolton']:,} car tests in {last}, about {round(n['bolton'] / 253)} every working day, which ranks {rank} of the {len(NEAR)} centres around Bolton."),
+            ("Is Bolton the busiest test centre near Manchester?", f"Among the seven centres around Bolton, the busiest in {last} was {SHORT[order[0]]} with {n[order[0]]:,} tests.")]
+    data = {"labels": [lab(y) for y in ys], "series": series, "names": SHORT}
+    script = """var ser=Object.keys(D.series).map(function(k){return{name:D.names[k],color:k==='bolton'?'#D10A11':'#cbd5e1',pts:D.labels.map(function(l,i){return[l,D.series[k][i]];})};});
+ser.sort(function(a,b){return a.name==='Bolton'?1:b.name==='Bolton'?-1:0;});DSQCharts.line(document.getElementById('chB'),{label:'Tests per year',unit:'',digits:0,min:0,series:ser});"""
+    hero = L.hero("Official DVSA data · Bolton", '<span class="w">How Busy Is</span> <span class="w w--red">Bolton</span> <span class="w">Test Centre?</span>', "tests taken each year, against the six centres around it",
+                  [("bi-people", f"{n['bolton']:,} tests in {last}"), ("bi-calendar-week", f"~{round(n['bolton'] / 253)} a working day"), ("bi-shield-check", "DVSA official")], [("red", "#table", "bi-table", "See the numbers"), ("ghost", "#book", "bi-calendar-check-fill", "Book lessons")])
+    desc = f"How busy is Bolton driving test centre? {n['bolton']:,} car tests in {last} (about {round(n['bolton'] / 253)} a working day), ranked against six nearby centres from DVSA data."
+    return f_(F_BUSY, page(F_BUSY, "How busy is Bolton test centre", "How Busy Is Bolton Driving Test Centre? (DVSA) | DriveSQ", desc,
+                           "how busy is bolton driving test centre, bolton test centre number of tests, bolton driving test centre size", hero, secs, faqs, data, script, (3, 7, 9)))
+
+
 def link_existing():
     chip = '<a href="bolton-driving-test-centre-pass-rate-wait-time.html">Bolton test centre data</a>'
     n = 0; names = {f for f, _ in NEW}
@@ -239,7 +300,7 @@ def link_existing():
 
 
 def main():
-    out = dict([district(d, i) for i, d in enumerate(DISTRICTS)] + [history(), how_many(), dark()])
+    out = dict([district(d, i) for i, d in enumerate(DISTRICTS)] + [history(), how_many(), dark(), theory_hist(), busy()])
     for f, h in out.items(): open(os.path.join(HERE, f), "w", encoding="utf-8").write(h)
     sm = os.path.join(HERE, "sitemap-1.xml"); x = open(sm, encoding="utf-8").read()
     for f in out:
