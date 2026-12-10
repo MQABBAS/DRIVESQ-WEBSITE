@@ -18,9 +18,11 @@ B.SRC["learn"] = ("GOV.UK - Learn to drive a car: step by step (DVSA)", "https:/
 B.SRC["cpo"] = B.SRC.get("cpo", ("Ordnance Survey - Code-Point Open and OS Open Roads (Contains OS data © Crown copyright and database right 2026)", "https://www.ordnancesurvey.co.uk/products/os-open-roads"))
 F_HIST, F_HOW, F_DARK = "bolton-driving-test-pass-rate-history.html", "how-many-driving-lessons-bolton.html", "driving-lessons-in-the-dark-bolton.html"
 F_THH, F_BUSY = "bolton-theory-test-pass-rate-history.html", "how-busy-is-bolton-driving-test-centre.html"
+F_APP_ = "driving-lesson-app-bolton.html"
 DISTRICTS = ["BL1", "BL2", "BL3", "BL4", "BL5", "BL6", "BL7"]
 F_DIST = {d: f"driving-lessons-{d.lower()}-bolton.html" for d in DISTRICTS}
-NEW = [(F_DIST[d], f"Driving lessons {d}") for d in DISTRICTS] + [(F_THH, "Bolton theory pass rate history"), (F_BUSY, "How busy is Bolton test centre?"), (F_HIST, "Bolton pass rate history"), (F_HOW, "How many lessons do I need?"), (F_DARK, "Driving in the dark in Bolton")]
+F_APP = "driving-lesson-app-bolton.html"
+NEW = [(F_DIST[d], f"Driving lessons {d}") for d in DISTRICTS] + [(F_APP, "Free driving lesson app"), (F_THH, "Bolton theory pass rate history"), (F_BUSY, "How busy is Bolton test centre?"), (F_HIST, "Bolton pass rate history"), (F_HOW, "How many lessons do I need?"), (F_DARK, "Driving in the dark in Bolton")]
 
 
 def more(exclude):
@@ -288,6 +290,45 @@ ser.sort(function(a,b){return a.name==='Bolton'?1:b.name==='Bolton'?-1:0;});DSQC
                            "how busy is bolton driving test centre, bolton test centre number of tests, bolton driving test centre size", hero, secs, faqs, data, script, (3, 7, 9)))
 
 
+# ───────────── the app ─────────────
+F_APP = "driving-lesson-app-bolton.html"
+APPSTORE = "https://apps.apple.com/gb/app/id6840467373"
+
+
+def app_page():
+    th = B.X["theory"]["centres"]["Bolton"]["years"][Y]
+    secs = [
+        kpis([(700, 0, "+", "theory practice questions"), (14, 0, "", "full timed mock tests"), (14, 0, "", "official theory categories"), (0, 0, "", "£ extra: free with your lessons")]),
+        L.sec("get", "Get the app", "DriveSQ Portal: the iPhone app for Bolton learners",
+              "Free for every DriveSQ learner. Install it from the App Store, or use the same portal in any phone or computer browser (Android included). You sign in with your phone number.",
+              f'<div class="dsqx-ctas"><a class="dsqx-btn dsqx-btn--red" href="{APPSTORE}" target="_blank" rel="noopener"><i class="bi bi-apple me-1"></i>Download on the App Store</a><a class="dsqx-btn dsqx-btn--ghost" href="student.html"><i class="bi bi-box-arrow-in-right me-1"></i>Open in your browser</a><a class="dsqx-btn dsqx-btn--ghost" href="drivesq-student-portal.html"><i class="bi bi-phone me-1"></i>See inside the portal</a></div>'),
+        L.sec("learn", "Learn", "Theory test practice", f"Only {th['p']}% of car theory tests at the Bolton centre were passes in {Y}. Practising in the app is the cheapest way to beat that.",
+              L.cards([("bi-journal-check", "700+ questions", "DVSA-style questions across all 14 official categories, each with an explanation."),
+                       ("bi-stopwatch", "14 mock tests", "Full 50-question timed mocks with instant results, so you know when to book."),
+                       ("bi-camera-video", "Hazard perception", "Practise spotting developing hazards."),
+                       ("bi-wifi-off", "Offline", "Revise on the bus with no signal."),
+                       ("bi-graph-up-arrow", "Progress", "See your scores and weak categories over time.")]), alt=True),
+        L.sec("lessons", "Your lessons", "Lessons, reminders and chat", "The part of the app that makes learning with DriveSQ easier day to day.",
+              L.cards([("bi-calendar-event", "Your lessons in one place", "Lessons your instructor books show up in the app, with date, time and pick-up."),
+                       ("bi-bell", "Reminders", "A notification before each lesson, and when a lesson is changed."),
+                       ("bi-chat-dots", "Message your instructor", "Ask a quick question or tell them you are running late, without hunting for their number."),
+                       ("bi-flag", "Test date and result", "Keep your test date and centre with you, with a countdown."),
+                       ("bi-card-checklist", "Test readiness", "A checklist your instructor updates as you improve.")])),
+        L.sec("bolton", "For Bolton", "Built around Bolton data", "", L.cards([("bi-graph-up", "Know the odds", f'<a href="{B.F_TH}">Bolton theory pass rates</a> · <a href="{F_THH}">history</a>'),
+              ("bi-geo-alt", "Know the centre", f'<a href="{B.F_TC}">Bolton test centre data</a> · <a href="bolton-driving-test-routes-guide.html">test routes guide</a>'),
+              ("bi-calculator", "Plan it", f'<a href="{F_HOW}">How many lessons do I need?</a> · <a href="driving-test-waiting-times-bolton.html">book-by planner</a>')]), alt=True),
+        B.photos((0, 4, 7), "Recent DriveSQ passes"), more(F_APP), B.sources(("dvsa", "theory"), NOTE)]
+    faqs = [("Is there a driving lesson app for Bolton learners?", "Yes. The DriveSQ Portal is free for every DriveSQ learner, on the App Store for iPhone and in any browser on Android or a computer."),
+            ("Does the app cost anything?", "No. It is free with your lessons."),
+            ("What can I do in the DriveSQ app?", "Practise 700+ theory questions, sit 14 timed mock tests, train hazard perception, see your lessons and reminders, message your instructor and track your test date and progress."),
+            ("Is there an Android app?", "Not yet. Android users sign in to the same portal in their phone's browser.")]
+    hero = L.hero("DriveSQ Portal · Bolton", '<span class="w">The Driving</span> <span class="w w--red">Lesson App</span> <span class="w">Bolton.</span>', "theory practice, mock tests, your lessons and your instructor in one free app",
+                  [("bi-apple", "iPhone app"), ("bi-journal-check", "700+ questions"), ("bi-bell", "Lesson reminders")], [("red", "#get", "bi-apple", "Get the app"), ("ghost", "#book", "bi-calendar-check-fill", "Book lessons")])
+    desc = "DriveSQ Portal, the free driving lesson and theory test app for Bolton learners: 700+ questions, 14 mock tests, lesson reminders and instructor chat."
+    return f_(F_APP, page(F_APP, "Driving lesson app Bolton", "Driving Lesson & Theory Test App Bolton | DriveSQ", desc,
+                          "driving lesson app bolton, theory test app bolton, driving school app, learner driver app, drivesq portal app", hero, secs, faqs, {}, "", (0, 4, 7), ds=False))
+
+
 def link_existing():
     chip = '<a href="bolton-driving-test-centre-pass-rate-wait-time.html">Bolton test centre data</a>'
     n = 0; names = {f for f, _ in NEW}
@@ -300,7 +341,7 @@ def link_existing():
 
 
 def main():
-    out = dict([district(d, i) for i, d in enumerate(DISTRICTS)] + [history(), how_many(), dark(), theory_hist(), busy()])
+    out = dict([district(d, i) for i, d in enumerate(DISTRICTS)] + [history(), how_many(), dark(), theory_hist(), busy(), app_page()])
     for f, h in out.items(): open(os.path.join(HERE, f), "w", encoding="utf-8").write(h)
     sm = os.path.join(HERE, "sitemap-1.xml"); x = open(sm, encoding="utf-8").read()
     for f in out:

@@ -97,8 +97,10 @@ def portal_sec():
                           ("bi-stopwatch", "14 timed mock tests", "Full 50-question mocks with instant results, so you know when you're ready to book the real thing."),
                           ("bi-camera-video", "Hazard perception", "Practise spotting developing hazards — the part of the theory test most people underestimate."),
                           ("bi-graph-up-arrow", "Lessons & progress", "Your lesson log, progress charts, test countdowns and a test-readiness checklist your instructor updates."),
-                          ("bi-wifi-off", "Works offline", "Revise on the bus or between lectures — no signal needed.")]) +
-                 '<div class="dsqx-ctas mt-3"><a class="dsqx-btn dsqx-btn--red" href="drivesq-student-portal.html"><i class="bi bi-phone me-1"></i>See inside the portal</a><a class="dsqx-btn dsqx-btn--ghost" href="student.html"><i class="bi bi-box-arrow-in-right me-1"></i>Student log in</a></div>', alt=True)
+                          ("bi-wifi-off", "Works offline", "Revise on the bus or between lectures — no signal needed."),
+                          ("bi-bell", "Lesson alerts & chat", "Lessons your instructor books appear in the app straight away, with a reminder before each one, and you can message your instructor in the app."),
+                          ("bi-calendar-event", "Test date & results", "Keep your test date, centre and result in one place, with a countdown to the big day.")]) +
+                 '<div class="dsqx-ctas mt-3"><a class="dsqx-btn dsqx-btn--red" href="https://apps.apple.com/gb/app/id6840467373" target="_blank" rel="noopener"><i class="bi bi-apple me-1"></i>Get the iPhone app</a><a class="dsqx-btn dsqx-btn--ghost" href="drivesq-student-portal.html"><i class="bi bi-phone me-1"></i>See inside the portal</a><a class="dsqx-btn dsqx-btn--ghost" href="student.html"><i class="bi bi-box-arrow-in-right me-1"></i>Student log in</a></div>', alt=True)
 
 
 def build(f, crumb, title, desc, kw, hero, secs, faqs, data, script, extra_schema, picks):
