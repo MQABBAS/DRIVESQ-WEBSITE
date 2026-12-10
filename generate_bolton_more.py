@@ -31,7 +31,8 @@ TERMS2 = [("move-your-driving-test-from-bolton.html", "Move your test from Bolto
           ("driving-lessons-bolton-town-centre.html", "Town centre driving lessons"), ("lane-discipline-roundabouts-bolton.html", "Lane discipline and roundabouts"),
           ("eco-driving-lessons-bolton.html", "Eco and smooth driving"), ("evening-driving-lessons-bolton.html", "Evening driving lessons"),
           ("nhs-driving-lessons-bolton.html", "NHS staff driving lessons"), ("driving-lessons-mature-learners-bolton.html", "Lessons for mature learners")]
-NEW = TERMS + TERMS2 + [(F_GM, "Greater Manchester centres ranked")] + [(F_DIST[d], f"Driving lessons {d}") for d in DISTRICTS] + [(F_APP, "Free driving lesson app"), (F_THH, "Bolton theory pass rate history"), (F_BUSY, "How busy is Bolton test centre?"), (F_HIST, "Bolton pass rate history"), (F_HOW, "How many lessons do I need?"), (F_DARK, "Driving in the dark in Bolton")]
+VSMORE = [(f"bolton-vs-{k}-driving-test.html", f"Bolton vs {n}") for k, n in (('chadderton', 'Chadderton'), ('sale', 'Sale'), ('west-didsbury', 'West Didsbury'), ('bredbury', 'Bredbury'))]
+NEW = TERMS + TERMS2 + VSMORE + [(F_GM, "Greater Manchester centres ranked")] + [(F_DIST[d], f"Driving lessons {d}") for d in DISTRICTS] + [(F_APP, "Free driving lesson app"), (F_THH, "Bolton theory pass rate history"), (F_BUSY, "How busy is Bolton test centre?"), (F_HIST, "Bolton pass rate history"), (F_HOW, "How many lessons do I need?"), (F_DARK, "Driving in the dark in Bolton")]
 
 
 def more(exclude):
