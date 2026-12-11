@@ -103,13 +103,23 @@ def portal_sec():
                  '<div class="dsqx-ctas mt-3"><a class="dsqx-btn dsqx-btn--red" href="https://apps.apple.com/gb/app/id6840467373" target="_blank" rel="noopener"><i class="bi bi-apple me-1"></i>Get the iPhone app</a><a class="dsqx-btn dsqx-btn--ghost" href="drivesq-student-portal.html"><i class="bi bi-phone me-1"></i>See inside the portal</a><a class="dsqx-btn dsqx-btn--ghost" href="student.html"><i class="bi bi-box-arrow-in-right me-1"></i>Student log in</a></div>', alt=True)
 
 
+APP_TAG = '<meta name="apple-itunes-app" content="app-id=6840467373"><script src="/dsq-app-promo.js?v=20261130" defer></script>'
+RECRUIT = re.compile(r"^(join-driving-instructor|become-(a-)?driving-instructor|driving-instructor-(jobs|training)|driving-school-franchise|independent-vs-franchise|adi-vs-pdi)")
+
+
 def build(f, crumb, title, desc, kw, hero, secs, faqs, data, script, extra_schema, picks):
-    booking = '<div class="sol-form" id="book">' + G.form(f"Book driving lessons in {PLACE}", "A real person replies, usually within the hour. Goes straight to the DriveSQ team.", OPTS) + "</div>"
+    if RECRUIT.match(f):  # instructor-recruitment pages get the ADI join form, never the learner booking form
+        booking = '<div id="book"><div id="dsqJoinMount" data-dsq-join></div><script src="/dsq-join-form.js?v=20261203" defer></script></div>'
+    else:
+        booking = '<div class="sol-form" id="book">' + G.form(f"Book driving lessons in {PLACE}", "A real person replies, usually within the hour. Goes straight to the DriveSQ team.", OPTS) + "</div>"
     schema = [L.faq_schema(faqs), crumbs(crumb, f), PH.schema(L.SITE, picks)] + extra_schema
     i = next((k for k, x in enumerate(secs) if 'id="passes"' in x), len(secs))
     secs = secs[:i] + [portal_sec()] + secs[i:]
     html = L.page(f, title, desc, kw, schema, hero, [CSS] + secs + [faq_block(faqs), booking])
     html = html.replace("Driving lessons in Solihull", f"Driving lessons in {PLACE}").replace("B90 4AA", EXAMPLE_PC)
+    if RECRUIT.match(f): html = html.replace("Book lessons</", "Apply to join</")
+    if 'name="apple-itunes-app"' not in html:  # Safari "Get the app" banner + app cards, as on every other public page
+        html = html.replace("</head>", APP_TAG + "</head>", 1)
     return html.replace("</body>", f'<script type="application/json" id="pdata">{json.dumps(data)}</script>\n{CHART}\n<script>(function(){{var D=JSON.parse(document.getElementById("pdata").textContent);{script}}})();</script>\n</body>', 1)
 
 

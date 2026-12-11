@@ -22,7 +22,7 @@ def main():
     # link them from the hub table page and the vs siblings via the Bolton-vs chips
     names = {f: f"Bolton vs {T.SHORT[k]}" for k, f in zip(EXTRA, out)}
     hub = os.path.join(HERE, T.F_HUB); h = open(hub, encoding="utf-8").read()
-    add = "".join(f'<a href="{f}">{t}</a> · ' for f, t in names.items() if f'href="{f}"' not in h)
+    add = "".join(f'<a href="{f}">{t}</a> · ' for f, t in names.items()) if "More comparisons:" not in h else ""  # the chips already link them, so test for the line itself
     if add: h = h.replace("<p><a href=\"bolton-area-driving-test-centres-compared.html\">", f'<p>More comparisons: {add.rstrip(" · ")}</p><p><a href="bolton-area-driving-test-centres-compared.html">', 1); open(hub, "w", encoding="utf-8").write(h)
     print("wrote", len(out), "pages; hub linked", bool(add))
 
