@@ -216,3 +216,7 @@ The real portal data these pages use: 33 syllabus topics in 5 groups, the 4 rati
 ## 10. Phase 7: search terms that still had no page (6 pages)
 
 manual-driving-lessons, failed-driving-test, car-for-driving-test, driving-lessons-foreign-licence, how-many-driving-lessons and provisional-licence (all `-birmingham.html`, `generate_birmingham_services2.py`). Rules quoted from GOV.UK (10 working days to a retest, appeals can't change a result, own-car rules, 185 days' residence and £34 for a provisional, the non-GB licence checker). Manual pass rates are derived (all tests minus automatic) and labelled as such. The free test car repeats what the site already says for DriveSQ learners. Added to the service chips on every service page.
+
+## 11. Entity schema
+
+The Birmingham `DrivingSchool` (landing page) now has `parentOrganization` → the sitewide `/#school` entity and `sameAs` → the App Store listing, Instagram and the Google profile, so Google can tie the school, the app and the profile together. The `MobileApplication` publisher points at `/#school`. Every other local page (331) carries a `Service` with `areaServed` = its place and `provider` → the Birmingham school.

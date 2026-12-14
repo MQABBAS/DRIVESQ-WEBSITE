@@ -152,13 +152,24 @@ def app_schema():
     return {"@context": "https://schema.org", "@type": "MobileApplication", "@id": f"{L.SITE}/driving-lesson-app-birmingham.html#app", "name": "DriveSQ Portal",
             "operatingSystem": "iOS; any modern web browser", "applicationCategory": "EducationalApplication", "installUrl": APPSTORE, "url": APPSTORE,
             "offers": {"@type": "Offer", "price": "0", "priceCurrency": "GBP", "description": "Free with DriveSQ driving lessons"},
-            "featureList": [t for _, t, _ in APP_FEATS], "screenshot": [f"{L.SITE}/img/portal/{k}.webp" for k in SHOTS if k.startswith("student")], "publisher": {"@type": "Organization", "name": "DriveSQ", "url": L.SITE}}
+            "featureList": [t for _, t, _ in APP_FEATS], "screenshot": [f"{L.SITE}/img/portal/{k}.webp" for k in SHOTS if k.startswith("student")], "publisher": {"@id": f"{L.SITE}/#school"}}
+
+
+SAMEAS = [APPSTORE, "https://www.instagram.com/drive_sq_academy", "https://g.page/r/Cf5Ww977kUeEEBM/review"]
+
+
+def service_schema(f, where):
+    """Every local page says what is offered where, and who by: the Birmingham school entity on the landing page."""
+    return {"@context": "https://schema.org", "@type": "Service", "@id": f"{L.SITE}/{f}#service", "serviceType": "Driving lessons", "url": f"{L.SITE}/{f}",
+            "provider": {"@id": f"{L.SITE}/{LAND}#school"}, "areaServed": {"@type": "Place", "name": where if where == "Birmingham" else f"{where}, Birmingham"},
+            "offers": {"@type": "Offer", "price": "35", "priceCurrency": "GBP", "description": "Per hour, lessons of 2 hours or more; manual or automatic"}}
 
 
 def biz_schema(f):
     places = ["Birmingham"] + [a["name"] for a in AR["areas"]]
     return {"@context": "https://schema.org", "@type": "DrivingSchool", "@id": f"{L.SITE}/{LAND}#school", "name": "DriveSQ — Driving Lessons in Birmingham",
             "url": f"{L.SITE}/{f}", "telephone": "+44 7352 932003", "priceRange": "£35–£350",
+            "parentOrganization": {"@id": f"{L.SITE}/#school"}, "sameAs": SAMEAS,
             "areaServed": [{"@type": "City", "name": "Birmingham"}] + [{"@type": "Place", "name": p} for p in places[1:]],
             "potentialAction": {"@type": "ReserveAction", "name": "Book driving lessons", "target": {"@type": "EntryPoint", "urlTemplate": f"{L.SITE}/{f}#book"}},
             "makesOffer": [{"@type": "Offer", "name": "Driving lesson (2 hours or more), per hour", "price": "35", "priceCurrency": "GBP"},
@@ -297,6 +308,7 @@ def page(f, crumb, title, desc, kw, hb, secs, faqs, src, pick=(), app=True, extr
     eyebrow, h1, sub, ticks, ctas = hb
     secs = list(secs); secs.insert(1 if secs else 0, store_card())
     body = secs + ([protect_sec(protect)] if protect else []) + ([app_sec()] if app else []) + [more(f, pick), sources(src), faq_html(faqs), booking()]
+    if protect and not any(x.get("@type") == "DrivingSchool" for x in extra): extra = list(extra) + [service_schema(f, protect)]
     h = L.page(f, title, desc, kw, [L.faq_schema(faqs), crumbs(crumb, f)] + list(extra), L.hero(eyebrow, h1, sub, ticks, ctas), body)
     h = h.replace("Driving lessons in Solihull and Greater Manchester.", "Driving lessons in Birmingham, Solihull and Greater Manchester.").replace("Driving lessons in Solihull", "Driving lessons in Birmingham")
     if 'name="apple-itunes-app"' not in h: h = h.replace("</head>", APP_TAG + "</head>", 1)
