@@ -56,7 +56,7 @@ def district(d):
     faqs = [(f"How much are driving lessons in {d}?", "£35 an hour for lessons of 2 hours or more, £40 single, £350 for 10 hours, manual or automatic. New learners: first 10 hours £330."),
             (f"Which test centre is nearest to {d}?", f"{s0['name']}, about {x['centres'][k0]} miles from the middle of {d}. Some sectors are nearer another centre: see the sector table."),
             (f"Do you cover every {d} street?", "Send your full postcode. We confirm an instructor for your street before you pay, or tell you straight away if we can't."),
-            ("Is there an app?", "Yes: the DriveSQ Portal app, free with lessons, on the App Store and in any browser.")]
+            ("Is there an app?", "Yes: the DriveSQ Portal app, free with lessons, on the App Store and in any browser.")] + local_faqs(d, k0)
     title = f"Driving Lessons {d} | {main} | DriveSQ"
     if len(title) > 60: title = f"Driving Lessons {d} | {main.split(' & ')[0].split(',')[0]} | DriveSQ"
     desc = f"Driving lessons in {d} ({names}): £35/hr, every postcode sector's nearest test centre, DVSA pass rates and waits, and {len(streets):,} local streets."
@@ -64,7 +64,7 @@ def district(d):
     page(f, f"{d} driving lessons", title, desc,
          f"driving lessons {d.lower()}, driving instructor {d.lower()}, driving school {d.lower()}, driving lessons {main.lower()}",
          hero(f"Birmingham · {d}", "Driving lessons", f"{d}.", f"{e(names)}", [("bi-mailbox", d), ("bi-cash-coin", "£35/hr"), ("bi-phone", "Free app")], ("#sectors", "bi-table", "Your sector")),
-         secs, faqs, ["data", "waits", "os", "app"], pick=[(dfile(z), f"{z} driving lessons") for z in NEWD], group="Postcode districts", label=f"{d} ({main})")
+         secs, faqs, ["data", "waits", "os", "app"], pick=[(dfile(z), f"{z} driving lessons") for z in NEWD], group="Postcode districts", label=f"{d} ({main})", protect=d)
 
 
 # ───────────────────────── roads around each test centre ─────────────────────────

@@ -174,16 +174,56 @@ def more(f, pick):
     return sec("more", "Keep reading", "More for Birmingham learners", "", chips(items), alt=True)
 
 
-def page(f, crumb, title, desc, kw, hb, secs, faqs, src, pick=(), app=True, extra=(), group="Guides", label=None):
+# ───────────────────────── your money is protected (from terms.html) ─────────────────────────
+def protect_sec(place="Birmingham"):
+    """Plain-English summary of DriveSQ's own published terms (terms.html, sections 3-5). Nothing here goes beyond them."""
+    c = cards([("bi-arrow-counterclockwise", "Unused hours refunded", "Stop part-way through a block and the hours you haven't used come back to you. Hours already taken are counted at £35 each."),
+               ("bi-shield-check", "14-day cooling-off", "Change your mind within 14 days of buying a package and get a full refund, as long as no lessons have been taken."),
+               ("bi-geo-alt", "No instructor, no charge", f"If we can't give you a suitable instructor in {e(place)}, you get a full refund of unused lesson time."),
+               ("bi-calendar2-week", "Free to move a lesson", "Move or cancel with more than 24 hours' notice and there's no charge. Block hours last 12 months.")])
+    t = table(["Example", "Refund"], [("10-hour block (£330), no lessons taken, within 14 days", "£330"), ("10-hour block (£330), 4 hours taken", "£330 − 4 × £35 = £190"), ("10-hour block (£330), 10 hours taken", "Nothing left to refund")],
+              'Worked examples from our <a href="terms.html#s4">terms and conditions</a>. Refunds go back to the card or account you paid from within 10 working days. Test fees paid to DVSA are not ours to refund.')
+    return sec("protect", "Your money", f"Your money is protected in {e(place)}", "Pay for a block knowing exactly what happens if your plans change. This is a summary of our published terms, not a sales promise.", c + t, alt=True)
+
+
+def local_faqs(place, centre=None, road=None):
+    """FAQs learners ask every Birmingham school (anxiety, switching schools, first lesson, routes, refunds), answered for this place."""
+    q = [(f"I'm a nervous learner. Can you help me in {place}?", f"Yes. Say so in the form and your instructor starts on quiet roads near {place}" + (f", and only moves to busier roads like {road} when you're ready." if road else ", and only moves to busier roads when you're ready.") + " You can see each lesson's topics in the app, so nothing comes as a surprise."),
+         ("I had a bad experience with another driving school. Can I switch?", "Yes. Tell us how many hours you've had and whether a test is booked. Your first lesson starts from where you are, not from scratch, and you only pay for lessons you take."),
+         (f"What happens on my first driving lesson in {place}?", "Your instructor checks your provisional licence and that you can read a number plate from 20 metres, then starts on quiet roads: controls, moving off, stopping and steering. You leave with a plan for the next lessons in the app.")]
+    if centre:
+        s = S[centre]
+        q.append((f"Will my instructor show me the {s['short']} test routes?", f"DVSA doesn't publish test routes, so no school has the real ones. Your instructor practises on the roads around {s['name']}, where every test starts and finishes; our road guide lists every named road within a mile."))
+    q.append(("What if I stop part-way through a block of lessons?", "Unused hours are refunded, with hours already taken counted at £35 each: 4 hours used from a £330 block means £190 back. Full refund within 14 days if no lessons have been taken."))
+    return q
+
+
+# ───────────────────────── lighter pages: shared CSS/JS as cached files ─────────────────────────
+ASSETS = {}
+def externalise(h, min_len=3000):
+    """Move the large inline <style>/<script> blocks every page repeats into content-hashed files, so each page is ~70% smaller and the code is cached once."""
+    import hashlib
+    def rep(m):
+        tag, attrs, body = m.group(1), m.group(2), m.group(3)
+        if len(body) < min_len or "ld+json" in attrs or "src=" in attrs: return m.group(0)
+        ext = "css" if tag == "style" else "js"
+        name = f"assets/dsq/{hashlib.sha1(body.encode()).hexdigest()[:12]}.{ext}"
+        ASSETS[name] = body
+        if tag == "style": return f'<link rel="stylesheet"{attrs} href="{name}">'
+        return f'<script{attrs} src="{name}"></script>'
+    return re.sub(r"<(style|script)([^>]*)>([\s\S]*?)</\1>", rep, h)
+
+
+def page(f, crumb, title, desc, kw, hb, secs, faqs, src, pick=(), app=True, extra=(), group="Guides", label=None, protect=None):
     assert len(H.unescape(title)) <= 60, (f, len(title), title)
     assert 70 <= len(desc) <= 160, (f, len(desc), desc)
     assert f not in PAGES, f
     eyebrow, h1, sub, ticks, ctas = hb
-    body = list(secs) + ([app_sec()] if app else []) + [more(f, pick), sources(src), faq_html(faqs), booking()]
+    body = list(secs) + ([protect_sec(protect)] if protect else []) + ([app_sec()] if app else []) + [more(f, pick), sources(src), faq_html(faqs), booking()]
     h = L.page(f, title, desc, kw, [L.faq_schema(faqs), crumbs(crumb, f)] + list(extra), L.hero(eyebrow, h1, sub, ticks, ctas), body)
     h = h.replace("Driving lessons in Solihull and Greater Manchester.", "Driving lessons in Birmingham, Solihull and Greater Manchester.").replace("Driving lessons in Solihull", "Driving lessons in Birmingham")
     if 'name="apple-itunes-app"' not in h: h = h.replace("</head>", APP_TAG + "</head>", 1)
-    PAGES[f] = h; INDEX.append((f, label or crumb, group))
+    PAGES[f] = externalise(h); INDEX.append((f, label or crumb, group))
     return f
 
 

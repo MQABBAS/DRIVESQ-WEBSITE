@@ -152,7 +152,7 @@ def svc(f, crumb, title, desc, kw, hb, kp, intro, extra, faqs, src=SRC_SVC, area
     secs = [kpis(kp), sec("why", intro[0], intro[1], intro[2], cards(intro[3]))] + EXTRA.get(f, []) + [
             sec("prices", "Prices", "What it costs with DriveSQ", "Manual and automatic are the same price. No booking fee.", price_cards(), alt=True)] + extra
     secs.append(sec("areas", "Near you", "Across Birmingham", "", areas or chips([(area_page(a), AREAS[a]["name"]) for a in GRID] + [("driving-instructor-near-me-birmingham.html", "All 42 areas")]), alt=True))
-    return page(f, crumb, title, desc, kw, hb, secs, faqs, src, pick=SERVICES, group="Lessons", label=crumb)
+    return page(f, crumb, title, desc, kw, hb, secs, faqs, src, pick=SERVICES, group="Lessons", label=crumb, protect="Birmingham")
 
 
 def services():
@@ -481,12 +481,13 @@ def area(slug):
             (f"Which driving test centre is nearest to {n}?", f"{s0['name']}, about {a['centres'][k0]} miles away in a straight line. Its pass rate was {fmt(s0['p'])} in {Y} (DVSA)."),
             (f"Do you cover {', '.join(a['districts'][:3])} postcodes?", "Send your postcode in the form. We confirm an instructor for your street before you pay, or tell you straight away if we can't."),
             (f"Do you do automatic lessons in {n}?", "Yes, at the same price as manual."),
-            ("Is there an app?", "Yes: the DriveSQ Portal app is free with lessons, on the App Store and in any browser.")]
+            ("Is there an app?", "Yes: the DriveSQ Portal app is free with lessons, on the App Store and in any browser."),
+            (f"Can I have a female driving instructor in {n}?", "Yes, ask in the form or on WhatsApp. We confirm a female instructor for your postcode before you pay; the price is the same.")] + local_faqs(n, k0, a["roads"][0] if a["roads"] else None)
     page(f, n, title_name(a, "Driving Lessons {n} | £35/hr | DriveSQ", "Driving Lessons {n} | DriveSQ"),
          adesc(n, a),
          f"driving lessons {n.lower()}, driving instructor {n.lower()}, driving school {n.lower()}, automatic driving lessons {n.lower()}, {' '.join(a['districts'][:3]).lower()} driving lessons",
          hero(f"Birmingham · {', '.join(a['districts'][:2])}", "Driving lessons", f"{e(n)}.", "£35 an hour, local instructors, free app", [("bi-geo-alt", ", ".join(a["districts"][:3])), ("bi-cash-coin", "£35/hr"), ("bi-phone", "Free app")], ("#local", "bi-signpost-split", "Local roads")),
-         secs, faqs, ["data", "waits", "os", "app"], pick=[(area_page(x), AREAS[x]["name"]) for x in neighbours(slug, 10)], group="Neighbourhoods", label=n)
+         secs, faqs, ["data", "waits", "os", "app"], pick=[(area_page(x), AREAS[x]["name"]) for x in neighbours(slug, 10)], group="Neighbourhoods", label=n, protect=n)
 
 
 # ───────────────────────── 36 service x area pages ─────────────────────────
@@ -524,11 +525,11 @@ def grid(x, slug):
             "int": [(f"How much is an intensive course in {n}?", "£35 an hour with no premium: 20 hours £700, 30 hours £1,050, plus the DVSA test fee."),
                     (f"How long is the test wait near {n}?", f"{s0['short']}'s median wait was {fmt(s0['med'], ' weeks')} in {WMO} (DVSA).")],
             "fem": [(f"Can I get a female driving instructor in {n}?", "Ask in the booking form or on WhatsApp. We confirm a female instructor for your postcode before you pay."),
-                    ("Does it cost more?", "No. It's the same £35 an hour.")]}[x]
+                    ("Does it cost more?", "No. It's the same £35 an hour.")]}[x] + [local_faqs(n, k0, a["roads"][0] if a["roads"] else None)[0 if x != "int" else -1]]
     page(f, f"{sv['short']} in {n}", title, desc,
          f"{sv['slug'].replace('-', ' ')} {n.lower()}, {sv['short'].lower()} {n.lower()} birmingham, driving lessons {n.lower()}",
          hero(f"{n} · {sv['short'].lower()}", sv["short"].split()[0], f"{e(n)}.", f"{sv['short'].lower()} in {e(n)}, £35/hr", [("bi-geo-alt", ", ".join(a["districts"][:2])), ("bi-cash-coin", "£35/hr"), ("bi-phone", "Free app")], ("#why", "bi-info-circle", "How it works")),
-         secs, faqs, ["data", "os", "app"], pick=[(gfile(x, g), AREAS[g]["name"]) for g in GRID], group=sv["group"], label=f"{sv['short']} in {n}")
+         secs, faqs, ["data", "os", "app"], pick=[(gfile(x, g), AREAS[g]["name"]) for g in GRID], group=sv["group"], label=f"{sv['short']} in {n}", protect=n)
 
 
 def build():

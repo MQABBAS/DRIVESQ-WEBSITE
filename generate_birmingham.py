@@ -73,12 +73,12 @@ def landing():
             ("What is the DriveSQ Portal app?", "DriveSQ's own app, free with your lessons: book and track lessons, see your progress and readiness, practise 700+ theory questions and 14 mock tests, and message your instructor. It's on the App Store for iPhone and works in any browser."),
             ("Which is the easiest driving test centre in Birmingham?", f"In {Y} Shirley had the highest pass rate of the five Birmingham centres ({fmt(S['shirley']['p'])}), then Kingstanding ({fmt(S['kingstanding']['p'])}), Kings Heath ({fmt(S['kings-heath']['p'])}), Garretts Green ({fmt(S['garretts-green']['p'])}) and South Yardley ({fmt(S['south-yardley']['p'])}). Source: DVSA."),
             ("How long is the wait for a driving test in Birmingham?", f"In {WMO} the median wait was " + ", ".join(f"{S[k]['short']} {fmt(S[k]['med'], ' weeks')}" for k in BC) + " (DVSA)."),
-            ("Is automatic more expensive?", "Not with DriveSQ. Automatic and manual lessons are the same price.")]
+            ("Is automatic more expensive?", "Not with DriveSQ. Automatic and manual lessons are the same price.")] + local_faqs("Birmingham")
     return page(LAND, "Birmingham", "Driving Lessons Birmingham | £35/hr | Free App | DriveSQ",
                 "Driving lessons in Birmingham from £35/hr, manual or automatic. First 10 hours £330. Free DriveSQ Portal app, DVSA data for all 5 test centres.",
                 "driving lessons birmingham, driving school birmingham, driving instructor birmingham, automatic driving lessons birmingham, cheap driving lessons birmingham",
                 hero("Birmingham · all areas", "Driving lessons", "Birmingham.", "£35 an hour, manual or automatic, plus a free app", [("bi-cash-coin", "£35/hr"), ("bi-phone", "Free app"), ("bi-bar-chart", "DVSA data")], ("#prices", "bi-tag", "See prices")),
-                secs, faqs, SRC_CORE, pick=LOC.SERVICE_CHIPS, app=False, extra=[biz_schema(LAND), app_schema()], group="Start here", label="Driving lessons in Birmingham")
+                secs, faqs, SRC_CORE, pick=LOC.SERVICE_CHIPS, app=False, extra=[biz_schema(LAND), app_schema()], group="Start here", label="Driving lessons in Birmingham", protect="Birmingham")
 
 
 def compared():
@@ -156,7 +156,7 @@ def cost():
                 "How much driving lessons cost in Birmingham in 2026: published prices from local schools, the total cost to pass and six ways to save.",
                 "driving lessons cost birmingham, how much are driving lessons birmingham, driving lesson prices birmingham, cheap driving lessons birmingham",
                 hero("Birmingham · prices", "What lessons", "cost.", "published Birmingham prices and the total to pass", [("bi-cash-coin", "£35/hr"), ("bi-calculator", "Total cost"), ("bi-piggy-bank", "Save")], ("#published", "bi-table", "See prices")),
-                secs, faqs, ["fees", "hours", "find"], pick=LOC.SERVICE_CHIPS, group="Start here", label="What lessons cost")
+                secs, faqs, ["fees", "hours", "find"], pick=LOC.SERVICE_CHIPS, group="Start here", label="What lessons cost", protect="Birmingham")
 
 
 # ───────────────────────── test centres and data ─────────────────────────
@@ -485,6 +485,8 @@ def main():
     for fn in (landing, compared, app_page, cost, kingstanding, all_centres, easiest, waits, by_age, best_month, cancellations, first_time, sutton_centre, theory, spaghetti, caz): fn()
     hub()
     for f, h in PAGES.items(): open(os.path.join(HERE, f), "w", encoding="utf-8").write(h)
+    os.makedirs(os.path.join(HERE, "assets/dsq"), exist_ok=True)
+    for a, body in ASSETS.items(): open(os.path.join(HERE, a), "w", encoding="utf-8").write(body)
     sm = os.path.join(HERE, "sitemap-1.xml"); x = open(sm, encoding="utf-8").read()
     for f in PAGES:
         loc = f"<loc>{L.SITE}/{f}</loc>"

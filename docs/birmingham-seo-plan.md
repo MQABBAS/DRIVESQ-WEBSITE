@@ -126,3 +126,37 @@ Total Birmingham pages: 244.
 - **Black Country and nearby towns:** West Bromwich, Smethwick, Oldbury, Halesowen, Dudley, Walsall, Wolverhampton, Lichfield and Tamworth, using the Wednesbury, Dudley, Wolverhampton, Featherstone and Lichfield centre data already built in `_data/dvsa_centres_brum.json`.
 - **Reviews:** a "Google reviews" link per area once the Birmingham Google Business Profile has reviews.
 - **Instructor recruitment:** a Birmingham recruitment page (ADI and PDI) to grow real coverage behind the pages.
+
+## 6. driveJohnson's audit (14 December 2026)
+
+driveJohnson's is the strongest all-round Birmingham competitor. On 14 December 2026 we fetched its sitemaps and 26 West Midlands area pages directly. Everything below is what those pages showed that day.
+
+### How their site is built
+- WordPress with Yoast. The sitemaps hold 1,129 pages: **812 "areas we cover" pages** across the UK, 242 instructor profiles, about 200 learning-centre articles and 38 blog posts.
+- There are 26 area pages for Birmingham and the West Midlands. The Birmingham-specific ones are Birmingham, Edgbaston, Selly Oak, Northfield, Harborne, Handsworth, Kingstanding, Perry Common, Great Barr, Erdington, Sutton Coldfield, Boldmere, Small Heath, Hall Green, Kings Heath, Yardley Wood, Quinton and Castle Bromwich. They also have pages for Solihull, Shirley, Knowle, West Bromwich, Smethwick, Oldbury, Walsall, Dudley and Halesowen.
+- Each page is about 900–2,000 words and about 65–87 KB of HTML.
+- Every page uses the same template: H1 "Driving Lessons In X", a "No. 1 Driving School in X" block, "Extras other schools can't offer", a Trustpilot block, FAQs, a callback form and "Where to find us" (Suite 8b, Chip Close, B38 8XF).
+- Titles mix "Cheap", "Quality", "Affordable", "Trusted" and "Established", and one says "Halesown". Descriptions are hand-written. Some mention a sale.
+
+### What they do well (and what we did about it)
+| Their strength | What we have or did |
+|---|---|
+| A **live "Recent success stories" feed** with first names, driver faults, the date (the day before we checked) and the instructor's name, linking to the instructor's profile. It appears on about 18 of the 26 pages. | We **cannot copy this honestly yet**: there are no real Birmingham passes. Phase 3: once there are real passes and consent, show them from the app's data. This is the most powerful freshness signal they have. |
+| **Instructor profile pages** (242) showing covered postcodes, languages spoken and opening hours. | Phase 3: real DriveSQ Birmingham instructors, each with covered postcodes and **languages** (Urdu, Punjabi, Bengali and others matter in Birmingham). Never invent them. |
+| A "no-quibble refund on unused block lessons" message on every page. | **Done:** a "Your money is protected in X" section on all 244 pages. It is backed by our published terms (14-day cooling-off, unused hours refunded minus hours taken at £35, full refund if we can't find an instructor, free moves with 24 hours' notice) and has worked examples. It is more specific than theirs. |
+| FAQs about anxiety, a bad experience with another school, the first lesson, test routes and female instructors. | **Done:** the same questions answered for each place (the nervous-learner answer names a local main road, the routes answer names the nearest centre) on area, district, grid and landing pages, **with FAQPage schema**. Their pages have no FAQ schema. |
+| A "Test tip of the month" from a named local instructor. | Our route guides already list every named road within a mile of each centre. Named tips can come with real instructors. |
+| Celebrities, "National Driving School of the Year", a 4.9 Trustpilot score, "92% first-time pass rate" and "26 hours average". | We don't make claims we can't prove. We answer with published prices, published terms and DVSA data. |
+| A learner app ("observe your instructor feedback"). | Ours is a full app with its own landing page, App Store listing and MobileApplication schema: booking, progress, 700+ theory questions and 14 mock tests. |
+
+### Where they are weak (and where we already win)
+1. **Prices hidden behind a postcode** on every area page and the prices page. We publish £35/hr, £330 and £350 in titles, descriptions and on every page.
+2. **Stale DVSA data.** Where they show test centres (Kings Heath, South Yardley and Shirley on about 9 pages), the figures are first-attempt rates for 2021-22 to 2023-24 with no waiting times. 17 of the 26 pages show no centre data at all. We show 2025-26 overall, first-attempt and automatic rates plus November 2026 median waits for all five centres, on every page.
+3. **Schema.** They have only Organization, WebSite, WebPage and BreadcrumbList. There is no LocalBusiness or DrivingSchool, no FAQPage and no ratings. We have DrivingSchool (no rating), FAQPage, BreadcrumbList and MobileApplication.
+4. **A template bug on the Birmingham page.** The "Popular Areas In Birmingham" section links to 24 **Greater Manchester** towns (Bury, Oldham, Rochdale, Salford and others). It links to none of their own Birmingham areas, so it passes no internal link equity to them. Our hub and landing page link all 42 areas, 36 postcode districts and 5 route guides.
+5. **Coverage depth.** They have 18 Birmingham neighbourhood pages, no postcode-district pages, no automatic, intensive or female-instructor pages per area, and no test-route pages. We have 42 areas, 36 districts, 36 service-by-area pages, 5 route guides and 16 data guides.
+6. **Generic, old reviews.** On the Birmingham page the reviews date from 2020–21, name instructors outside Birmingham, and the panel says "Based on 31 customer reviews".
+7. **Page weight.** Their pages are about 65–87 KB of HTML. Ours were about 330 KB because about 270 KB of CSS and JS was repeated inline. **Done:** that code now lives in content-hashed files under `assets/dsq/` (cached once, safe to cache forever). An area page is now about 75 KB.
+
+### What still decides the ranking (not code)
+Their domain has about 20 years of links and a Google Business Profile at B38 8XF with hundreds of reviews. Better pages alone won't overtake that. The order of work stays the same: Birmingham instructors → Google Business Profile → real reviews and pass photos → instructor profiles → local links (colleges, universities, community groups).
