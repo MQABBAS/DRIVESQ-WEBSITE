@@ -113,29 +113,39 @@ def sources(keys):
 
 
 # ───────────────────────── the DriveSQ Portal app ─────────────────────────
+PORTAL_PAGE = "student-portal-birmingham.html"
+PORTAL_NFEAT = 20          # features listed on the student-portal page (checked there)
 APP_FEATS = [
-    ("bi-calendar-week", "Book and track lessons", "See your next lesson and your week. Tap a free time to request a lesson; it goes straight to your instructor."),
-    ("bi-hourglass-split", "Block hours at a glance", "Hours done, booked and left on your block, so you always know where your money is."),
-    ("bi-graph-up-arrow", "Progress and readiness", "Your instructor's ratings for every syllabus topic, hours against your target and a readiness score."),
+    ("bi-calendar-week", "Book and track lessons", "See your week and every booked lesson. Tap a free time to request a lesson; it goes straight to your instructor."),
+    ("bi-graph-up-arrow", "Progress on 33 topics", "Your instructor rates every syllabus topic, from cockpit drill to box junctions, from Introduced to Independent."),
     ("bi-journal-check", "700+ theory questions", "Practise by topic, then sit 14 timed 50-question mock tests. Your scores are saved."),
-    ("bi-sign-turn-right", "Road signs and hazard tips", "Road signs, hazard perception tips and a stopping-distance tool for the theory test."),
-    ("bi-clipboard-check", "Test countdown and plan", "Your test dates, a readiness checklist and a test-day plan."),
-    ("bi-chat-dots", "Message your instructor", "Questions between lessons, lesson changes and feedback, with push notifications."),
+    ("bi-speedometer2", "Test readiness checklist", "Six checks, ending with your instructor's Test Ready mark, before you spend money on a test."),
+    ("bi-hourglass-split", "Block hours at a glance", "Hours done, booked and left on your block, so you always know where your money is."),
+    ("bi-chat-dots", "Message your instructor", "Questions, lesson changes and notes after each lesson, with push notifications. No personal numbers."),
+    ("bi-arrow-repeat", "Reschedule in the app", "Ask to move a lesson with a date, time and reason. Free with 24 hours' notice."),
+    ("bi-play-btn", "Video lessons", "Bay and parallel parking, roundabouts, hazard perception, show me tell me and a full mock test."),
+    ("bi-person-gear", "Rate lessons, change instructor", "Score every lesson, and ask for a different instructor privately if it isn't working."),
+    ("bi-clipboard-check", "Test countdown and plan", "Your theory and practical dates, countdowns and a test-day plan."),
+    ("bi-trophy", "Achievements and streaks", "Badges, XP levels and streaks that keep you practising."),
     ("bi-wind", "Calm-breathing tool", "A short breathing exercise for nerves before a lesson or your test."),
 ]
+APP_WHY = [("Most schools", "Lessons arranged by text, progress kept in the instructor's head, theory on a separate paid app."),
+           ("DriveSQ", f"One free student portal: lessons, hours, {33}-topic progress, theory, videos and messages, linked to your real instructor.")]
 
 
 def app_btns():
     return (f'<div class="dsqx-ctas mt-4"><a class="dsqx-btn dsqx-btn--red" href="{APPSTORE}" target="_blank" rel="noopener"><i class="bi bi-apple"></i>Get it on the App Store</a>'
             '<a class="dsqx-btn dsqx-btn--ghost" href="student.html"><i class="bi bi-globe"></i>Open in your browser</a>'
-            '<a class="dsqx-btn dsqx-btn--ghost" href="driving-lesson-app-birmingham.html"><i class="bi bi-info-circle"></i>What the app does</a></div>')
+            f'<a class="dsqx-btn dsqx-btn--ghost" href="{PORTAL_PAGE}"><i class="bi bi-grid"></i>All {PORTAL_NFEAT} portal features</a></div>')
 
 
 def app_sec(full=False, where="Birmingham"):
-    feats = APP_FEATS if full else APP_FEATS[:4]
-    return sec("app", "Free app with every lesson", f"The DriveSQ Portal app for {e(where)} learners",
-               "Most Birmingham driving schools give you lessons. DriveSQ also gives you its own app, built and run by DriveSQ: on the App Store for iPhone, and in any browser on Android or a laptop. It's free with your lessons.",
-               cards(feats) + app_btns(), alt=True)
+    feats = APP_FEATS if full else APP_FEATS[:6]
+    why = ('<div class="sol-wrap reveal mt-4"><table class="sol-tbl"><tbody>' + "".join(f"<tr><td><b>{e(a)}</b></td><td>{e(b)}</td></tr>" for a, b in APP_WHY)
+           + "</tbody></table></div>")
+    return sec("app", "Free with every lesson", f"The DriveSQ Student Portal for {e(where)} learners",
+               f"Most Birmingham driving schools give you lessons. DriveSQ also gives you its own student portal, with {PORTAL_NFEAT} features, built and run by DriveSQ: the DriveSQ Portal app on the App Store for iPhone, and in any browser on Android or a laptop. It's free with your lessons.",
+               cards(feats) + why + app_btns(), alt=True)
 
 
 def app_schema():

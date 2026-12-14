@@ -160,3 +160,28 @@ driveJohnson's is the strongest all-round Birmingham competitor. On 14 December 
 
 ### What still decides the ranking (not code)
 Their domain has about 20 years of links and a Google Business Profile at B38 8XF with hundreds of reviews. Better pages alone won't overtake that. The order of work stays the same: Birmingham instructors → Google Business Profile → real reviews and pass photos → instructor profiles → local links (colleges, universities, community groups).
+
+## 7. Phase 4: the DriveSQ Student Portal (built 14 December 2026)
+
+The portal is the one thing most Birmingham schools can't match, so it is now advertised everywhere. Every feature named comes from the live portal (`student.html`).
+
+- **On all 254 pages:** the app section is now "The DriveSQ Student Portal for X learners". It shows 6 of the 12 headline features (all 12 on the landing and app pages), a "Most schools vs DriveSQ" row, and a link to all 20 features.
+- **Landing page:** a new "Why the portal makes DriveSQ different" section with an 11-row comparison table and links to every portal page.
+- **10 new pages** (group "Student portal" on the hub):
+
+| Page | Main search terms |
+|---|---|
+| student-portal-birmingham.html | student portal driving school, driving school app Birmingham |
+| learner-driver-app-birmingham.html | learner driver app, best app for learner drivers |
+| book-driving-lessons-online-birmingham.html | book driving lessons online Birmingham |
+| driving-lesson-progress-tracker-birmingham.html | driving lesson progress tracker, driving syllabus |
+| theory-test-practice-birmingham.html | theory test practice Birmingham, mock theory test |
+| driving-test-readiness-checklist-birmingham.html | am I ready for my driving test |
+| stopping-distances-calculator-birmingham.html | stopping distances, stopping distance calculator (a working tool, likely to attract links) |
+| change-driving-instructor-birmingham.html | change driving instructor, unhappy with driving instructor |
+| driving-school-with-app-birmingham.html | best driving school Birmingham, driving school with app |
+| driving-test-day-birmingham.html | driving test day, what to bring to driving test |
+
+The real portal data these pages use: 33 syllabus topics in 5 groups, the 4 rating levels, the 6-point readiness checklist, 9 video lessons, 8 achievement badges, reschedule and change-instructor requests, lesson ratings, and chat with push notifications.
+
+**Next:** App Store screenshots on the portal page (they need images from the app); a short screen-recording video (VideoObject schema); and Android users told about home-screen install on every page.
