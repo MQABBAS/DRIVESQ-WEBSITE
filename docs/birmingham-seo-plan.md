@@ -212,3 +212,7 @@ The real portal data these pages use: 33 syllabus topics in 5 groups, the 4 rati
 - Picks up the names that were only the second half of a combined area page (Aston, Yardley Wood, Ward End, Sparkbrook, Tyseley, Hockley, Tile Cross, Cotteridge, Frankley, Rubery, West Heath, Oscott, Wylde Green, Pype Hayes…), so "driving lessons Aston" has an exact-match page.
 - Each page is measured from its own point: postcode district, ward, postcodes and sectors within ½ mile, every named road within 700 m, stations and places within 2 km, colleges and hospitals within 2.5 km, distance and DVSA pass rate/wait for all five test centres, money protection, store card and app section.
 - Linked from the parent area page ("Every part of X we cover") and the hub group "Every Birmingham place"; each links back to its area, district, nearest centre routes and the service × area pages.
+
+## 10. Phase 7: search terms that still had no page (6 pages)
+
+manual-driving-lessons, failed-driving-test, car-for-driving-test, driving-lessons-foreign-licence, how-many-driving-lessons and provisional-licence (all `-birmingham.html`, `generate_birmingham_services2.py`). Rules quoted from GOV.UK (10 working days to a retest, appeals can't change a result, own-car rules, 185 days' residence and £34 for a provisional, the non-GB licence checker). Manual pass rates are derived (all tests minus automatic) and labelled as such. The free test car repeats what the site already says for DriveSQ learners. Added to the service chips on every service page.

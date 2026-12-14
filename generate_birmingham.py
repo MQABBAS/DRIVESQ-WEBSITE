@@ -15,6 +15,7 @@ import generate_birmingham_deep as DEEP
 import generate_birmingham_portal as PORT
 import generate_birmingham_instructors as INS
 import generate_birmingham_places as PLACES
+import generate_birmingham_services2 as SV2
 
 CHECKED = "13–14 December 2026"
 # what each school's own Birmingham pages show in search results (name, url, type, what the page shows, price shown, own app)
@@ -490,6 +491,7 @@ def main():
     DEEP.build()                                   # postcode districts, roads around each test centre
     PORT.build()                                   # the DriveSQ Student Portal pages
     INS.build()                                    # recruiting instructors
+    SV2.build()                                    # search terms still without a page
     PLACES.build()                                 # every other named place (OS Open Names)
     for fn in (landing, compared, app_page, cost, kingstanding, all_centres, easiest, waits, by_age, best_month, cancellations, first_time, sutton_centre, theory, spaghetti, caz): fn()
     hub()
