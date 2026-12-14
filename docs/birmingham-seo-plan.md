@@ -113,7 +113,15 @@ Research method: web searches on 13–14 December 2026 (titles, URLs, prices and
 - **Facts:** every fact is sourced from GOV.UK, DVSA, Brum Breathes, National Highways or OS, with a link.
 - **Competitors:** described only by what their own pages show, linked with `rel="nofollow"`, with no disparagement.
 
-## 4. Phase 2 (after Search Console data, about 4–6 weeks)
+## 4. Phase 2 (built 14 December 2026)
+- **36 postcode district pages** (`driving-lessons-b1.html` … `driving-lessons-b76.html`). Each shows its wards, every postcode sector with its nearest test centre, distances to all five centres with DVSA figures, and its named streets (OS Open Names). B25–B28 and B33–B37 already had pages from the Solihull build and are linked.
+- **5 "roads around the test centre" guides** (`<centre>-driving-test-routes.html`). Every named road within a mile of each centre; DVSA doesn't publish routes, and the pages say so.
+- **Service × area grid extended to all 42 neighbourhoods** (126 pages: automatic, intensive, female instructor).
+- **Test-centre positions now come from OS Code-Point Open** for the centre postcodes, so all distances were recalculated.
+
+Total Birmingham pages: 244.
+
+## 5. Phase 3 (after Search Console data, about 4–6 weeks)
 - **Grid expansion:** extend the grid to the areas that earn impressions (manual, cheap and nervous × area).
 - **Black Country and nearby towns:** West Bromwich, Smethwick, Oldbury, Halesowen, Dudley, Walsall, Wolverhampton, Lichfield and Tamworth, using the Wednesbury, Dudley, Wolverhampton, Featherstone and Lichfield centre data already built in `_data/dvsa_centres_brum.json`.
 - **Reviews:** a "Google reviews" link per area once the Birmingham Google Business Profile has reviews.

@@ -6,7 +6,8 @@ import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from generate_birmingham_base import *          # noqa: F401,F403
 
-GRID = ["sutton-coldfield", "erdington", "selly-oak", "kings-heath", "small-heath", "hall-green", "edgbaston", "harborne", "handsworth", "northfield", "acocks-green", "kingstanding"]
+GRID12 = ["sutton-coldfield", "erdington", "selly-oak", "kings-heath", "small-heath", "hall-green", "edgbaston", "harborne", "handsworth", "northfield", "acocks-green", "kingstanding"]
+GRID = GRID12 + [a for a in AREAS if a not in GRID12]      # phase 2: every neighbourhood
 SVC = {"auto": {"slug": "automatic-driving-lessons", "short": "Automatic lessons", "rate": "auto", "rlabel": "Automatic pass rate", "group": "Automatic by area"},
        "int": {"slug": "intensive-driving-course", "short": "Intensive course", "rate": "first", "rlabel": "First-attempt pass rate", "group": "Intensive by area"},
        "fem": {"slug": "female-driving-instructor", "short": "Female instructor", "rate": "f", "rlabel": "Women's pass rate", "group": "Female instructor by area"}}
@@ -28,7 +29,7 @@ HUBS = {"auto": "automatic-driving-lessons-birmingham.html", "int": "intensive-d
 
 
 def gfile(svc, slug): return f"{SVC[svc]['slug']}-{slug}.html"
-def grid_chips(svc): return chips([(gfile(svc, a), f"{SVC[svc]['short']} in {AREAS[a]['name']}") for a in GRID])
+def grid_chips(svc): return chips([(gfile(svc, a), f"{SVC[svc]['short']} in {AREAS[a]['name']}") for a in GRID])   # all 42
 def area_chips(): return chips([(area_page(a), AREAS[a]["name"]) for a in AREAS])
 
 
@@ -474,7 +475,8 @@ def area(slug):
     secs = [kpis([(f"{a['centres'][k0]} mi", f"to {s0['short']} test centre"), (fmt(s0["p"]), f"{s0['short']} pass rate {Y}"), (fmt(s0["med"], " wks"), f"median wait ({WMO})"), ("£35/hr", "manual or automatic")])] + local(a) + [
         sec("prices", "Prices", f"Driving lesson prices in {e(n)}", "", price_cards()),
         sec("services", "Lessons", f"Lessons in {e(n)}", "", chips(svc_links), alt=True),
-        sec("nearby", "Nearby", "Neighbouring areas", "", chips([(area_page(x), AREAS[x]["name"]) for x in neighbours(slug)]))]
+        sec("nearby", "Nearby", "Neighbouring areas and postcode districts", "", chips([(area_page(x), AREAS[x]["name"]) for x in neighbours(slug)]
+            + [(f"driving-lessons-{d.lower()}.html", f"{d} driving lessons") for d in a["districts"] if d not in ("B43", "B62", "B99")]))]
     faqs = [(f"How much are driving lessons in {n}?", "£35 an hour for lessons of 2 hours or more, £40 for a single hour and £350 for 10 hours, manual or automatic. New learners get their first 10 hours for £330."),
             (f"Which driving test centre is nearest to {n}?", f"{s0['name']}, about {a['centres'][k0]} miles away in a straight line. Its pass rate was {fmt(s0['p'])} in {Y} (DVSA)."),
             (f"Do you cover {', '.join(a['districts'][:3])} postcodes?", "Send your postcode in the form. We confirm an instructor for your street before you pay, or tell you straight away if we can't."),
@@ -515,6 +517,8 @@ def grid(x, slug):
     desc = {"auto": f"Automatic driving lessons in {n}, Birmingham at £35/hr, the same as manual. Automatic pass rates at the nearest test centres and local roads.",
             "int": f"Intensive and semi-intensive driving courses in {n}, Birmingham at £35/hr with no premium. First-time pass rates and waits at nearby centres.",
             "fem": f"A female driving instructor in {n}, Birmingham: ask when you book, £35/hr. Women's pass rates at the nearest test centres and local roads."}[x]
+    if len(desc) > 160: desc = desc.replace(", Birmingham", "")
+    if len(desc) > 160: desc = desc.replace(" and local roads", "")
     faqs = {"auto": [(f"How much are automatic driving lessons in {n}?", "£35 an hour for 2 hours or more, £40 single, 10 hours £350: the same as manual."),
                      (f"Where do {n} learners take an automatic test?", f"The nearest centre is {s0['name']} ({a['centres'][k0]} miles). Its automatic pass rate was {fmt(s0['auto'])} in {Y}.")],
             "int": [(f"How much is an intensive course in {n}?", "£35 an hour with no premium: 20 hours £700, 30 hours £1,050, plus the DVSA test fee."),

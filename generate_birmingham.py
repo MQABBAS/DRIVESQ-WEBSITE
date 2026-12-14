@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from generate_birmingham_base import *          # noqa: F401,F403
 import generate_birmingham_base as Bb
 import generate_birmingham_local as LOC
+import generate_birmingham_deep as DEEP
 
 CHECKED = "13–14 December 2026"
 # what each school's own Birmingham pages show in search results (name, url, type, what the page shows, price shown, own app)
@@ -59,6 +60,8 @@ def landing():
             sec("centres", "DVSA data", "Birmingham's five driving test centres",
                 f"Pass rates for April 2025 to March 2026 and the median wait in {WMO}. Sutton Coldfield no longer runs car tests (see the Sutton Coldfield guide).", centres_table()),
             sec("areas", "Near you", "Driving lessons across Birmingham", "42 neighbourhood guides with local roads, postcodes and the distance to each test centre.", area_html, alt=True),
+            sec("postcodes", "By postcode", "Driving lessons by Birmingham postcode", "Every postcode sector with its nearest test centre.", DEEP.district_chips()),
+            sec("routes", "Test routes", "Roads around each Birmingham test centre", "", chips([(DEEP.rfile(k), f"{SHORT[k]} test routes") for k in BC]), alt=True),
             sec("compare", "Compared", "How DriveSQ compares with other Birmingham schools", "", cmp),
             sec("how", "How it works", "From first message to test pass", "",
                 cards([("bi-chat-left-text", "1. Send your postcode", "Use the form or WhatsApp. We confirm an instructor who covers your area before you pay."),
@@ -440,8 +443,9 @@ def hub():
     groups = {}
     for f, t, g in INDEX: groups.setdefault(g, []).append((f, t))
     groups.setdefault("Test centres & data", []).extend((cpage(k), f"{SHORT[k]} test centre") for k in BC if k != "kingstanding")
-    order = ["Start here", "Lessons", "Test centres & data", "Birmingham roads", "Neighbourhoods", "Automatic by area", "Intensive by area", "Female instructor by area"]
-    secs = [kpis([(str(len(INDEX) + 1), "Birmingham pages"), ("42", "neighbourhood guides"), ("5", "test centres with DVSA data"), ("Free", "DriveSQ Portal app")])]
+    groups.setdefault("Postcode districts", []).extend((DEEP.dfile(d), f"{d} driving lessons") for d in DEEP.OLDD)
+    order = ["Start here", "Lessons", "Test centres & data", "Birmingham roads", "Neighbourhoods", "Postcode districts", "Automatic by area", "Intensive by area", "Female instructor by area"]
+    secs = [kpis([(str(len(INDEX) + 1), "Birmingham pages"), (str(len(DEEP.NEWD) + len(DEEP.OLDD)), "postcode districts"), ("5", "test centres with DVSA data"), ("Free", "DriveSQ Portal app")])]
     for i, g in enumerate(order):
         if g in groups: secs.append(sec(re.sub(r"[^a-z]+", "-", g.lower()).strip("-"), "Birmingham", e(g), "", chips(groups[g]), alt=i % 2 == 1))
     faqs = [("What's on DriveSQ's Birmingham pages?", "Prices, every type of lesson, DVSA data for all five Birmingham test centres, 42 neighbourhood guides and the free DriveSQ Portal app.")]
@@ -477,6 +481,7 @@ def link_existing():
 
 def main():
     LOC.build()                                    # services, areas, grid (fills INDEX first so the hub and landing can list them)
+    DEEP.build()                                   # postcode districts, roads around each test centre
     for fn in (landing, compared, app_page, cost, kingstanding, all_centres, easiest, waits, by_age, best_month, cancellations, first_time, sutton_centre, theory, spaghetti, caz): fn()
     hub()
     for f, h in PAGES.items(): open(os.path.join(HERE, f), "w", encoding="utf-8").write(h)
