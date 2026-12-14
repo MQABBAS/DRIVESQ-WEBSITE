@@ -114,7 +114,9 @@ def portal():
             sec("what", "The DriveSQ Student Portal", "Everything about your driving, in one app",
                 "Most Birmingham driving schools sell you lessons. DriveSQ also gives you its own student portal, built and run by DriveSQ. It's the DriveSQ Portal app on the App Store for iPhone, and it opens in any browser on Android or a laptop.",
                 cards([("bi-phone", "On your phone", "App Store on iPhone; add to the home screen on Android."), ("bi-person-check", "Linked to your instructor", "Lessons, ratings and notes come from your real instructor, not a generic app."),
-                       ("bi-shield-lock", "Private", "Messages go through the portal, so you never need your instructor's personal number."), ("bi-cash-coin", "Free", "Included with every DriveSQ lesson. No subscription.")]) + btns())] \
+                       ("bi-shield-lock", "Private", "Messages go through the portal, so you never need your instructor's personal number."), ("bi-cash-coin", "Free", "Included with every DriveSQ lesson. No subscription.")]) + btns()),
+            sec("screens", "Screenshots", "Inside the DriveSQ Student Portal", "Real screens from the app, taken on an iPhone. Swipe to see more.",
+                shots([k for k in SHOTS if k.startswith("student")]), alt=True)] \
         + feat_secs() + [
             sec("vs", "Why it matters", "Why a portal makes DriveSQ better than most schools", "The lesson in the car is only part of learning to drive. The rest is organising lessons, knowing what's left and preparing for two tests. The portal does that for you.", vs_table(), alt=True),
             sec("syllabus", "The syllabus", f"The {NTOP} topics your instructor rates", "", topics_table()),
@@ -122,7 +124,8 @@ def portal():
                 cards([("bi-bar-chart", "Know the numbers", f"Pass rates at Birmingham's five centres ranged from {fmt(min(S[k]['p'] for k in BC))} to {fmt(max(S[k]['p'] for k in BC))} in {Y} (DVSA). The readiness checklist stops you booking before you're ready."),
                        ("bi-hourglass", "Waits are long", f"Median waits in {WMO} ran up to {fmt(max(S[k]['med'] for k in BC), ' weeks')}. Add your date and the portal plans your lessons back from it."),
                        ("bi-mortarboard", "Theory first", f"Birmingham's theory pass rate was {THEORY['Birmingham'][1]}% in {Y}, against {THEORY['Great Britain'][1]}% for Great Britain. Practise on the bus, not just the night before."),
-                       ("bi-signpost-split", "Local roads", "Your instructor rates topics like roundabouts and dual carriageways on Birmingham's real roads.")]), alt=True)]
+                       ("bi-signpost-split", "Local roads", "Your instructor rates topics like roundabouts and dual carriageways on Birmingham's real roads.")]), alt=True),
+            passes_sec(4, 0)]
     faqs = [("What is the DriveSQ Student Portal?", f"DriveSQ's own app for learners: {NFEAT} features including lesson booking and rescheduling, block hours, {NTOP}-topic progress ratings, lesson notes, a readiness checklist, 700+ theory questions with 14 mock tests, video lessons and messaging with your instructor."),
             ("Is the portal free?", "Yes. It's included with DriveSQ lessons. There's no subscription."),
             ("Is it on Android?", "The iPhone app is on the App Store as DriveSQ Portal. On Android, open the Student Portal in your browser and add it to your home screen."),
@@ -143,7 +146,7 @@ def learner_app():
               [("Real lessons with your instructor", YES, "No", "No", "No"), ("Instructor's topic ratings", YES, "No", "No", "No"), ("Block hours left", YES, "No", "No", "No"),
                ("Theory practice and mocks", YES, YES, "No", "No"), ("Readiness checklist", YES, "No", "No", "No"), ("Test date countdown", YES, "Some", "Some", "No"),
                ("Messages with your instructor", YES, "No", "No", "No"), ("Price", "Free with lessons", "Often paid", "Often a subscription", "Free")],
-              "Categories, not named apps. Since May 2026 only learners can book or change their own test on GOV.UK, so check any test-booking app's terms carefully.")
+              "Categories, not named apps. Since May 2026 only learners can book or change their own test on GOV.UK, so check any test-booking app's terms carefully.") + shots(["student-welcome", "student-home", "student-weekly-guide", "student-messages"], "Real screens")
     secs = [kpis([("1 app", "instead of four"), ("700+", "theory questions"), (str(NTOP), "topics rated"), ("Free", "with lessons")]),
             sec("one", "One app", "The only learner driver app linked to your own lessons", "Theory apps don't know how your lessons are going. The DriveSQ Portal does, because your instructor uses it too.", t),
             sec("day", "A week with it", "How Birmingham learners use it", "",
@@ -189,7 +192,7 @@ def tracker():
     f = "driving-lesson-progress-tracker-birmingham.html"
     secs = [kpis([(str(NTOP), "topics"), ("5", "groups"), ("4", "rating levels"), ("6", "readiness checks")]),
             sec("levels", "How it's rated", "Four levels for every topic", "Your instructor updates these after each lesson. You see them straight away.", levels_cards()),
-            sec("syllabus", "The syllabus", f"All {NTOP} topics", "", topics_table(), alt=True),
+            sec("syllabus", "The syllabus", f"All {NTOP} topics", "", topics_table() + shots(["student-progress", "student-progress-groups", "student-learn-topics", "student-learn"], "How it looks in the app"), alt=True),
             sec("ready", "Readiness", "When the tracker says you're ready", "", cards([("bi-check2-square", f"Check {i + 1}", e(r)) for i, r in enumerate(READY)])),
             sec("data", "Why track", "Why it matters in Birmingham", "",
                 centres_table(note=f"First-attempt pass rates sit close to overall rates. Booking before you're ready wastes a £{FEE} fee and a wait of up to {fmt(max(S[k]['med'] for k in BC), ' weeks')}."), alt=True)]
@@ -291,7 +294,7 @@ def change_instructor():
                 cards([("bi-chat-left-text", "Tell us where you are", "Hours so far, and whether a test is booked."), ("bi-car-front", "First lesson", "An assessment drive, then your topics are rated in the portal."),
                        ("bi-shield-check", "Your money", "Unused DriveSQ hours are always refundable at £35 per hour taken. We can't refund another school's hours.")]), alt=True),
             sec("signs", "Signs", "Signs it's time to change", "",
-                table(["Sign", "What the portal shows you"], [("You don't know what you're working on", "Topic ratings and notes after every lesson"), ("Lessons often start late or get moved", "Lesson history, with times"),
+                shots(["student-rate-instructor", "student-messages"], "Rate and message, privately") + table(["Sign", "What the portal shows you"], [("You don't know what you're working on", "Topic ratings and notes after every lesson"), ("Lessons often start late or get moved", "Lesson history, with times"),
                                                            ("You've no idea when you'll be ready", "The readiness checklist"), ("You feel uncomfortable", "Rate the lesson, or ask for a change, privately")]))]
     faqs = [("Can I change my driving instructor?", "Yes. With DriveSQ, ask in the portal or on WhatsApp. Your hours and progress move with you."),
             ("Will my instructor know I asked?", "The request goes to DriveSQ. We handle the change."),
@@ -315,7 +318,7 @@ def school_app():
             sec("ask", "Before you choose", "Seven questions to ask any Birmingham driving school", "", ask),
             sec("vs", "The difference", "Why DriveSQ's portal puts it ahead of most schools", "", vs_table(), alt=True),
             sec("others", "Fair comparison", "What other schools say", "",
-                f'<p>Large national schools sometimes have an app too. driveJohnson\'s, for example, says its "Learners app" lets you "observe your instructor feedback", but its Birmingham page asks for a postcode before showing prices (<a href="{I.SRC["dj_bham"][1]}" target="_blank" rel="nofollow noopener">their page</a>, checked 14 December 2026). Many local schools and independent instructors run lessons by text. Compare what each app actually does, using the table above.</p>')] + feat_secs({k: FEATS[k] for k in ("Lessons", "Support")}, alt0=True)
+                f'<p>Large national schools sometimes have an app too. driveJohnson\'s, for example, says its "Learners app" lets you "observe your instructor feedback", but its Birmingham page asks for a postcode before showing prices (<a href="{I.SRC["dj_bham"][1]}" target="_blank" rel="nofollow noopener">their page</a>, checked 14 December 2026). Many local schools and independent instructors run lessons by text. Compare what each app actually does, using the table above.</p>'), passes_sec(4, 4, alt=True)] + feat_secs({k: FEATS[k] for k in ("Lessons", "Support")}, alt0=True)
     faqs = [("Why choose a driving school with an app?", "You see your lessons, hours and progress without chasing anyone, you practise theory in the same place, and you can rate lessons or change instructor privately."),
             ("Which Birmingham driving schools have an app?", "DriveSQ has its own, the DriveSQ Portal. Some national schools offer one; many local schools don't. Ask what it does before you book."),
             ("Is DriveSQ the best driving school in Birmingham?", "Judge us on the facts: published prices, published refund terms, DVSA data on every page and a free student portal with more features than most. Then try a lesson.")]

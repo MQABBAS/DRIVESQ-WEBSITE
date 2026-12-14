@@ -476,7 +476,8 @@ def area(slug):
         sec("prices", "Prices", f"Driving lesson prices in {e(n)}", "", price_cards()),
         sec("services", "Lessons", f"Lessons in {e(n)}", "", chips(svc_links), alt=True),
         sec("nearby", "Nearby", "Neighbouring areas and postcode districts", "", chips([(area_page(x), AREAS[x]["name"]) for x in neighbours(slug)]
-            + [(f"driving-lessons-{d.lower()}.html", f"{d} driving lessons") for d in a["districts"] if d not in ("B43", "B62", "B99")]))]
+            + [(f"driving-lessons-{d.lower()}.html", f"{d} driving lessons") for d in a["districts"] if d not in ("B43", "B62", "B99")])),
+        passes_sec(4, sum(map(ord, slug)) % len(PASSES), where=n)]
     faqs = [(f"How much are driving lessons in {n}?", "£35 an hour for lessons of 2 hours or more, £40 for a single hour and £350 for 10 hours, manual or automatic. New learners get their first 10 hours for £330."),
             (f"Which driving test centre is nearest to {n}?", f"{s0['name']}, about {a['centres'][k0]} miles away in a straight line. Its pass rate was {fmt(s0['p'])} in {Y} (DVSA)."),
             (f"Do you cover {', '.join(a['districts'][:3])} postcodes?", "Send your postcode in the form. We confirm an instructor for your street before you pay, or tell you straight away if we can't."),

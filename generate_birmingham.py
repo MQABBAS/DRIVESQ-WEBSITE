@@ -13,6 +13,7 @@ import generate_birmingham_base as Bb
 import generate_birmingham_local as LOC
 import generate_birmingham_deep as DEEP
 import generate_birmingham_portal as PORT
+import generate_birmingham_instructors as INS
 
 CHECKED = "13–14 December 2026"
 # what each school's own Birmingham pages show in search results (name, url, type, what the page shows, price shown, own app)
@@ -57,6 +58,8 @@ def landing():
     secs = [kpis([("£35/hr", "manual or automatic, 2 hrs+"), ("£330", "first 10 hours, new learners"), (fmt(S[BEST]["p"]), f"best Birmingham centre ({S[BEST]['short']})"), ("Free app", "DriveSQ Portal, App Store")]),
             sec("prices", "Prices", "Driving lesson prices in Birmingham", "One price for manual and automatic. No booking fee and no premium for intensive courses.", price_cards()),
             app_sec(full=True),
+            passes_sec(4, 0),
+            sec("hiring", "We're hiring", "Driving instructors: join DriveSQ in Birmingham", "We have instructors in Birmingham and are recruiting more ADIs and trainee instructors.", chips(INS.PICK[:5]), alt=True),
             sec("portal", "Student portal", "Why the portal makes DriveSQ different", "What you'd normally manage on your own, the DriveSQ Portal does for you.", PORT.vs_table() + chips(PORT.PICK)),
             sec("services", "Lessons", "Every kind of lesson", "", chips(LOC.SERVICE_CHIPS), alt=True),
             sec("centres", "DVSA data", "Birmingham's five driving test centres",
@@ -446,7 +449,7 @@ def hub():
     for f, t, g in INDEX: groups.setdefault(g, []).append((f, t))
     groups.setdefault("Test centres & data", []).extend((cpage(k), f"{SHORT[k]} test centre") for k in BC if k != "kingstanding")
     groups.setdefault("Postcode districts", []).extend((DEEP.dfile(d), f"{d} driving lessons") for d in DEEP.OLDD)
-    order = ["Start here", "Student portal", "Lessons", "Test centres & data", "Birmingham roads", "Neighbourhoods", "Postcode districts", "Automatic by area", "Intensive by area", "Female instructor by area"]
+    order = ["Start here", "Student portal", "Lessons", "Instructor jobs", "Test centres & data", "Birmingham roads", "Neighbourhoods", "Postcode districts", "Automatic by area", "Intensive by area", "Female instructor by area"]
     secs = [kpis([(str(len(INDEX) + 1), "Birmingham pages"), (str(len(DEEP.NEWD) + len(DEEP.OLDD)), "postcode districts"), ("5", "test centres with DVSA data"), ("Free", "DriveSQ Portal app")])]
     for i, g in enumerate(order):
         if g in groups: secs.append(sec(re.sub(r"[^a-z]+", "-", g.lower()).strip("-"), "Birmingham", e(g), "", chips(groups[g]), alt=i % 2 == 1))
@@ -466,7 +469,7 @@ def link_existing():
     st = "display:inline-block;margin:0 8px 8px 0;padding:8px 14px;border:1px solid rgba(209,10,17,.35);border-radius:999px;font-size:.85rem;text-decoration:none"
     items = [(LAND, "Driving lessons in Birmingham"), (HUB, "Every Birmingham page"), ("kingstanding-driving-test-centre-pass-rate-wait-time.html", "Kingstanding test centre"),
              ("birmingham-driving-test-centres-pass-rates.html", "Birmingham test centres compared"), ("easiest-driving-test-centre-birmingham.html", "Easiest Birmingham test centre"),
-             ("driving-lesson-app-birmingham.html", "The DriveSQ app"), (PORT.PORTAL, "DriveSQ Student Portal")]
+             ("driving-lesson-app-birmingham.html", "The DriveSQ app"), (PORT.PORTAL, "DriveSQ Student Portal"), ("driving-instructor-jobs-birmingham.html", "Instructor jobs in Birmingham")]
     block = MARK + '<section class="sol-sec" style="padding:28px 0"><div class="container"><span class="eye" style="display:block;margin-bottom:10px">Learning in Birmingham?</span><div style="display:flex;flex-wrap:wrap">' + \
         "".join(f'<a href="{h}" style="{st}">{e(t)}</a>' for h, t in items) + "</div></div></section>" + MARK.replace("<!--", "<!--/")
     n = 0
@@ -485,6 +488,7 @@ def main():
     LOC.build()                                    # services, areas, grid (fills INDEX first so the hub and landing can list them)
     DEEP.build()                                   # postcode districts, roads around each test centre
     PORT.build()                                   # the DriveSQ Student Portal pages
+    INS.build()                                    # recruiting instructors
     for fn in (landing, compared, app_page, cost, kingstanding, all_centres, easiest, waits, by_age, best_month, cancellations, first_time, sutton_centre, theory, spaghetti, caz): fn()
     hub()
     for f, h in PAGES.items(): open(os.path.join(HERE, f), "w", encoding="utf-8").write(h)

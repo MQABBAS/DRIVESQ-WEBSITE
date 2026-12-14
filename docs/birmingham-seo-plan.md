@@ -185,3 +185,23 @@ The portal is the one thing most Birmingham schools can't match, so it is now ad
 The real portal data these pages use: 33 syllabus topics in 5 groups, the 4 rating levels, the 6-point readiness checklist, 9 video lessons, 8 achievement badges, reschedule and change-instructor requests, lesson ratings, and chat with push notifications.
 
 **Next:** App Store screenshots on the portal page (they need images from the app); a short screen-recording video (VideoObject schema); and Android users told about home-screen install on every page.
+
+## 8. Phase 5: real screenshots, pass photos and instructor recruitment (built 14 December 2026)
+
+- **Screenshots** (`img/portal/`, 14 images at 480 px wide in WebP format) come from the owner's iPhone.
+  - Screens that showed learners' names, phone numbers, emails, addresses or map locations were **left out**: the instructor's pupil profile, a referral card, the add-lesson list, pupils by distance, and the pupil map.
+  - On two screens, names are blurred.
+  - The theory screen was left out because it showed "0 questions" while loading.
+- **Where the screenshots appear:** a 4-screen strip in the app section of every Birmingham page; a full gallery on the student-portal page; the right screens on the tracker, learner-app and change-instructor pages; and the instructor screens on the recruitment pages. The URLs are also listed in the MobileApplication schema.
+- **Pass photos** (`img/passes/`) appear on the landing, portal, school-with-app and all 42 area pages. They are captioned honestly as Greater Manchester passes, and each area page starts the set at a different photo so pages don't all look the same.
+- **Instructor recruitment** (group "Instructor jobs" on the hub, a section on the landing, and links from the 8 existing pages). Every figure comes from `instructor-package-terms.html`, GOV.UK, or the fees on our ADI Part 3 pages.
+
+| Page | Main search terms |
+|---|---|
+| driving-instructor-jobs-birmingham.html | driving instructor jobs / vacancies Birmingham, ADI jobs |
+| become-a-driving-instructor-birmingham.html | become a driving instructor Birmingham, ADI training |
+| driving-instructor-franchise-birmingham.html | driving instructor franchise Birmingham, cheap franchise |
+| trainee-driving-instructor-birmingham.html | PDI jobs, trainee driving instructor Birmingham |
+| driving-instructor-app-birmingham.html | driving instructor app, instructor diary app |
+
+**Note:** `driving-instructor-jobs-manchester.html` still says "no weekly franchise fees", which contradicts the weekly packages in `instructor-package-terms.html`. One of them needs updating.

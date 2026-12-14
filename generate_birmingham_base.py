@@ -145,14 +145,14 @@ def app_sec(full=False, where="Birmingham"):
            + "</tbody></table></div>")
     return sec("app", "Free with every lesson", f"The DriveSQ Student Portal for {e(where)} learners",
                f"Most Birmingham driving schools give you lessons. DriveSQ also gives you its own student portal, with {PORTAL_NFEAT} features, built and run by DriveSQ: the DriveSQ Portal app on the App Store for iPhone, and in any browser on Android or a laptop. It's free with your lessons.",
-               cards(feats) + why + app_btns(), alt=True)
+               cards(feats) + shots(["student-home", "student-progress-groups", "student-learn", "student-messages"], "Real screens from the app") + why + app_btns(), alt=True)
 
 
 def app_schema():
     return {"@context": "https://schema.org", "@type": "MobileApplication", "@id": f"{L.SITE}/driving-lesson-app-birmingham.html#app", "name": "DriveSQ Portal",
             "operatingSystem": "iOS; any modern web browser", "applicationCategory": "EducationalApplication", "installUrl": APPSTORE, "url": APPSTORE,
             "offers": {"@type": "Offer", "price": "0", "priceCurrency": "GBP", "description": "Free with DriveSQ driving lessons"},
-            "featureList": [t for _, t, _ in APP_FEATS], "publisher": {"@type": "Organization", "name": "DriveSQ", "url": L.SITE}}
+            "featureList": [t for _, t, _ in APP_FEATS], "screenshot": [f"{L.SITE}/img/portal/{k}.webp" for k in SHOTS if k.startswith("student")], "publisher": {"@type": "Organization", "name": "DriveSQ", "url": L.SITE}}
 
 
 def biz_schema(f):
@@ -182,6 +182,50 @@ PAGES, INDEX = {}, []     # filename -> html; (filename, label, group) for the h
 def more(f, pick):
     items = [(x, t) for x, t in pick if x != f][:24] + [(LAND, "Driving lessons in Birmingham"), (HUB, "Every Birmingham page")]
     return sec("more", "Keep reading", "More for Birmingham learners", "", chips(items), alt=True)
+
+
+# ───────────────────────── real screenshots and pass photos ─────────────────────────
+# Screenshots: the live portal. Any learner's name, phone, email, address or location is cropped, blurred or left out.
+SHOTS = {
+    "student-welcome": ("The DriveSQ Student Portal sign-in screen: track every lesson, practise theory and message your instructor", "Sign in on any device"),
+    "student-home": ("Student Portal home screen with the driving tip of the day, hours done and remaining, topics mastered, streak, XP and test countdowns", "Home: hours, streak, XP"),
+    "student-progress": ("Student Portal progress screen showing overall competency and lesson hours against the target", "Overall progress"),
+    "student-progress-groups": ("Student Portal progress breakdown for the five syllabus groups", "Progress by group"),
+    "student-learn": ("Student Portal Learn screen: 33 practical topics, theory reading, test-day guide and tools", "Learn: 33 topics"),
+    "student-learn-topics": ("Student Portal syllabus groups: routines, junctions, manoeuvres, independent driving, theory", "The syllabus"),
+    "student-weekly-guide": ("Student Portal weekly guide on parking and manoeuvres with a practice task", "Weekly guide"),
+    "student-messages": ("Student Portal messages screen for chatting with your instructor", "Message your instructor"),
+    "student-rate-instructor": ("Student Portal screen to rate your instructor out of five and leave feedback", "Rate your instructor"),
+    "instructor-dashboard": ("DriveSQ Instructor Portal dashboard: hours today, tomorrow and this week, roster and referrals", "Instructor dashboard"),
+    "instructor-diary": ("DriveSQ Instructor Portal weekly diary with week, day and month views (pupil names blurred)", "Diary: week, day, month"),
+    "instructor-test-routes": ("DriveSQ Instructor Portal test-route library for Greater Manchester test centres, with instructor tips", "Test-route library"),
+    "instructor-theme": ("DriveSQ Instructor Portal with night, day and auto themes", "Night, day or auto"),
+}
+
+
+def shots(keys, title=None):
+    items = "".join(f'<figure style="flex:0 0 200px;margin:0;scroll-snap-align:start"><img src="img/portal/{k}.webp" width="480" height="982" alt="{e(SHOTS[k][0])}" loading="lazy" decoding="async" '
+                    f'style="width:200px;height:auto;border-radius:18px;border:1px solid rgba(0,0,0,.12);box-shadow:0 6px 18px rgba(0,0,0,.12)"><figcaption class="sol-note mt-2" style="text-align:center">{e(SHOTS[k][1])}</figcaption></figure>' for k in keys)
+    return (f'<h3 class="h6 mt-4" style="font-family:Oswald,sans-serif">{e(title)}</h3>' if title else "") + \
+        f'<div class="reveal" style="display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding:8px 2px 12px;-webkit-overflow-scrolling:touch">{items}</div>'
+
+
+PASSES = [("drivesq-pass-01-red-suv", 1050, 1400, "A learner holding a driving test pass certificate beside a red DriveSQ car with the roof sign"),
+          ("drivesq-pass-02-black-volvo", 1050, 1400, "A smiling learner holding a pass certificate in front of a black DriveSQ hatchback"),
+          ("drivesq-pass-04-silver-clio", 1050, 1400, "A learner holding a pass certificate next to a silver DriveSQ Renault Clio"),
+          ("drivesq-pass-06-white-hyundai", 1400, 1120, "A learner holding a pass certificate beside a white DriveSQ Hyundai with DriveSQ door livery"),
+          ("drivesq-pass-03-blue-auris", 601, 1400, "A learner holding a driving test pass certificate behind a blue DriveSQ Toyota Auris"),
+          ("drivesq-pass-05-silver-clio-sunny", 1050, 1400, "A learner holding a pass certificate behind a silver DriveSQ Renault Clio on a sunny day"),
+          ("drivesq-pass-08-black-audi", 1050, 1400, "A learner holding a pass certificate beside a black DriveSQ Audi"),
+          ("drivesq-pass-07-blue-auris-2", 1050, 1400, "A learner with a pass certificate beside a blue DriveSQ Toyota Auris")]
+
+
+def passes_sec(n=4, start=0, alt=False, where="Birmingham"):
+    pick = [PASSES[(start + i) % len(PASSES)] for i in range(n)]
+    imgs = "".join(f'<figure style="margin:0"><img src="img/passes/{f}-sm.webp" width="{w}" height="{h}" alt="{e(a)}" loading="lazy" decoding="async" style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:14px"></figure>' for f, w, h, a in pick)
+    return sec("passes", "Real DriveSQ passes", "DriveSQ learners who passed",
+               f"Real DriveSQ learners with their pass certificates, photographed by their instructors in Greater Manchester, where DriveSQ started. {e(where)} pass photos go here as our Birmingham learners pass.",
+               f'<div class="reveal" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px">{imgs}</div>', alt=alt)
 
 
 # ───────────────────────── your money is protected (from terms.html) ─────────────────────────
