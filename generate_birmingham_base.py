@@ -134,7 +134,7 @@ APP_WHY = [("Most schools", "Lessons arranged by text, progress kept in the inst
 
 
 def app_btns():
-    return (f'<div class="dsqx-ctas mt-4"><a class="dsqx-btn dsqx-btn--red" href="{APPSTORE}" target="_blank" rel="noopener"><i class="bi bi-apple"></i>Get it on the App Store</a>'
+    return (f'<div class="dsqx-ctas mt-4"><a class="dsqx-btn dsqx-btn--red" href="{APPSTORE}" target="_blank" rel="noopener"><i class="bi bi-apple"></i>Download on the App Store</a>'
             '<a class="dsqx-btn dsqx-btn--ghost" href="student.html"><i class="bi bi-globe"></i>Open in your browser</a>'
             f'<a class="dsqx-btn dsqx-btn--ghost" href="{PORTAL_PAGE}"><i class="bi bi-grid"></i>All {PORTAL_NFEAT} portal features</a></div>')
 
@@ -182,6 +182,28 @@ PAGES, INDEX = {}, []     # filename -> html; (filename, label, group) for the h
 def more(f, pick):
     items = [(x, t) for x, t in pick if x != f][:24] + [(LAND, "Driving lessons in Birmingham"), (HUB, "Every Birmingham page")]
     return sec("more", "Keep reading", "More for Birmingham learners", "", chips(items), alt=True)
+
+
+# ───────────────────────── App Store card (same design as dsq-store-card.js / dsq-app-promo.js, but in the HTML so search engines see it) ─────────────────────────
+APPLE_SVG = '<svg viewBox="0 0 384 512" aria-hidden="true"><path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>'
+STORE_CSS = ('<style>.bsc{position:relative;display:flex;align-items:center;gap:14px;padding:16px;margin:0 auto;max-width:940px;border-radius:16px;color:#f3f3f3;'
+             'background:linear-gradient(135deg,#0d0d0d,#1c0b0c);border:1px solid rgba(245,197,24,.4);box-shadow:0 8px 26px rgba(0,0,0,.35)}'
+             '.bsc img{width:58px;height:58px;border-radius:13px;flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.14)}.bsc .tx{flex:1;min-width:0;line-height:1.35}'
+             '.bsc .tx b{display:block;font-size:1.02rem;color:#fff}.bsc .tx span{display:block;font-size:.84rem;color:#c9c9c9;margin:2px 0 10px}'
+             '.bsc .bt{display:flex;flex-wrap:wrap;gap:8px;align-items:center}'
+             '.bsc a.bdg{display:inline-flex;align-items:center;gap:9px;background:#000;color:#fff!important;text-decoration:none;border:1px solid #a6a6a6;border-radius:10px;padding:6px 14px 6px 11px}'
+             '.bsc a.bdg svg{width:24px;height:24px;flex:none;fill:#fff}.bsc a.bdg i{display:block;font-style:normal;line-height:1.05;text-align:left}'
+             '.bsc a.bdg small{display:block;font-size:.58rem;letter-spacing:.2px}.bsc a.bdg strong{display:block;font-size:1.12rem;font-weight:600;font-family:-apple-system,"SF Pro Display","Helvetica Neue",Arial,sans-serif}'
+             '.bsc a.alt{color:#f3f3f3!important;font-size:.84rem;font-weight:600;text-decoration:none;border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:9px 13px}'
+             '.bsc a.alt:hover{border-color:#F5C518}@media(max-width:420px){.bsc{align-items:flex-start;padding:13px;gap:11px}.bsc img{width:46px;height:46px;border-radius:11px}}</style>')
+
+
+def store_card(where="Birmingham"):
+    return ('<section class="sol-sec" aria-label="DriveSQ Portal app on the App Store" style="padding:22px 16px">' + STORE_CSS +
+            f'<div class="bsc reveal"><img src="icon-192.png" alt="DriveSQ Portal app icon" width="58" height="58" loading="lazy"><div class="tx"><b>Get the free DriveSQ Portal app</b>'
+            f'<span>For DriveSQ learners in {e(where)}: lessons, {PORTAL_NFEAT} portal features, 700+ theory questions and messages with your instructor. On Android, open the Portal in your browser.</span>'
+            f'<div class="bt"><a class="bdg" href="{APPSTORE}" target="_blank" rel="noopener" aria-label="Download DriveSQ Portal on the App Store">{APPLE_SVG}<i><small>Download on the</small><strong>App Store</strong></i></a>'
+            f'<a class="alt" href="{PORTAL_PAGE}">See all {PORTAL_NFEAT} features</a></div></div></div></section>')
 
 
 # ───────────────────────── real screenshots and pass photos ─────────────────────────
@@ -273,7 +295,8 @@ def page(f, crumb, title, desc, kw, hb, secs, faqs, src, pick=(), app=True, extr
     assert 70 <= len(desc) <= 160, (f, len(desc), desc)
     assert f not in PAGES, f
     eyebrow, h1, sub, ticks, ctas = hb
-    body = list(secs) + ([protect_sec(protect)] if protect else []) + ([app_sec()] if app else []) + [more(f, pick), sources(src), faq_html(faqs), booking()]
+    secs = list(secs); secs.insert(1 if secs else 0, store_card())
+    body = secs + ([protect_sec(protect)] if protect else []) + ([app_sec()] if app else []) + [more(f, pick), sources(src), faq_html(faqs), booking()]
     h = L.page(f, title, desc, kw, [L.faq_schema(faqs), crumbs(crumb, f)] + list(extra), L.hero(eyebrow, h1, sub, ticks, ctas), body)
     h = h.replace("Driving lessons in Solihull and Greater Manchester.", "Driving lessons in Birmingham, Solihull and Greater Manchester.").replace("Driving lessons in Solihull", "Driving lessons in Birmingham")
     if 'name="apple-itunes-app"' not in h: h = h.replace("</head>", APP_TAG + "</head>", 1)
