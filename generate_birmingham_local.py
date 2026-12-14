@@ -469,6 +469,11 @@ def title_name(a, pattern, alt):
     return t if len(t) <= 60 else alt.format(n=a["name"].split(" & ")[0].split(",")[0])
 
 
+PLACES_BY_AREA = {}
+for _q in sorted(json.load(open(os.path.join(HERE, "_data/birmingham_places.json"), encoding="utf-8"))["places"], key=lambda q: q["name"]):
+    PLACES_BY_AREA.setdefault(_q["area"], []).append(_q)
+
+
 def area(slug):
     a = AREAS[slug]; f = area_page(slug); n = a["name"]; k0 = nearest(slug, 1)[0]; s0 = S[k0]
     svc_links = [(gfile(x, slug), f"{SVC[x]['short']} in {n}") for x in SVC if slug in GRID] + SERVICES[:12]
@@ -477,6 +482,7 @@ def area(slug):
         sec("services", "Lessons", f"Lessons in {e(n)}", "", chips(svc_links), alt=True),
         sec("nearby", "Nearby", "Neighbouring areas and postcode districts", "", chips([(area_page(x), AREAS[x]["name"]) for x in neighbours(slug)]
             + [(f"driving-lessons-{d.lower()}.html", f"{d} driving lessons") for d in a["districts"] if d not in ("B43", "B62", "B99")])),
+        *([sec("places", "Places", f"Every part of {e(n)} we cover", f"{len(PLACES_BY_AREA[slug])} more named places, each with its own page", chips([(area_page(q["slug"]), q["name"]) for q in PLACES_BY_AREA[slug]]), alt=True)] if PLACES_BY_AREA.get(slug) else []),
         passes_sec(4, sum(map(ord, slug)) % len(PASSES), where=n)]
     faqs = [(f"How much are driving lessons in {n}?", "£35 an hour for lessons of 2 hours or more, £40 for a single hour and £350 for 10 hours, manual or automatic. New learners get their first 10 hours for £330."),
             (f"Which driving test centre is nearest to {n}?", f"{s0['name']}, about {a['centres'][k0]} miles away in a straight line. Its pass rate was {fmt(s0['p'])} in {Y} (DVSA)."),

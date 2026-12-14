@@ -205,3 +205,10 @@ The real portal data these pages use: 33 syllabus topics in 5 groups, the 4 rati
 | driving-instructor-app-birmingham.html | driving instructor app, instructor diary app |
 
 **Note:** `driving-instructor-jobs-manchester.html` still says "no weekly franchise fees", which contradicts the weekly packages in `instructor-package-terms.html`. One of them needs updating.
+
+## 9. Phase 6: every named Birmingham place (98 pages)
+
+- Source: OS Open Names "Suburban Area" places inside Birmingham that had no page, kept only where there are at least 60 postcodes within 800 m and 8 named roads within 700 m (`build_birmingham_places.py` → `_data/birmingham_places.json`). Queslett and Streetly dropped as too thin.
+- Picks up the names that were only the second half of a combined area page (Aston, Yardley Wood, Ward End, Sparkbrook, Tyseley, Hockley, Tile Cross, Cotteridge, Frankley, Rubery, West Heath, Oscott, Wylde Green, Pype Hayes…), so "driving lessons Aston" has an exact-match page.
+- Each page is measured from its own point: postcode district, ward, postcodes and sectors within ½ mile, every named road within 700 m, stations and places within 2 km, colleges and hospitals within 2.5 km, distance and DVSA pass rate/wait for all five test centres, money protection, store card and app section.
+- Linked from the parent area page ("Every part of X we cover") and the hub group "Every Birmingham place"; each links back to its area, district, nearest centre routes and the service × area pages.
