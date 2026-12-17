@@ -313,7 +313,7 @@ async function drivingMiles(sLat: number, sLon: number, iLat: number, iLon: numb
   if (![sLat, sLon, iLat, iLon].every((x) => typeof x === "number" && Number.isFinite(x))) return NaN;
   const ck = [sLat, sLon, iLat, iLon].map((x) => x.toFixed(4)).join(","); if (drvCache.has(ck)) return drvCache.get(ck);
   try { const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${sLon},${sLat};${iLon},${iLat}?overview=false`, { signal: AbortSignal.timeout(3500) }); const j = await r.json(); if (j.routes && j.routes[0]) { const m = j.routes[0].distance / 1609.34; drvCache.set(ck, m); return m; } } catch (_) { /* fall back */ }
-  return haversine(sLat, sLon, iLat, iLon) * 1.3;   // the road-distance service failed: straight line x 1.3, the same estimate every other instructor gets, so nobody looks 30% closer by luck
+  return NaN;   // the road-distance service failed: the caller puts EVERY instructor on the straight-line estimate, so nobody is compared on a different measure
 }
 const extractPc = (s: string) => { const m = String(s || "").toUpperCase().match(/\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/); return m ? m[0] : ""; };
 function instrPc(i: any) {
@@ -581,8 +581,9 @@ async function rank(sb: any, cfg: any, b: any, cd: any, exclude: string[], reser
   if (rows.some((r) => r.g && r.g.error)) return { error: "The postcode service did not answer for an instructor's postcode just now", transient: true, list: [] };   // never silently drop an instructor because of a hiccup: the whole booking is retried on the next run
   for (let k = rows.length - 1; k >= 0; k--) { const r = rows[k]; if (!r.g || r.g.error) { skip(r.i, "their postcode " + r.pc + " could not be found"); rows.splice(k, 1); } else r.crow = haversine(sg.lat, sg.lon, r.g.lat, r.g.lon); }
   rows.sort((a, c) => a.crow - c.crow);
-  await Promise.all(rows.slice(0, 8).map(async (r) => { r.dist = await drivingMiles(sg.lat, sg.lon, r.g.lat, r.g.lon); }));   // the 8 nearest road distances at once
-  for (const r of rows.slice(8)) r.dist = r.crow * 1.3;
+  await Promise.all(rows.slice(0, 8).map(async (r) => { r.road = await drivingMiles(sg.lat, sg.lon, r.g.lat, r.g.lon); }));   // the 8 nearest road distances at once
+  const allRoad = rows.slice(0, 8).every((r) => Number.isFinite(r.road));   // one answer missing (the free road service is busy): straight line x 1.3 for everyone, never a mix of measured and estimated miles
+  rows.forEach((r, k) => { r.dist = allRoad && k < 8 ? r.road : r.crow * 1.3; });
   for (const r of rows) {
     r.st = cd.stats[r.i.id] || r.st;   // the live numbers (other bookings being handled at the same moment may have just reserved this instructor)
     const over: string[] = [];
@@ -648,13 +649,26 @@ async function assign(sb: any, cfg: any, b: any, c: any, agreed = false, via = "
   const now = new Date().toISOString(), pickup = [b.addr, b.postcode].filter(Boolean).join(", ");
   const phoneDigits = last10(b.phone);
   let accId: any = null, profId: any = null, reqId: any = null, msgId: any = null;
+  const noReply = agreed && /no reply/i.test(via);   // assigned because they did not answer: they never accepted, so they get the message WITH Accept / Can't take
   // a run that died half way (or "Try again" pressed on a finished job): the referral for THIS booking already exists, so nothing is created a second time
   let ref: any = null, resumed = false;
   if (jobId) { try { const { data: jb } = await sb.from("auto_assign_jobs").select("referral_id").eq("id", jobId).maybeSingle(); if (jb && jb.referral_id) { const { data: ex } = await sb.from("referrals").select("*").eq("id", jb.referral_id).maybeSingle(); if (ex && !ex.is_cancelled && String(ex.instructor_id) === String(c.id)) { ref = ex; resumed = true; } } } catch (_) { /* look-up only: carry on and create */ } }
+  // claim the booking BEFORE anything is created: if the admin (or anything else) assigned it since this run read it, stop here, so a student is never given to two instructors
+  let claimedWl = false;
+  if (!resumed && b.id && b.id !== "sim") {
+    let cl = await sb.from("waiting_list").update({ status: "assigned", assigned_instructor_id: c.id }).eq("id", b.id).eq("status", "waiting").select("id");
+    if (cl.error) cl = await sb.from("waiting_list").update({ status: "assigned" }).eq("id", b.id).eq("status", "waiting").select("id");
+    if (cl.error) throw new Error("booking not claimed: " + (cl.error.message || cl.error));
+    if (!cl.data || !cl.data.length) {
+      if (jobId) { try { await sb.from("auto_assign_jobs").update({ state: "closed", note: "already assigned by someone else before auto-assign got to it: nothing sent", updated_at: now }).eq("id", jobId); } catch (_) { /* the job is closed again by the next run */ } }
+      return { referral_id: null, msgs: ["already assigned by someone else: nothing done"], skipped: true };
+    }
+    claimedWl = true;
+  }
   if (!resumed) {
     const amount0 = c.model === "referral" ? (parseFloat(cfg.refFee) || 0) : 0;
     const { data: ref0, error: rerr } = await sb.from("referrals").insert([{ instructor_id: c.id, student_name: b.name, student_phone: b.phone || null, amount: amount0, is_paid: false, paid_at: null, is_cancelled: false, is_credit: false, credit_fulfilled: false, notes: ["Auto-assigned (website booking)", b.postcode ? "Postcode: " + b.postcode : "", pickup ? "Address: " + pickup : "", b.avail ? "Availability: " + b.avail : "", b.ref ? "Ref: " + b.ref : ""].filter(Boolean).join("\n"), admin_notes: `${today()} · 🤖 Auto-assigned to ${c.name} (${c.dist} miles)${via ? " — " + via : direct ? " — details sent straight away, no Accept needed" : ""}`, created_at: now }]).select().single();
-    if (rerr || !ref0) throw new Error("referral not saved: " + (rerr ? rerr.message : "no row returned"));
+    if (rerr || !ref0) { if (claimedWl) { try { await sb.from("waiting_list").update({ status: "waiting", assigned_instructor_id: null }).eq("id", b.id).eq("status", "assigned"); } catch (_) { /* attention below says assign by hand */ } } throw new Error("referral not saved: " + (rerr ? rerr.message : "no row returned")); }
     ref = ref0;
     if (jobId) { try { await sb.from("auto_assign_jobs").update({ referral_id: String(ref.id), instructor_id: String(c.id), updated_at: new Date().toISOString() }).eq("id", jobId); } catch (_) { /* the id is also written again by the caller */ } }   // recorded at once, so a second run finds it
   }
@@ -667,14 +681,13 @@ async function assign(sb: any, cfg: any, b: any, c: any, agreed = false, via = "
   let prof = resumed, profErr = ""; if (!resumed) for (const p of [{ ...base, lesson_type: b.type, notes: notesStr, availability: b.avail || null }, { ...base, lesson_type: b.type, notes: notesStr }, { ...base, lesson_type: b.type }, base, { instructor_id: c.id, name: b.name }]) { const { data: pr, error } = await sb.from("student_profiles").insert([p]).select("id").maybeSingle(); if (!error) { prof = true; profId = pr && pr.id || null; break; } profErr = String(error.message || error.details || error.code || error); }
   // (a roster that cannot be saved no longer stops the assignment: the student is still given to the instructor and you are told to add them by hand, see below)
   if (!resumed) { try { const { data: rq } = await sb.from("student_requests").insert([{ instructor_id: c.id, student_name: b.name, student_phone: b.phone || null, pickup_address: null, postcode: b.postcode || null, lesson_type: b.type, notes: [b.avail ? "Availability: " + b.avail : "", pickup ? "Address: " + pickup : ""].filter(Boolean).join("\n") || null, status: "approved", created_at: now }]).select("id").maybeSingle(); reqId = rq && rq.id || null; } catch (_) { /* audit only */ } }
-  try { if (!resumed) await startFollowup(sb, cfg, ref, c, agreed || direct ? "waiting_student" : "waiting_accept"); } catch (_) { /* follow-ups are best effort */ }
+  try { if (!resumed) await startFollowup(sb, cfg, ref, c, (agreed && !noReply) || direct ? "waiting_student" : "waiting_accept"); } catch (_) { /* follow-ups are best effort */ }
   if (!resumed) { try { const { data: am } = await sb.from("admin_messages").insert([{ instructor_id: c.id, subject: "👤 New Student Assigned: " + b.name, message_type: "general", body: `${b.name}${b.phone ? " · " + fmtPhone(b.phone) : ""}${pickup ? " · " + pickup : ""}\nLessons: ${b.type}${b.avail ? "\nAvailability: " + b.avail : ""}\nPlease contact them to arrange the first lesson.`, is_read: false, dismissed: false, created_at: now }]).select("id").maybeSingle(); msgId = am && am.id || null; } catch (_) { /* in-app message only */ } }
   // the ids of the rows made for this student, so that if the instructor later says they can't take them, EXACTLY these rows are removed (admin screens hide lines that start with 🔧)
   if (!resumed) { try { const idsLine = `${today()} · 🔧 AUTO-IDS ${JSON.stringify({ p: profId || undefined, a: accId || undefined, q: reqId || undefined, m: msgId || undefined })}`; ref.admin_notes = [ref.admin_notes || "", idsLine].filter(Boolean).join("\n"); const { error: ie } = await sb.from("referrals").update({ admin_notes: ref.admin_notes }).eq("id", ref.id); if (ie) throw new Error(ie.message); } catch (e) { console.error("auto-ids", e); } }
   if (!resumed) try { await fetch(SUPABASE_URL + "/functions/v1/send-push", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + SERVICE_KEY }, body: JSON.stringify({ instructor_id: c.id, title: "👤 New Student Assigned: " + b.name, body: (b.phone ? fmtPhone(b.phone) + " · " : "") + (pickup || ""), url: "/dashboard.html" }) }); } catch (_) { /* push is best effort */ }
-  let up = await sb.from("waiting_list").update({ status: "assigned", assigned_instructor_id: c.id }).eq("id", b.id); if (up.error) up = await sb.from("waiting_list").update({ status: "assigned" }).eq("id", b.id);
+  if (!claimedWl) { let up = await sb.from("waiting_list").update({ status: "assigned", assigned_instructor_id: c.id }).eq("id", b.id); if (up.error) up = await sb.from("waiting_list").update({ status: "assigned" }).eq("id", b.id); }   // (a fresh assignment already claimed it above)
   const { data: wl } = await sb.from("waiting_list").select("notes").eq("id", b.id).maybeSingle();
-  const noReply = agreed && /no reply/i.test(via);   // assigned because they did not answer: never written up as "accepted"
   if (!(resumed && String((wl && wl.notes) || "").includes("Auto-assigned to " + c.name))) await sb.from("waiting_list").update({ notes: [(wl && wl.notes) || "", `${today()} · 🤖 Auto-assigned to ${c.name} (${c.dist} miles) — ${noReply ? "assigned after no reply (" + c.name + " did not answer the offer)" : agreed ? c.name + " accepted" : direct ? "details sent directly to " + c.name + " (no Accept needed)" : "waiting for " + c.name + " to accept"}`].filter(Boolean).join("\n") }).eq("id", b.id);
   try { await sb.from("admin_activity_log").insert([{ area: "auto_assign", action: "assigned", summary: `🤖 ${b.name} auto-assigned to ${c.name} (${c.dist} miles)`, actor_role: "system", actor_name: "Auto-assign", instructor_id: c.id, student_name: b.name, ref_id: ref.id }]); } catch (_) { /* log only */ }
   // WhatsApp: instructor gets the details with Accept / Can't take; the student gets their welcome
@@ -688,7 +701,7 @@ async function assign(sb: any, cfg: any, b: any, c: any, agreed = false, via = "
     if (resumed) { try { const { data: prevMsgs } = await sb.from("wa_log").select("status,template,referral_id").eq("referral_id", String(ref.id)); already = (prevMsgs || []).some((x: any) => /^dsq_(new_student|student_details)$/.test(String(x.template)) && x.status !== "failed"); } catch (_) { /* send again rather than risk sending nothing */ } }
     let r1: any = already ? { ok: true, already: true } : null;
     try {
-      if (!r1 && agreed) r1 = await sendTemplate(sb, { to: c.phone, template: "dsq_student_details", lang: "en_GB", params: dp, instructor_id: c.id, referral_id: ref.id, student_name: b.name });
+      if (!r1 && agreed && !noReply) r1 = await sendTemplate(sb, { to: c.phone, template: "dsq_student_details", lang: "en_GB", params: dp, instructor_id: c.id, referral_id: ref.id, student_name: b.name });
       if (!r1 || !r1.ok) r1 = await sendTemplate(sb, { to: c.phone, template: "dsq_new_student", lang: "en_GB", params: dp, buttons: ["ACCEPT:" + ref.id, "DECLINE:" + ref.id], instructor_id: c.id, referral_id: ref.id, student_name: b.name });
     } catch (e) { r1 = { ok: false, error: "send error: " + String((e && (e as any).message) || e) }; }
     instrFailKind = r1.ok ? "" : String(r1.kind || "");
@@ -820,6 +833,10 @@ async function decide(sb: any, cfg: any, b: any, cd: any, job: any, tried: strin
     return { action: "retry", reason: rk.error + ", it will try again on the next run", top };
   }
   if (rk.error) { if (!dry) { await sb.from("auto_assign_jobs").update({ state: "attention", note: rk.error }).eq("id", job.id); await attention(sb, cfg, { kind: "postcode", title: "Check the postcode for " + b.name, detail: rk.error + ". Fix it and assign by hand.", waiting_id: String(b.id), student_name: b.name }); } return { action: "attention", reason: rk.error, top }; }
+  if (!dry && b.id && b.id !== "sim" && job && job.id && job.id !== "dry") {   // ranking takes a few seconds (postcode and road look-ups): the admin may have assigned the booking by hand meanwhile
+    const { data: wNow } = await sb.from("waiting_list").select("status").eq("id", b.id).maybeSingle();
+    if (wNow && wNow.status !== "waiting") { await sb.from("auto_assign_jobs").update({ state: "closed", note: "the booking was assigned or closed while auto-assign was working on it: nothing sent", updated_at: new Date().toISOString() }).eq("id", job.id); return { action: "skipped", reason: "already " + wNow.status }; }
+  }
   const best = near[0];
   const wantF = needFemale(cfg, b);
   if (!best && wantF) {   // a female instructor was required and none is available: tell the admin AND ask the student whether a male instructor is fine
@@ -846,7 +863,7 @@ async function decide(sb: any, cfg: any, b: any, cd: any, job: any, tried: strin
   }
   if (dry) return { action: autoNow(cfg, best) || best.sendDirect ? "assign" : "offer", instructor: best.name, dist: best.dist, why: best.why, direct: !!best.sendDirect, top };
   if (autoNow(cfg, best) || best.sendDirect) {
-    try { const res = await assign(sb, cfg, b, best, false, "", !!best.sendDirect, job.id); if ((res as any).moved) return { action: "reassigned", instructor: best.name, why: "could not be messaged on WhatsApp: moved on to the next instructor" }; await sb.from("auto_assign_jobs").update({ state: "assigned", instructor_id: best.id, referral_id: res.referral_id, dist: best.dist, updated_at: new Date().toISOString(), note: res.msgs.join("; ") }).eq("id", job.id); return { action: "assigned", instructor: best.name, dist: best.dist, msgs: res.msgs }; }
+    try { const res = await assign(sb, cfg, b, best, false, "", !!best.sendDirect, job.id); if ((res as any).skipped) return { action: "skipped", reason: "already assigned by someone else" }; if ((res as any).moved) return { action: "reassigned", instructor: best.name, why: "could not be messaged on WhatsApp: moved on to the next instructor" }; await sb.from("auto_assign_jobs").update({ state: "assigned", instructor_id: best.id, referral_id: res.referral_id, dist: best.dist, updated_at: new Date().toISOString(), note: res.msgs.join("; ") }).eq("id", job.id); return { action: "assigned", instructor: best.name, dist: best.dist, msgs: res.msgs }; }
     catch (e) { const m = String((e && e.message) || e); await sb.from("auto_assign_jobs").update({ state: "attention", note: m }).eq("id", job.id); await attention(sb, cfg, { kind: "assign_failed", title: "Auto-assign failed for " + b.name, detail: m + ". Assign them by hand.", waiting_id: String(b.id), student_name: b.name }); return { action: "attention", reason: m }; }
   }
   const what = await offer(sb, cfg, b, best, job, attempt, tried);
@@ -1229,7 +1246,7 @@ async function autoAssign0(sb: any, body: any) {
         if (await offerNotDelivered(sb, j, b.name)) return;   // the offer never reached them: "no reply" means nothing, the delivery-failure handling moves it on
         const c = { id: i.id, name: i.full_name, phone: i.phone, model: String(i.instructor_model || "").toLowerCase(), dist: Math.round((j.dist || 0) * 10) / 10 };
         const cl = await claimOffer(sb, j).then((r: any) => r.data); if (!cl || !cl.length) return;   // the instructor answered, the offer moved to someone else, or another run has it
-        try { const res = await assign(sb, cfg, b, c, true, `no reply after ${cfg.autoAssignAfterMinutes} minutes and they cover ${outward(b.postcode)}`, false, j.id); if ((res as any).moved) { results.push({ student: b.name, action: "reassigned", instructor: c.name, why: "could not be messaged on WhatsApp: moved on" }); return; } await sb.from("auto_assign_jobs").update({ state: "assigned", referral_id: res.referral_id, updated_at: new Date().toISOString(), note: `assigned after no reply (${cfg.autoAssignAfterMinutes} min, covers ${outward(b.postcode)}); ` + res.msgs.join("; ") }).eq("id", j.id); results.push({ student: b.name, action: "assigned", instructor: c.name, dist: c.dist, why: `no reply after ${cfg.autoAssignAfterMinutes} minutes, and they cover ${outward(b.postcode)}` }); }
+        try { const res = await assign(sb, cfg, b, c, true, `no reply after ${cfg.autoAssignAfterMinutes} minutes and they cover ${outward(b.postcode)}`, false, j.id); if ((res as any).skipped) return; if ((res as any).moved) { results.push({ student: b.name, action: "reassigned", instructor: c.name, why: "could not be messaged on WhatsApp: moved on" }); return; } await sb.from("auto_assign_jobs").update({ state: "assigned", referral_id: res.referral_id, updated_at: new Date().toISOString(), note: `assigned after no reply (${cfg.autoAssignAfterMinutes} min, covers ${outward(b.postcode)}); ` + res.msgs.join("; ") }).eq("id", j.id); results.push({ student: b.name, action: "assigned", instructor: c.name, dist: c.dist, why: `no reply after ${cfg.autoAssignAfterMinutes} minutes, and they cover ${outward(b.postcode)}` }); }
         catch (e) { const m = String((e && e.message) || e); await sb.from("auto_assign_jobs").update({ state: "attention", note: m }).eq("id", j.id); await attention(sb, cfg, { kind: "assign_failed", title: "Auto-assign failed for " + b.name, detail: m + ". Assign them by hand.", waiting_id: String(w.id), student_name: b.name }); }
         });
       }
@@ -1396,7 +1413,7 @@ async function offerReply(sb: any, accept: boolean, jobId: string, from: string)
   if (!claim || !claim.length) { try { await sendText(from, "Thanks. That student has already been dealt with."); } catch (_) { /* window */ } return; }   // another run moved it on at the same moment
   const c = { id: i.id, name: i.full_name, phone: i.phone, model: String(i.instructor_model || "").toLowerCase(), dist: Math.round((job.dist || 0) * 10) / 10 };
   if (accept) {
-    try { const res = await assign(sb, cfg, b, c, true, "", false, jobId); if ((res as any).moved) return; await sb.from("auto_assign_jobs").update({ state: "assigned", referral_id: res.referral_id, updated_at: new Date().toISOString(), note: "accepted; " + res.msgs.join("; ") }).eq("id", jobId); try { await sendText(from, "Thanks, you're confirmed ✅ We've sent you the student's details."); } catch (_) { /* window */ } }
+    try { const res = await assign(sb, cfg, b, c, true, "", false, jobId); if ((res as any).skipped) { try { await sendText(from, "Thanks. That student has already been dealt with."); } catch (_) { /* window */ } return; } if ((res as any).moved) return; await sb.from("auto_assign_jobs").update({ state: "assigned", referral_id: res.referral_id, updated_at: new Date().toISOString(), note: "accepted; " + res.msgs.join("; ") }).eq("id", jobId); try { await sendText(from, "Thanks, you're confirmed ✅ We've sent you the student's details."); } catch (_) { /* window */ } }
     catch (e) { const m = String((e && e.message) || e); await sb.from("auto_assign_jobs").update({ state: "attention", note: m }).eq("id", jobId); await attention(sb, cfg, { kind: "assign_failed", title: "Accepted but not saved: " + b.name, detail: `${c.name} accepted but the assignment failed: ${m}. Assign by hand.`, waiting_id: String(w.id), instructor_id: c.id, student_name: b.name }); }
     return;
   }
@@ -1679,7 +1696,7 @@ async function runFollowups(sb: any, cfg: any) {
       }
       await setF(sb, r.id, { state: "asked_both", round, student_asked_at: new Date().toISOString(), next_due: new Date(Date.now() + f.repeatDays * 864e5).toISOString() }); return `asked student (${a}) and instructor (${b})`;
     };
-    if (r.state === "waiting_accept") { await setF(sb, r.id, { state: "attention", result: "no accept" }); await attention(sb, cfg, { kind: "no_accept", title: `Attention: ${ins.full_name} has not accepted ${stu}`, detail: `They were assigned ${f.acceptWaitHours} hours ago and haven't tapped Accept, so the student hasn't been welcomed. Chase them or reassign.`, referral_id: r.referral_id, instructor_id: r.instructor_id, student_name: stu }); out.push({ student: stu, step: "attention (not accepted)" }); }
+    if (r.state === "waiting_accept") { await setF(sb, r.id, { state: "attention", result: "no accept" }); await attention(sb, cfg, { kind: "no_accept", title: `Attention: ${ins.full_name} has not accepted ${stu}`, detail: `They were assigned ${f.acceptWaitHours} hours ago and still haven't tapped Accept. The student was already given their name and number, so check they have actually contacted the student, or reassign.`, referral_id: r.referral_id, instructor_id: r.instructor_id, student_name: stu }); out.push({ student: stu, step: "attention (not accepted)" }); }
     else if (r.state === "waiting_student") out.push({ student: stu, step: await both(r.round || 1) });
     else {   // asked_both (or an older state): the next round, or tell the admin nobody has answered
       const round = (r.round || 1) + 1;

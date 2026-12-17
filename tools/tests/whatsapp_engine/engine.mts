@@ -151,7 +151,7 @@ ok(jc.state === "pending_accept" && jn.state === "pending_accept", "after 20 min
 offered(jc, 36); offered(jn, 36); const wc = (DB.wa_log || []).filter((l) => l.template === "dsq_student_welcome_2" && l.status === "sent").length; await call({ action: "auto_assign", cron: true });
 ok(jc.state === "assigned" && DB.referrals.some((x) => x.student_name === "Cover Cora" && /no reply after 35 minutes and they cover M13/.test(x.admin_notes)), "after 36 min: Dawood covers M13 -> assigned without Accept, note explains why");
 ok((DB.wa_log || []).filter((l) => l.template === "dsq_student_welcome_2" && l.student_name === "Cover Cora" && l.status === "sent").length === 1, "student told to contact the instructor (welcome sent)");
-ok(DB.student_followups.some((f) => f.student_name === "Cover Cora" && f.state === "waiting_student"), "follow-up clock started");
+ok(DB.student_followups.some((f) => f.student_name === "Cover Cora" && f.state === "waiting_accept"), "follow-up clock started, still waiting for their Accept (they never replied to the offer)");
 ok(jn.state === "pending_accept" && jn.instructor_id === jn.instructor_id && !DB.referrals.some((x) => x.student_name === "Nocover Nick"), "instructor who does NOT cover M4: not assigned, keeps waiting");
 const mo = jn.instructor_id; offered(jn, 61); await call({ action: "auto_assign", cron: true });
 ok(jn.state === "attention" && DB.admin_attention.some((a) => a.kind === "no_match" && /no other instructor left/.test(a.detail || a.title)), "after 60 min the non-covering instructor is skipped; nobody else within 8 miles -> attention");
