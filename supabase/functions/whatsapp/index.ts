@@ -202,7 +202,7 @@ const DEFAULT_CFG = {
   autoMiles: 0,                    // at or under this many miles: assign straight away without asking (0 = everyone is offered first)
   confirmMiles: 8,                 // the limit: up to this many miles the instructor is asked to accept first. Over it: attention required
   dailyLimit: 2,                   // soft limit: students assigned to an instructor today. Over it they are asked LAST
-  weeklyLimit: 4,                  // soft limit: students confirmed booked this week (Mon-Sun). Over it they are asked LAST
+  weeklyLimit: 4,                  // soft limit: students GIVEN this week (Mon-Sun, offers waiting for a reply included; cancelled ones not). Over it they are asked LAST. Counted when given, not when confirmed, because confirmations come days later
   unpaidLimit: 2,                  // soft limit (referral instructors): booked students whose referral fee is not yet paid. At this many they are asked LAST and you are told to send the balance. 0 = off
   franchiseMin: 3,                 // franchise instructors should get at least this many students CONFIRMED BOOKED each week (Mon-Sun). Until they do they are offered the next student first (if within the distance limit). 0 = off. A package's own minimum replaces it
   priorityMiles: 3,                // each priority step (set per instructor: Top / High / Equal / Low / Last) counts as this many miles closer / further when choosing. Everyone is Equal by default
@@ -592,7 +592,7 @@ async function rank(sb: any, cfg: any, b: any, cd: any, exclude: string[], reser
     const idl = idleDays(r.i, r.st, r.ent), fb = cfg.fairnessMiles > 0 && idl >= (cfg.fairnessAfterDays || 0) ? Math.min(cfg.fairnessCap || 0, Math.round(idl * cfg.fairnessMiles * 10) / 10) : 0;
     const dl = tnum(r.tr, "maxDay", cfg.dailyLimit), wl = tnum(r.tr, "maxWeek", cfg.weeklyLimit);
     if (!owed && dl > 0 && r.st.today >= dl) over.push(`already given ${r.st.today} today`);
-    if (!owed && wl > 0 && r.st.bookedWeek >= wl) over.push(`already ${r.st.bookedWeek} booked this week`);
+    if (!owed && wl > 0 && r.st.week >= wl) over.push(`already given ${r.st.week} this week`);
     const BR = balRule(cfg, r.i.id);
     if (!BR.off && BR.limit > 0 && String(r.i.instructor_model || "").toLowerCase() === "referral" && (r.st.unpaidBooked || 0) >= BR.limit) over.push(`${r.st.unpaidBooked} booked students not paid yet (£${Math.round(r.st.unpaidAmount || 0)})`);
     const lim = tnum(r.tr, "maxMiles", cfg.confirmMiles), modeI = String(r.tr.sendMode || ""), wantsDirect = modeI === "direct" || (modeI !== "ask" && String(r.i.instructor_model || "").toLowerCase() === "franchise"), sendDirect = wantsDirect && cfg.directMiles > 0 && r.dist <= cfg.directMiles;   // details straight away (no Accept needed): franchise by default, or chosen per instructor

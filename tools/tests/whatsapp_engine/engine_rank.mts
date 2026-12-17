@@ -28,7 +28,7 @@ DB.instructors = [NEAR, PLAT]; DB.referrals = bookedRefs("p1", 4);
 let r = await sim(); let pl = r.list.find((x) => x.name === "Plat Penny");
 ok(r.list[0].name === "Plat Penny" && pl.owed && !(pl.over || []).length, "Platinum (min 7, 4 booked) is owed, not over the weekly limit, and first: " + names(r).join(", "));
 DB.referrals = bookedRefs("n1", 4); setPk(null);
-r = await sim(); ok(r.list.at(-1).name === "Near Normal" && /4 booked this week/.test((r.list.at(-1).over || []).join()), "(control) a normal instructor with 4 booked IS still asked last");
+r = await sim(); ok(r.list.at(-1).name === "Near Normal" && /given 4 this week/.test((r.list.at(-1).over || []).join()), "(control) a normal instructor given 4 this week IS still asked last");
 
 console.log("== 2. Platinum within 5 miles is offered before a closer Normal instructor (neither over a limit, min 0) ==");
 DB.referrals = []; setPk({ by: { p1: { tier: "platinum", active: true, min: 0 } }, tiers: {} });

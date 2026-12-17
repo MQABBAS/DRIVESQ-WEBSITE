@@ -159,7 +159,7 @@
       if (t.only) flags.push([t.only === 'female' ? 'Women only' : 'Men only', '#a78bfa']); if (t.pausedUntil && t.pausedUntil >= new Date().toISOString().slice(0, 10)) flags.push(['Paused to ' + t.pausedUntil, '#94a3b8']);
       var own = ['maxMiles', 'maxDay', 'maxWeek', 'maxWeekHard', 'minWeek'].filter(function (k) { return t[k] !== undefined; }).length; if (own) flags.push(['Own limits', '#60a5fa']);
       if (t.noAuto) flags.push(['Ignored' + (t.noAutoNote ? ': ' + t.noAutoNote : ''), '#94a3b8']);
-      if (cfg.dailyLimit > 0 && s.today >= cfg.dailyLimit) flags.push(['Over daily limit', '#ef4444']); if (cfg.weeklyLimit > 0 && s.bookedWeek >= cfg.weeklyLimit) flags.push(['Over weekly limit', '#ef4444']);
+      if (cfg.dailyLimit > 0 && s.today >= cfg.dailyLimit) flags.push(['Over daily limit', '#ef4444']); if (cfg.weeklyLimit > 0 && s.week >= cfg.weeklyLimit) flags.push(['Over weekly limit', '#ef4444']);
       if (cfg.unpaidLimit > 0 && s.unpaid >= cfg.unpaidLimit) flags.push(['Fees unpaid', '#ef4444']);
       if (idle === null || idle >= (cfg.droughtDays || 7)) flags.push(['No student ' + (idle === null ? 'yet' : idle + 'd'), '#f59e0b']);
       if (!flags.length) flags.push(['Available', '#22c55e']); if (t.sendMode === 'direct' || (t.sendMode !== 'ask' && String(i.instructor_model || '').toLowerCase() === 'franchise')) flags.push(['Sent straight away (no Accept)', '#60a5fa']); return { i: i, s: s, o: o, t: t, idle: idle, flags: flags, rank: (!o.started ? 9 : o.min && s.bookedWeek < o.min ? 0 : 1) };

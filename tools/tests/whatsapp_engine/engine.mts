@@ -30,10 +30,14 @@ console.log("== 3. Soft weekly limit (4 booked this week) ==");
 const d = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" });
 DB.referrals = [1, 2, 3, 4].map((n) => ({ id: "b" + n, instructor_id: "i1", student_name: "B" + n, created_at: new Date(globalThis.__waTest.mondayLondon().getTime() + 60000).toISOString(), flag_color: "green", reply_status: "booked", admin_notes: d + " · ✅ Booked — confirmed by admin", is_cancelled: false, is_credit: false }));
 r = await call({ action: "auto_assign", dry: true }); console.log("   ->", r.results[0].instructor, "|", r.results[0].why);
-ok(r.results[0].instructor === "Sara Female" && /4 booked this week/.test(r.results[0].why), "Dawood has 4 booked this week -> Sara gets it");
+ok(r.results[0].instructor === "Sara Female" && /given 4 this week/.test(r.results[0].why), "Dawood was given 4 this week -> Sara gets it");
 const _keep3 = DB.referrals;
 DB.referrals = [1, 2, 3, 4].map((n) => ({ id: "old" + n, instructor_id: "i1", student_name: "Old" + n, created_at: new Date(globalThis.__waTest.mondayLondon().getTime() - 3 * 864e5).toISOString(), flag_color: "green", reply_status: "booked", admin_notes: d + " · ✅ Booked — confirmed by admin", is_cancelled: false, is_credit: false }));
-r = await call({ action: "auto_assign", dry: true }); ok(r.results[0].instructor === "Dawood Khan" && !/booked this week/.test(r.results[0].why || ""), "4 students GIVEN last week but confirmed booked this week do NOT count as booked this week: Dawood can still get a student (" + r.results[0].instructor + ")");
+r = await call({ action: "auto_assign", dry: true }); ok(r.results[0].instructor === "Dawood Khan" && !/this week/.test(r.results[0].why || ""), "4 students given LAST week (confirmed this week) do not count: Dawood can still get a student (" + r.results[0].instructor + ")");
+DB.referrals = [1, 2, 3, 4].map((n) => ({ id: "u" + n, instructor_id: "i1", student_name: "U" + n, created_at: new Date(globalThis.__waTest.mondayLondon().getTime() + 60000).toISOString(), flag_color: null, reply_status: null, admin_notes: "", is_cancelled: false, is_credit: false }));
+r = await call({ action: "auto_assign", dry: true }); ok(r.results[0].instructor === "Sara Female" && /given 4 this week/.test(r.results[0].why || ""), "4 given this week, NONE confirmed yet: still over the weekly limit, Sara gets it (" + r.results[0].instructor + ")");
+DB.referrals = [1, 2, 3, 4].map((n) => ({ id: "c" + n, instructor_id: "i1", student_name: "C" + n, created_at: new Date(globalThis.__waTest.mondayLondon().getTime() + 60000).toISOString(), flag_color: null, reply_status: null, admin_notes: "", is_cancelled: n > 1, is_credit: false }));
+r = await call({ action: "auto_assign", dry: true }); ok(r.results[0].instructor === "Dawood Khan", "4 given but 3 cancelled (declined / reassigned): only 1 counts, Dawood can still get a student");
 DB.referrals = _keep3;
 
 console.log("== 4. Everyone close is over a limit -> the closest gets it anyway ==");
