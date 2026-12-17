@@ -77,3 +77,16 @@ reset();
   const r = await call({ action: "simulate", postcode: "M13 9AA" }); globalThis.fetch = f0;
   const sara = (r.list || []).find((x) => x.name === "Sara Female");
   ok(sara && sara.dist < 9, "Sara is NOT given a measured 9.9 road miles while the others are estimated (" + (sara && sara.dist) + ")"); }
+
+console.log("== R. Franchise instructors still owed their minimum TAKE TURNS (fewest given this week first, nearest breaks a tie) ==");
+const fr = (ids) => { DB.instructors.forEach((i) => { i.instructor_model = ids.includes(i.id) ? "franchise" : "referral"; }); };
+const seq = async (n, patch = {}, perRun = 1) => { reset({ franchiseMin: 3, directMiles: 6, ...patch }); fr(["i1", "i2"]); const out = []; for (let k = 1; k <= n; k += perRun) { for (let q = 0; q < perRun; q++) DB.waiting_list.push(W("Turn " + (k + q), "M13 9AA")); await run(); } for (const w of DB.waiting_list) { const r = DB.referrals.find((x) => x.student_name === w.student_name); out.push(r ? r.instructor_id : "-"); } return out; };
+{ const o = await seq(6); ok(o.join() === "i1,i2,i1,i2,i1,i2", "one at a time: Dawood, Sara, Dawood, Sara... (" + o.join() + ")"); }
+{ const o = await seq(4, {}, 2); ok(o.join() === "i1,i2,i1,i2", "two arriving in the same run go to two DIFFERENT instructors (" + o.join() + ")"); }
+{ const o = await seq(3, { rotateOwed: false }); ok(o.join() === "i1,i1,i1", "Take turns OFF: the nearest owed instructor every time, as before (" + o.join() + ")"); }
+{ reset({ franchiseMin: 3, directMiles: 6, confirmMiles: 2 }); fr(["i1", "i2"]); for (let k = 1; k <= 2; k++) { DB.waiting_list.push(W("Close " + k, "M13 9AA")); await run(); }
+  ok(DB.referrals.every((r) => r.instructor_id === "i1"), "the distance limit still wins: Sara (3.8 mi) is over a 2 mile limit, so never takes a turn"); }
+{ reset({ franchiseMin: 3, directMiles: 0 }); fr(["i1", "i2"]); DB.waiting_list.push(W("Offer A", "M13 9AA")); await run(); DB.waiting_list.push(W("Offer B", "M13 9AA")); await run();
+  const a = jobOf(DB.waiting_list[0]), b = jobOf(DB.waiting_list[1]); ok(a.instructor_id === "i1" && b.instructor_id === "i2", "an offer still waiting for a reply counts as their turn (" + a.instructor_id + ", " + b.instructor_id + ")"); }
+{ reset({ franchiseMin: 3, directMiles: 6 }); fr(["i2"]); for (let k = 1; k <= 2; k++) { DB.waiting_list.push(W("Ref " + k, "M13 9AA")); await run(); }
+  ok(DB.referrals.every((r) => r.instructor_id === "i2"), "a referral instructor never takes a franchise turn: owed franchise Sara gets both (" + DB.referrals.map((r) => r.instructor_id).join() + ")"); }
