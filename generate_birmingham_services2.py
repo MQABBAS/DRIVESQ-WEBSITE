@@ -44,7 +44,7 @@ def build():
          ("Should I learn manual or automatic?", "Manual if you want to drive any car, or expect to buy a cheaper second-hand one. Automatic if you want fewer things to learn. You can switch after a few lessons; tell your instructor."),
          ("Is the manual pass rate higher in Birmingham?", f"At all five Birmingham centres it was higher than the automatic rate: for example Kingstanding {fmt(manual('kingstanding'))} manual (derived) against {fmt(ks['auto'])} automatic in {Y}."),
          ("Can I upgrade from automatic to manual later?", "Yes, by passing a manual practical test. You don't need another theory test (GOV.UK).")],
-        src=["data", "test_what", "app"])
+        src=["data", "test_what", "app"], areas=LOC.grid_chips("man"))
 
     svc("failed-driving-test-birmingham.html", "Failed your test?", "Failed Your Driving Test in Birmingham? Next Steps",
         "Failed your driving test in Birmingham? Rebook at least 10 working days away, fix the faults on your report, and switch instructor with no penalty.",

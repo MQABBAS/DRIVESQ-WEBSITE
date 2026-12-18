@@ -57,6 +57,7 @@ def stat(k):
 
 
 S = {k: stat(k) for k in BC + NEAR}
+for _s in S.values(): _s["manual"] = round((_s["p"] * _s["n"] - _s["auto"] * _s["auto_n"]) / (_s["n"] - _s["auto_n"]), 1) if _s["n"] and _s["auto_n"] is not None and _s["n"] > _s["auto_n"] else None   # derived: all tests minus automatic tests (DVSA publishes no manual-only rate)
 WMO = S["kingstanding"]["wmo"]          # latest waiting-time month in the data (November 2026)
 BEST = max(BC, key=lambda k: S[k]["p"])
 

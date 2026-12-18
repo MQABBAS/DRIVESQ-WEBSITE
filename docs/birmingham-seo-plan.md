@@ -220,3 +220,12 @@ manual-driving-lessons, failed-driving-test, car-for-driving-test, driving-lesso
 ## 11. Entity schema
 
 The Birmingham `DrivingSchool` (landing page) now has `parentOrganization` → the sitewide `/#school` entity and `sameAs` → the App Store listing, Instagram and the Google profile, so Google can tie the school, the app and the profile together. The `MobileApplication` publisher points at `/#school`. Every other local page (331) carries a `Service` with `areaServed` = its place and `provider` → the Birmingham school.
+
+## 12. Phase 8: manual by area, campuses, hospitals and GOV.UK guides (December 2026)
+
+70 new pages (433 Birmingham pages in total).
+
+- **Manual lessons in each of the 42 areas** (`manual-driving-lessons-<area>.html`). The manual pass rate is worked out from DVSA figures (all tests minus automatic tests) and labelled as such on every page.
+- **23 campus and hospital pages** (`driving-lessons-near-<name>.html`): 14 universities and colleges, 9 hospitals. Only measured facts: distances to the five test centres, nearest areas and places, and the £320 student/NHS price.
+- **Five guides** built on GOV.UK/DVSA text: show me, tell me questions (all 21); DVSA's top 10 reasons for failing; test manoeuvres; practising with family; automatic or manual (with both pass rates per centre).
+- **Correction:** GOV.UK now says the test involves "around 35 minutes" of driving. Six places that said 40 minutes were changed.

@@ -10,7 +10,8 @@ GRID12 = ["sutton-coldfield", "erdington", "selly-oak", "kings-heath", "small-he
 GRID = GRID12 + [a for a in AREAS if a not in GRID12]      # phase 2: every neighbourhood
 SVC = {"auto": {"slug": "automatic-driving-lessons", "short": "Automatic lessons", "rate": "auto", "rlabel": "Automatic pass rate", "group": "Automatic by area"},
        "int": {"slug": "intensive-driving-course", "short": "Intensive course", "rate": "first", "rlabel": "First-attempt pass rate", "group": "Intensive by area"},
-       "fem": {"slug": "female-driving-instructor", "short": "Female instructor", "rate": "f", "rlabel": "Women's pass rate", "group": "Female instructor by area"}}
+       "fem": {"slug": "female-driving-instructor", "short": "Female instructor", "rate": "f", "rlabel": "Women's pass rate", "group": "Female instructor by area"},
+       "man": {"slug": "manual-driving-lessons", "short": "Manual lessons", "rate": "manual", "rlabel": "Manual pass rate", "group": "Manual by area"}}
 SERVICES = [("automatic-driving-lessons-birmingham.html", "Automatic lessons"), ("intensive-driving-courses-birmingham.html", "Intensive courses"),
             ("female-driving-instructor-birmingham.html", "Female instructors"), ("cheap-driving-lessons-birmingham.html", "Cheap lessons"),
             ("block-booking-driving-lessons-birmingham.html", "Block booking"), ("nervous-driver-lessons-birmingham.html", "Nervous drivers"),
@@ -25,7 +26,7 @@ SRC_SVC = ["data", "find", "app"]
 DAY = json.load(open(os.path.join(HERE, "_data/solihull_daylight.json"), encoding="utf-8"))
 
 
-HUBS = {"auto": "automatic-driving-lessons-birmingham.html", "int": "intensive-driving-courses-birmingham.html", "fem": "female-driving-instructor-birmingham.html"}
+HUBS = {"auto": "automatic-driving-lessons-birmingham.html", "int": "intensive-driving-courses-birmingham.html", "fem": "female-driving-instructor-birmingham.html", "man": "manual-driving-lessons-birmingham.html"}
 
 
 def gfile(svc, slug): return f"{SVC[svc]['slug']}-{slug}.html"
@@ -58,12 +59,15 @@ PLACE_AREA = {'University of Birmingham (Edgbaston campus)': 'edgbaston', 'Unive
 YRS = ["2019-20", "2020-21", "2021-22", "2022-23", "2023-24", "2024-25", "2025-26"]
 
 
+def nfile(n): return "driving-lessons-near-" + re.sub(r"[^a-z0-9]+", "-", n.lower().replace("'", "")).strip("-") + ".html"
+
+
 def place_table(items, label):
     rows = []
     for n, la, lo in items:
         d = {k: hav(la, lo, *CPOS[k]) for k in BC}; k = min(d, key=d.get)
         ar = AREAS[PLACE_AREA[n]]
-        rows.append((e(n), f'<a href="{area_page(ar["slug"])}">{e(ar["name"])}</a>', clink(k, SHORT[k]), f"{d[k]:.1f} mi", fmt(S[k]["p"])))
+        rows.append((f'<a href="{nfile(n)}">{e(n)}</a>', f'<a href="{area_page(ar["slug"])}">{e(ar["name"])}</a>', clink(k, SHORT[k]), f"{d[k]:.1f} mi", fmt(S[k]["p"])))
     return table([label, "Area", "Nearest test centre", "Distance", f"Pass rate {Y}"], rows, "Locations from OS Open Names; straight-line distances.")
 
 
@@ -365,7 +369,7 @@ def services():
         "A mock driving test in Birmingham on the roads around your test centre: a full test drive, marked like DVSA, with a debrief and a plan.",
         "mock driving test birmingham, practice driving test birmingham, mock test kingstanding, mock test garretts green",
         hero("Birmingham · practice", "Mock", "test.", "marked like the real thing", [("bi-clipboard-check", "DVSA-style marking"), ("bi-geo-alt", "Your centre's roads"), ("bi-chat", "Debrief")], ("#why", "bi-info-circle", "How it works")),
-        [("40 min", "like the real test"), ("5", "Birmingham centres"), ("DVSA", "style marking"), ("App", "results logged")],
+        [("35 min", "of driving, like the real test"), ("5", "Birmingham centres"), ("DVSA", "style marking"), ("App", "results logged")],
         ("Mock test", "A mock test on your centre's roads", "",
          [("bi-geo-alt", "Your centre", "Kingstanding, Garretts Green, South Yardley, Kings Heath or Shirley."), ("bi-clipboard-check", "Marked properly", "Driving faults, serious and dangerous faults, as DVSA marks them."),
           ("bi-signpost-split", "Independent driving", "Following a sat nav or signs for about 20 minutes."), ("bi-chat", "Debrief", "What to fix before your real test.")]),
@@ -505,26 +509,29 @@ INTRO = {
                       ("bi-cash-coin", "No premium", "£35 an hour: 20 hours is £700."), ("bi-geo-alt", "Local roads", f"Pick-ups in {n} and practice on your centre's roads.")],
     "fem": lambda n: [("bi-person-heart", "Just ask", "Request a female instructor in the form or on WhatsApp."), ("bi-check2-circle", "Confirmed first", f"We confirm who's available in {n} before you pay."),
                       ("bi-cash-coin", "Same price", "£35 an hour, manual or automatic."), ("bi-chat-dots", "Messages in the app", "Lesson changes through the app, not a personal number.")],
+    "man": lambda n: [("bi-key", "One licence, both cars", "Pass in a manual and you can drive automatics too."), ("bi-gear", "Clutch and gears", f"Clutch control, gear changes and hill starts on {n}'s own roads."),
+                      ("bi-cash-coin", "Same price", "£35 an hour, the same as automatic."), ("bi-graph-up", "Rated in the app", "Clutch, gears and hill starts are rated after every lesson.")],
 }
 
 
 def grid(x, slug):
     a = AREAS[slug]; n = a["name"]; sv = SVC[x]; f = gfile(x, slug); k0 = nearest(slug, 1)[0]; s0 = S[k0]
     rate = sv["rate"]
-    t = table(["Test centre", "Distance", sv["rlabel"], f"Overall {Y}"], [(clink(k), f"{a['centres'][k]} mi", fmt(S[k][rate]), fmt(S[k]["p"])) for k in sorted(BC, key=lambda k: a["centres"][k])], "Source: DVSA via GOV.UK, April 2025 to March 2026. Distances: OS Code-Point Open, straight line.")
+    t = table(["Test centre", "Distance", sv["rlabel"], f"Overall {Y}"], [(clink(k), f"{a['centres'][k]} mi", fmt(S[k][rate]), fmt(S[k]["p"])) for k in sorted(BC, key=lambda k: a["centres"][k])], "Source: DVSA via GOV.UK, April 2025 to March 2026. Distances: OS Code-Point Open, straight line." + (" Manual rates are worked out from DVSA figures: all tests minus automatic tests." if x == "man" else ""))
     secs = [kpis([("£35/hr", "manual or automatic"), (fmt(s0[rate]), f"{sv['rlabel'].lower()} at {s0['short']}"), (f"{a['centres'][k0]} mi", f"to {s0['short']}"), ("Free", "DriveSQ Portal app")]),
             sec("why", sv["short"], f"{sv['short']} in {e(n)}", "", cards(INTRO[x](n))),
             sec("rates", "DVSA data", f"{sv['rlabel']}s near {e(n)}", "", t, alt=True),
             sec("local", "Pick-ups", f"Where we pick up in {e(n)}", KIND[a["kind"]][1],
                 story(a) + cards([("bi-signpost-split", "Main roads", ", ".join(a["roads"]) + "."), ("bi-geo-alt", "Meeting points", ", ".join(a["landmarks"] + a["stations"][:3]) + ".")])
-                + streets_block(a, slice({"auto": 0, "int": 1, "fem": 2}[x], None, 3), f"Some of the streets we cover in {n}")),
+                + streets_block(a, slice({"auto": 0, "int": 1, "fem": 2, "man": 1}[x], None, 3 if x != "man" else 2), f"Some of the streets we cover in {n}")),
             sec("sectors", "By postcode", f"{sv['rlabel']} at the nearest centre to each {e(n)} sector", "", sector_table(a, rate, sv["rlabel"]), alt=True)] + [
             sec("other", "More", f"More for {e(n)}", "", chips([(HUBS[x], f"{sv['short']} across Birmingham"), (area_page(slug), f"Driving lessons in {n}")]), alt=True)]
-    word = {"auto": "Automatic Driving Lessons {n}", "int": "Intensive Driving Course {n}", "fem": "Female Driving Instructor {n}"}[x]
+    word = {"auto": "Automatic Driving Lessons {n}", "int": "Intensive Driving Course {n}", "fem": "Female Driving Instructor {n}", "man": "Manual Driving Lessons {n}"}[x]
     title = title_name(a, word + " | DriveSQ", word)
     desc = {"auto": f"Automatic driving lessons in {n}, Birmingham at £35/hr, the same as manual. Automatic pass rates at the nearest test centres and local roads.",
             "int": f"Intensive and semi-intensive driving courses in {n}, Birmingham at £35/hr with no premium. First-time pass rates and waits at nearby centres.",
-            "fem": f"A female driving instructor in {n}, Birmingham: ask when you book, £35/hr. Women's pass rates at the nearest test centres and local roads."}[x]
+            "fem": f"A female driving instructor in {n}, Birmingham: ask when you book, £35/hr. Women's pass rates at the nearest test centres and local roads.",
+            "man": f"Manual driving lessons in {n}, Birmingham at £35/hr: one licence for manual and automatic. Manual pass rates at the nearest test centres."}[x]
     if len(desc) > 160: desc = desc.replace(", Birmingham", "")
     if len(desc) > 160: desc = desc.replace(" and local roads", "")
     faqs = {"auto": [(f"How much are automatic driving lessons in {n}?", "£35 an hour for 2 hours or more, £40 single, 10 hours £350: the same as manual."),
@@ -532,7 +539,10 @@ def grid(x, slug):
             "int": [(f"How much is an intensive course in {n}?", "£35 an hour with no premium: 20 hours £700, 30 hours £1,050, plus the DVSA test fee."),
                     (f"How long is the test wait near {n}?", f"{s0['short']}'s median wait was {fmt(s0['med'], ' weeks')} in {WMO} (DVSA).")],
             "fem": [(f"Can I get a female driving instructor in {n}?", "Ask in the booking form or on WhatsApp. We confirm a female instructor for your postcode before you pay."),
-                    ("Does it cost more?", "No. It's the same £35 an hour.")]}[x] + [local_faqs(n, k0, a["roads"][0] if a["roads"] else None)[0 if x != "int" else -1]]
+                    ("Does it cost more?", "No. It's the same £35 an hour.")],
+            "man": [(f"How much are manual driving lessons in {n}?", "£35 an hour for 2 hours or more, £40 single, 10 hours £350: the same as automatic. New learners get their first 10 hours for £330."),
+                    (f"What is the manual pass rate near {n}?", f"About {fmt(s0['manual'])} at {s0['name']} in {Y}, against {fmt(s0['auto'])} for automatic tests. The manual figure is worked out from DVSA data (all tests minus automatic tests)."),
+                    ("Can I drive an automatic with a manual licence?", "Yes. A manual licence covers both. An automatic licence covers automatics only.")]}[x] + [local_faqs(n, k0, a["roads"][0] if a["roads"] else None)[0 if x != "int" else -1]]
     page(f, f"{sv['short']} in {n}", title, desc,
          f"{sv['slug'].replace('-', ' ')} {n.lower()}, {sv['short'].lower()} {n.lower()} birmingham, driving lessons {n.lower()}",
          hero(f"{n} · {sv['short'].lower()}", sv["short"].split()[0], f"{e(n)}.", f"{sv['short'].lower()} in {e(n)}, £35/hr", [("bi-geo-alt", ", ".join(a["districts"][:2])), ("bi-cash-coin", "£35/hr"), ("bi-phone", "Free app")], ("#why", "bi-info-circle", "How it works")),

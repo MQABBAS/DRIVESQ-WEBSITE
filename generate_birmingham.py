@@ -16,6 +16,7 @@ import generate_birmingham_portal as PORT
 import generate_birmingham_instructors as INS
 import generate_birmingham_places as PLACES
 import generate_birmingham_services2 as SV2
+import generate_birmingham_guides as GD
 
 CHECKED = "13–14 December 2026"
 # what each school's own Birmingham pages show in search results (name, url, type, what the page shows, price shown, own app)
@@ -451,7 +452,7 @@ def hub():
     for f, t, g in INDEX: groups.setdefault(g, []).append((f, t))
     groups.setdefault("Test centres & data", []).extend((cpage(k), f"{SHORT[k]} test centre") for k in BC if k != "kingstanding")
     groups.setdefault("Postcode districts", []).extend((DEEP.dfile(d), f"{d} driving lessons") for d in DEEP.OLDD)
-    order = ["Start here", "Student portal", "Lessons", "Instructor jobs", "Test centres & data", "Birmingham roads", "Neighbourhoods", "Every Birmingham place", "Postcode districts", "Automatic by area", "Intensive by area", "Female instructor by area"]
+    order = ["Start here", "Student portal", "Lessons", "Instructor jobs", "Test centres & data", "Birmingham roads", "Neighbourhoods", "Every Birmingham place", "Universities and colleges", "Hospitals", "Postcode districts", "Automatic by area", "Manual by area", "Intensive by area", "Female instructor by area"]
     secs = [kpis([(str(len(INDEX) + 1), "Birmingham pages"), (str(len(DEEP.NEWD) + len(DEEP.OLDD)), "postcode districts"), ("5", "test centres with DVSA data"), ("Free", "DriveSQ Portal app")])]
     for i, g in enumerate(order):
         if g in groups: secs.append(sec(re.sub(r"[^a-z]+", "-", g.lower()).strip("-"), "Birmingham", e(g), "", chips(groups[g]), alt=i % 2 == 1))
@@ -492,7 +493,7 @@ def main():
     PORT.build()                                   # the DriveSQ Student Portal pages
     INS.build()                                    # recruiting instructors
     SV2.build()                                    # search terms still without a page
-    PLACES.build()                                 # every other named place (OS Open Names)
+    PLACES.build(); GD.build()                                 # every other named place (OS Open Names)
     for fn in (landing, compared, app_page, cost, kingstanding, all_centres, easiest, waits, by_age, best_month, cancellations, first_time, sutton_centre, theory, spaghetti, caz): fn()
     hub()
     for f, h in PAGES.items(): open(os.path.join(HERE, f), "w", encoding="utf-8").write(h)

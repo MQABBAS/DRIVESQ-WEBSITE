@@ -333,16 +333,16 @@ def school_app():
 def test_day():
     f = "driving-test-day-birmingham.html"
     addr = {"kingstanding": "Birdbrook Road, B44 9UL", "south-yardley": "Clay Lane, B26 1EA", "kings-heath": "Alcester Road South, B14 5JA", "garretts-green": "Garretts Green, B33 0SD", "shirley": "Shirley, B90 4AA"}
-    secs = [kpis([("40 min", "about how long the test lasts"), ("10 min", "arrive early"), ("2", "show me tell me questions"), (f"£{FEE}", "weekday fee")]),
+    secs = [kpis([("35 min", "about how long you drive for"), ("10 min", "arrive early"), ("2", "show me tell me questions"), (f"£{FEE}", "weekday fee")]),
             sec("plan", "The plan", "Your Birmingham test-day plan", "The DriveSQ Portal builds this from your test date.",
                 table(["When", "Do this"], [("The week before", "A mock test with your instructor; video refresher on your weakest manoeuvre"), ("The night before", "Licence ready; check the centre on GOV.UK; sleep"),
                                          ("2 hours before", "A warm-up lesson on the roads near your centre"), ("10 minutes before", "Arrive, park, use the calm-breathing tool"),
-                                         ("During", "Eyesight check, show me tell me, about 40 minutes of driving"), ("After", "Pass: your instructor can drive you home. Not this time: your feedback goes straight into the portal.")])),
+                                         ("During", "Eyesight check, show me tell me, around 35 minutes of driving"), ("After", "Pass: your instructor can drive you home. Not this time: your feedback goes straight into the portal.")])),
             sec("centres", "Where", "Birmingham's five test centres", "",
                 table(["Centre", "Where", f"Pass rate {Y}", f"Median wait ({WMO})"], [(clink(k), e(addr[k]), fmt(S[k]["p"]), fmt(S[k]["med"], " wks")) for k in BC], "Source: DVSA via GOV.UK. Check the exact address on GOV.UK when you book."), alt=True),
             sec("bring", "Bring", "What to bring", "", cards([("bi-person-vcard", "Provisional licence", "The photocard. Without it the test won't go ahead."), ("bi-eyeglasses", "Glasses or lenses", "If you need them to read a number plate at 20 metres."),
                                                          ("bi-car-front", "A suitable car", "Your instructor's dual-control car is the usual choice."), ("bi-file-earmark-text", "Theory pass", "Your theory certificate number is checked when you book.")]))]
-    faqs = [("What happens on driving test day in Birmingham?", "An eyesight check, two show me tell me questions and about 40 minutes of driving, including independent driving and usually one reversing manoeuvre."),
+    faqs = [("What happens on driving test day in Birmingham?", "An eyesight check, two show me tell me questions and around 35 minutes of driving, including independent driving and usually one reversing manoeuvre."),
             ("Can I use my instructor's car?", "Yes; most DriveSQ learners do. Ask when you book your test date."),
             ("How early should I arrive?", "About 10 minutes before. Car parks at Birmingham centres can be busy.")]
     return P(f, "Driving test day", "Driving Test Day in Birmingham: What to Expect",

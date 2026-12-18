@@ -74,7 +74,7 @@ def routes(k):
     band = lambda m: "under ¼ mile" if m < 402 else "¼–½ mile" if m < 805 else "½–1 mile"
     t = table(["Road", "Distance from the centre"], [(e(n), band(m)) for n, m in roads[:40]], "Straight-line distance from the centre's postcode to the nearest named point of each road (OS Open Names, OS Code-Point Open).")
     ars = sorted(AREAS.values(), key=lambda a: a["centres"][k])[:8]
-    secs = [kpis([(str(len(roads)), "named roads within a mile"), (fmt(s["p"]), f"pass rate {Y}"), (fmt(s["med"], " wks"), f"median wait, {WMO}"), ("~40 min", "test length")]),
+    secs = [kpis([(str(len(roads)), "named roads within a mile"), (fmt(s["p"]), f"pass rate {Y}"), (fmt(s["med"], " wks"), f"median wait, {WMO}"), ("~35 min", "of driving on the test")]),
             sec("about", "Test routes", f"{e(s['name'])}: roads around the centre",
                 f"DVSA doesn't publish driving test routes, so nobody can give you 'the' routes. What we can show is every named road within a mile of the centre ({e(ADDR[k])}). Tests start and finish here, so these are the roads you're most likely to drive.",
                 cards([("bi-signpost-split", "Independent driving", "About 20 minutes following a sat nav or road signs."),
@@ -93,7 +93,7 @@ def routes(k):
     faqs = [(f"Does DVSA publish {s['short']} test routes?", "No. DVSA doesn't publish driving test routes. Practise on the roads around the centre and on the main roads nearby."),
             (f"Where is the {s['short']} driving test centre?", f"{ADDR[k]}. Check the exact address on GOV.UK when you book."),
             (f"What is the {s['short']} pass rate?", f"{fmt(s['p'])} in {Y} from {s['n']:,} car tests (DVSA). First attempt {fmt(s['first'])}, automatic {fmt(s['auto'])}."),
-            ("How long is the driving test?", "About 40 minutes, including about 20 minutes of independent driving.")]
+            ("How long is the driving test?", "You drive for around 35 minutes, most of it independent driving following a sat nav or traffic signs (GOV.UK).")]
     page(f, f"{s['short']} test routes", f"{s['short']} Driving Test Routes: Roads Near the Centre",
          f"{s['name']} test routes: DVSA doesn't publish them, so here are the {len(roads)} named roads within a mile, what the test includes, pass rates and waits.",
          f"{s['short'].lower()} driving test routes, {s['short'].lower()} test routes, {s['short'].lower()} test centre roads, birmingham driving test routes",
