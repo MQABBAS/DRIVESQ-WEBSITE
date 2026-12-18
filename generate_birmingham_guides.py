@@ -88,12 +88,15 @@ TOP10 = [("Not making effective observations at junctions", "Look early and keep
 def rates(): return LOC.rate_table("p", "Pass rate")
 
 
-def guides():
-    G = dict(group="Lessons", protect="Birmingham")
-    centre_chips = chips([(cpage(k), f"{SHORT[k]} test centre") for k in BC] + [(DEEP.rfile(k), f"{SHORT[k]} test routes") for k in BC] +
-                         [("mock-driving-test-birmingham.html", "Mock driving test"), ("failed-driving-test-birmingham.html", "Failed your test?")])
+def guides(P=None, SS=None, CC=None, SH=None, link=None, rates_html=None, centre_chips=None, pick=None, am_chips=None, kw=None):
+    """The five guides. Birmingham by default; generate_gm.py calls it with Greater Manchester data and its own page builder."""
+    P = P or page; SS = SS or S; CC = CC or BC; SH = SH or SHORT; link = link or clink; pick = pick or LOC.SERVICES
+    kw = kw or dict(group="Lessons", protect="Birmingham"); rates_html = rates_html or rates()
+    centre_chips = centre_chips or chips([(cpage(k), f"{SHORT[k]} test centre") for k in BC] + [(DEEP.rfile(k), f"{SHORT[k]} test routes") for k in BC] +
+                                         [("mock-driving-test-birmingham.html", "Mock driving test"), ("failed-driving-test-birmingham.html", "Failed your test?")])
+    am_chips = am_chips or chips([("manual-driving-lessons-birmingham.html", "Manual lessons in Birmingham"), ("automatic-driving-lessons-birmingham.html", "Automatic lessons in Birmingham"), ("how-many-driving-lessons-birmingham.html", "How many lessons?")])
     # 1 show me, tell me
-    page("show-me-tell-me-questions-birmingham.html", "Show me, tell me questions", "Show Me, Tell Me Questions 2026 | Birmingham Driving Test",
+    P("show-me-tell-me-questions-birmingham.html", "Show me, tell me questions", "Show Me, Tell Me Questions 2026 | Birmingham Driving Test",
          "All 14 tell me and 7 show me questions for the car driving test, with the official DVSA answers, for learners testing in Birmingham.",
          "show me tell me questions, show me tell me questions and answers, tell me questions driving test, show me questions driving test, driving test questions birmingham",
          hero("Birmingham · test day", "Show me,", "tell me.", "All 21 questions with the official answers", [("bi-question-circle", "14 tell me"), ("bi-hand-index", "7 show me"), ("bi-check2", "DVSA answers")], ("#tell", "bi-list-check", "The questions")),
@@ -103,32 +106,32 @@ def guides():
           sec("tell", "Tell me", "The 14 tell me questions and answers", "Asked before you start driving.", table(["#", "Question", "Answer"], [(str(i), e(q), e(a)) for i, (q, a) in enumerate(TELL, 1)], "Source: DVSA, car show me, tell me questions (Open Government Licence v3.0). Answers shortened."), alt=True),
           sec("show", "Show me", "The 7 show me questions", "Asked while you are driving.", LOC.steps([(f"When it's safe to do so, can you show me how you'd {q}?", "") for q in SHOW]) +
               "<p class='sol-note'>The controls differ from car to car. Your instructor goes through each one in the car you will take to test.</p>"),
-          sec("centres", "Birmingham", "Where you will be asked them", "", rates() + centre_chips, alt=True)],
+          sec("centres", "Birmingham", "Where you will be asked them", "", rates_html + centre_chips, alt=True)],
          [("How many show me, tell me questions are there?", "21 in total: 14 tell me questions and 7 show me questions. You are asked one of each on your test."),
           ("Can you fail on show me, tell me?", "Getting one or both wrong is one driving fault, not a fail. You would fail only if your driving became dangerous or potentially dangerous while doing the show me task."),
           ("When are the questions asked?", "The tell me question is asked at the test centre before you drive. The show me question is asked while you are driving."),
           ("Do I have to open the bonnet?", "Three tell me questions involve opening the bonnet and pointing things out. You explain how you would check; you don't touch a hot engine or pull the dipstick."),
           ("Does DriveSQ practise these in lessons?", "Yes. Your instructor covers all 21 in the car you will use on test day.")],
-         ["smtm", "test_what", "data", "app"], pick=LOC.SERVICES, **G)
+         ["smtm", "test_what", "data", "app"], pick=pick, **kw)
     # 2 reasons for failing
-    page("reasons-for-failing-driving-test-birmingham.html", "Why people fail", "Top 10 Reasons People Fail the Driving Test | Birmingham",
+    P("reasons-for-failing-driving-test-birmingham.html", "Why people fail", "Top 10 Reasons People Fail the Driving Test | Birmingham",
          "DVSA's top 10 reasons for failing the driving test, what each means on Birmingham roads, and the pass rate at each Birmingham test centre.",
          "reasons for failing driving test, why do people fail driving test, most common driving test fails, driving test faults, fail driving test birmingham",
          hero("Birmingham · test day", "Why people", "fail.", "DVSA's top 10 reasons, and how to avoid them", [("bi-eye", "Observation first"), ("bi-list-ol", "Top 10"), ("bi-bar-chart", "DVSA data")], ("#top10", "bi-list-ol", "The top 10")),
-         [kpis([(fmt(S[k]["p"]), f"{SHORT[k]} pass rate {Y}") for k in BC[:4]]),
+         [kpis([(fmt(SS[k]["p"]), f"{SH[k]} pass rate {Y}") for k in CC[:4]]),
           sec("top10", "DVSA top 10", "The 10 most common reasons for failing", "Car tests in Great Britain, April 2024 to March 2025.",
               table(["#", "Reason (DVSA)", "What to do"], [(str(i), e(r), e(t)) for i, (r, t) in enumerate(TOP10, 1)], "Source: DVSA, top 10 reasons for failing the driving test (Open Government Licence v3.0). The advice column is DriveSQ's.")),
           sec("marking", "Marking", "How the test is marked", "", cards([("bi-dash-circle", "Driving faults", "Up to 15 minor faults and you still pass."), ("bi-exclamation-triangle", "Serious faults", "One serious fault is a fail."),
                                                                          ("bi-x-octagon", "Dangerous faults", "One dangerous fault is a fail."), ("bi-graph-up", "In the app", "Your instructor rates each skill after every lesson, so weak spots show up before the test.")]), alt=True),
-          sec("centres", "Birmingham", "Pass rates at Birmingham test centres", "", rates() + centre_chips)],
+          sec("centres", "Birmingham", "Pass rates at Birmingham test centres", "", rates_html + centre_chips)],
          [("What is the most common reason for failing the driving test?", "Not making effective observations at junctions. It has been top of DVSA's list for years."),
           ("How many faults can you get and still pass?", "Up to 15 driving faults (minors), with no serious or dangerous faults."),
           ("What happens if I fail?", "You can book another test straight away, but it must be at least 10 working days later. Your examiner explains the faults at the end."),
-          ("Which Birmingham test centre has the highest pass rate?", f"In {Y} it was {S[max(BC, key=lambda k: S[k]['p'])]['name']} at {fmt(max(S[k]['p'] for k in BC))}. Pass rates reflect who takes tests there as much as the roads."),
+          ("Which Birmingham test centre has the highest pass rate?", f"In {Y} it was {SS[max(CC, key=lambda k: SS[k]['p'])]['name']} at {fmt(max(SS[k]['p'] for k in CC))}. Pass rates reflect who takes tests there as much as the roads."),
           ("Can a mock test help?", "Yes. A mock test is marked the same way as the real one, so you see which of these faults you actually make.")],
-         ["top10", "test_what", "fail", "data", "app"], pick=LOC.SERVICES, **G)
+         ["top10", "test_what", "fail", "data", "app"], pick=pick, **kw)
     # 3 manoeuvres
-    page("driving-test-manoeuvres-birmingham.html", "Test manoeuvres", "Driving Test Manoeuvres 2026 | Birmingham Lessons",
+    P("driving-test-manoeuvres-birmingham.html", "Test manoeuvres", "Driving Test Manoeuvres 2026 | Birmingham Lessons",
          "The reversing manoeuvres on the UK driving test: parallel park, bay park and pull up on the right, plus the emergency stop. Lessons in Birmingham £35/hr.",
          "driving test manoeuvres, parallel parking lessons birmingham, bay parking driving test, pull up on the right, emergency stop driving test, manoeuvres lesson birmingham",
          hero("Birmingham · test day", "Test", "manoeuvres.", "One reversing exercise on every test", [("bi-p-square", "Parallel & bay park"), ("bi-arrow-return-right", "Pull up on the right"), ("bi-stopwatch", "Emergency stop")], ("#which", "bi-list-check", "The manoeuvres")),
@@ -142,15 +145,15 @@ def guides():
               "pulling out from behind a parked vehicle, and a hill start. The whole drive is around 35 minutes, with about 20 minutes of it independent driving by sat nav or traffic signs (GOV.UK).</p>" +
               cards([("bi-eye", "Observation", "All-round checks before and during every manoeuvre are what examiners watch most."), ("bi-speedometer2", "Slow control", "Walking pace, using the clutch in a manual or the brake in an automatic."),
                      ("bi-bullseye", "Accuracy", "Finish within the bay lines, or reasonably close and parallel to the kerb."), ("bi-phone", "Rated in the app", "Each manoeuvre is rated after your lesson, so you know which one needs work.")]), alt=True),
-          sec("centres", "Birmingham", "Practise near your test centre", "", rates() + centre_chips)],
+          sec("centres", "Birmingham", "Practise near your test centre", "", rates_html + centre_chips)],
          [("Which manoeuvres are on the driving test?", "One of three: parallel park at the side of the road, park in a bay, or pull up on the right, reverse about 2 car lengths and rejoin traffic."),
           ("Is the emergency stop on every test?", "No. You may be asked to do one, but not every test includes it."),
           ("Is reversing round a corner still tested?", "No. The reverse around a corner and the turn in the road were removed from the test in December 2017."),
           ("Can I fail on a manoeuvre?", "Yes, if you lose control, hit the kerb hard, or don't look properly around the car. Small corrections are allowed."),
           ("How many lessons do manoeuvres take?", "It varies by learner. Your instructor teaches each one, and the app shows your rating for each after every lesson.")],
-         ["test_what", "smtm", "data", "app"], pick=LOC.SERVICES, **G)
+         ["test_what", "smtm", "data", "app"], pick=pick, **kw)
     # 4 private practice
-    page("private-practice-learner-driver-birmingham.html", "Practising with family", "Private Practice for Learner Drivers | Birmingham",
+    P("private-practice-learner-driver-birmingham.html", "Practising with family", "Private Practice for Learner Drivers | Birmingham",
          "Rules for learner drivers practising with family or friends: who can supervise, insurance, L plates and penalties, with lesson prices in Birmingham.",
          "private practice learner driver, practising driving with parents, who can supervise a learner driver, learner driver insurance rules, driving practice birmingham",
          hero("Birmingham · learning", "Practising with", "family.", "The rules, from GOV.UK", [("bi-person-check", "Supervisor over 21"), ("bi-shield-check", "Insured"), ("bi-sign-stop", "L plates")], ("#rules", "bi-list-check", "The rules")),
@@ -165,20 +168,20 @@ def guides():
           sec("mix", "Lessons plus practice", "How to combine practice with lessons", "", LOC.steps([
               ("Learn it in a lesson first.", "Your instructor introduces each new skill in a dual-controlled car."), ("Practise what you have been taught.", "Repeat that skill privately on quiet roads."),
               ("Check the app.", "The DriveSQ Portal shows which skills your instructor has rated and what to work on next."), ("Keep the routines the same.", "Ask your supervisor to use the same mirror-signal-manoeuvre routine your instructor teaches.")]), alt=True),
-          sec("centres", "Birmingham", "Birmingham test centres", "", rates() + centre_chips)],
+          sec("centres", "Birmingham", "Birmingham test centres", "", rates_html + centre_chips)],
          [("Who can supervise a learner driver?", "Someone over 21 who is qualified to drive the type of vehicle and has held a full licence for 3 years."),
           ("Can my supervisor use their phone while I drive?", "No. It is illegal for the person supervising a learner to use a mobile phone while the learner is driving."),
           ("Can I practise on the motorway with my parents?", "No. Learners may drive on a motorway only with an approved driving instructor in a dual-controlled car."),
           ("Do I need my own insurance to practise?", "You need to be insured: your own learner policy if it is your car, or cover on the owner's policy if it is someone else's."),
           ("Do I still need lessons if I practise privately?", "It is not a legal requirement, but an instructor teaches the test standard and has dual controls. DriveSQ lessons are £35 an hour for 2 hours or more.")],
-         ["practise", "hours", "data", "app"], pick=LOC.SERVICES, **G)
+         ["practise", "hours", "data", "app"], pick=pick, **kw)
     # 5 automatic or manual
-    rows = [(clink(k), fmt(S[k]["manual"]), fmt(S[k]["auto"]), f"{S[k]['auto_n'] / S[k]['n'] * 100:.0f}%") for k in BC]
-    page("automatic-or-manual-birmingham.html", "Automatic or manual?", "Automatic or Manual Driving Lessons? Birmingham Data",
-         "Automatic or manual? Pass rates for both at all five Birmingham test centres, what each licence lets you drive, and DriveSQ prices (the same for both).",
+    rows = [(link(k), fmt(SS[k]["manual"]), fmt(SS[k]["auto"]), f"{SS[k]['auto_n'] / SS[k]['n'] * 100:.0f}%") for k in CC]
+    P("automatic-or-manual-birmingham.html", "Automatic or manual?", "Automatic or Manual Driving Lessons? Birmingham Data",
+         "Automatic or manual? Pass rates for both at every Birmingham test centre, what each licence lets you drive, and DriveSQ prices (the same for both).",
          "automatic or manual driving lessons, automatic vs manual pass rate, should i learn automatic or manual, automatic driving test pass rate birmingham, manual vs automatic licence",
          hero("Birmingham · choosing", "Automatic or", "manual?", "Pass rates for both at every Birmingham test centre", [("bi-key", "Licence rules"), ("bi-bar-chart", "DVSA data"), ("bi-cash-coin", "Same price")], ("#data", "bi-bar-chart", "The data")),
-         [kpis([(fmt(S[BC[0]]["manual"]), f"manual at {SHORT[BC[0]]}"), (fmt(S[BC[0]]["auto"]), f"automatic at {SHORT[BC[0]]}"), ("£35/hr", "either gearbox"), ("5", "Birmingham test centres")]),
+         [kpis([(fmt(SS[CC[0]]["manual"]), f"manual at {SH[CC[0]]}"), (fmt(SS[CC[0]]["auto"]), f"automatic at {SH[CC[0]]}"), ("£35/hr", "either gearbox"), (str(len(CC)), "Birmingham test centres")]),
           sec("data", "Pass rates", f"Manual and automatic pass rates, {Y}", "", table(["Test centre", "Manual", "Automatic", "Share of tests in automatics"], rows,
               "Source: DVSA via GOV.UK. Automatic figures are published; manual figures are worked out as all tests minus automatic tests.") +
               "<p class='sol-note'>A lower automatic pass rate does not mean automatics are harder to drive. It may simply reflect who chooses each test.</p>"),
@@ -188,13 +191,13 @@ def guides():
           sec("choose", "Choosing", "Which should you learn in?", "", cards([
               ("bi-check2-circle", "Choose manual if", "You may need to drive a manual car or van for work or family, or want the widest choice of used cars."),
               ("bi-check2-circle", "Choose automatic if", "You find clutch control is holding you back, or you only plan to drive automatics or electric cars.")]) +
-              chips([("manual-driving-lessons-birmingham.html", "Manual lessons in Birmingham"), ("automatic-driving-lessons-birmingham.html", "Automatic lessons in Birmingham"), ("how-many-driving-lessons-birmingham.html", "How many lessons?")]))],
-         [("Is it easier to pass in an automatic?", f"The driving is simpler, but the pass rate is lower: at {S[BC[0]]['name']} it was {fmt(S[BC[0]]['auto'])} for automatic tests against about {fmt(S[BC[0]]['manual'])} for manual in {Y}."),
+              am_chips)],
+         [("Is it easier to pass in an automatic?", f"The driving is simpler, but the pass rate is lower: at {SS[CC[0]]['name']} it was {fmt(SS[CC[0]]['auto'])} for automatic tests against about {fmt(SS[CC[0]]['manual'])} for manual in {Y}."),
           ("Can I drive a manual with an automatic licence?", "No. An automatic licence covers automatics only. You would need to pass a test in a manual car."),
           ("Are automatic lessons more expensive?", "Not with DriveSQ. Both are £35 an hour for 2 hours or more, £40 for a single hour."),
           ("Can I switch from manual to automatic part way through?", "Yes. Tell us and we move you to an automatic instructor where one is available for your postcode."),
           ("Is the test different in an automatic?", "No. The route, the manoeuvres and the marking are the same.")],
-         ["data", "auto_lic", "test_what", "app"], pick=LOC.SERVICES, **G)
+         ["data", "auto_lic", "test_what", "app"], pick=pick, **kw)
 
 
 def build():

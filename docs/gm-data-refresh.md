@@ -9,3 +9,13 @@ Files used: DRT122A (pass rates by test centre), DRT122C (first attempts by test
 4. Commit and push. The Academy tools read this file, so no code change is needed.
 
 Greater Manchester centres in the DVSA list: Cheetham Hill, West Didsbury, Sale, Bury, Bolton, Atherton, Rochdale and Bredbury (each shown as "(Manchester)"). Hyde appears only in older years.
+
+## Greater Manchester data pages (generate_gm.py, December 2026)
+
+`python3 generate_gm.py` writes 19 pages from `_data/dvsa_centres_gm.json` and links them from 39 existing Manchester pages:
+
+- a DVSA data page for each of 8 test centres (`<centre>-driving-test-centre-pass-rate-wait-time.html`; Bolton already had one);
+- 7 region-wide pages: all 9 centres compared, waiting times, first-time pass rates, pass rate by age, men and women, best month, cancelled tests;
+- 4 guides shared with Birmingham (reasons for failing, manoeuvres, private practice, automatic or manual). Show me, tell me was skipped because `show-me-tell-me-questions-manchester.html` already exists.
+
+After a data refresh, rebuild the JSON and run the script again. It never overwrites a page it did not write.
