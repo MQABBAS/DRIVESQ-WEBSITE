@@ -19,3 +19,15 @@ Greater Manchester centres in the DVSA list: Cheetham Hill, West Didsbury, Sale,
 - 4 guides shared with Birmingham (reasons for failing, manoeuvres, private practice, automatic or manual). Show me, tell me was skipped because `show-me-tell-me-questions-manchester.html` already exists.
 
 After a data refresh, rebuild the JSON and run the script again. It never overwrites a page it did not write.
+
+## Every Greater Manchester place (generate_gm_places.py, December 2026)
+
+1. `python3 build_gm_places.py <Code-Point Open folder> <OS Open Names folder>` writes `_data/gm_places.json`. Both datasets come from the OS Data Hub downloads API (CSV, GB).
+2. `python3 generate_gm.py && python3 generate_gm_places.py` writes 742 pages:
+   - 686 place pages, one for every named place in the ten boroughs that has no page yet. A place qualifies only with 40+ postcodes within 800 m and 12+ named roads within 700 m.
+   - 35 college, university and NHS hospital pages (hand-checked list in `SITE_OK`).
+   - 9 test-centre road guides: every named road within a mile of each centre.
+   - 10 borough hubs, 1 Greater Manchester hub, and the app page `driving-lesson-app-manchester.html`.
+3. The 79 places that already had a page keep it. Those pages, and the ten borough pages, get a block linking to their borough hub, nearby places and the app.
+
+Each place page uses only measured facts: roads, postcodes, sectors, stations, schools, hospitals, nearby places, and the distance to each test centre with its DVSA pass rate and wait. Pages never overwrite a file this script did not write.

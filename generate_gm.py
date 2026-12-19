@@ -72,7 +72,7 @@ def compare_table(cur=None):
                  "Source: DVSA via GOV.UK (DRT122A-F), April 2025 to March 2026. Manual rates are worked out as all tests minus automatic tests.")
 
 
-def gpage(f, crumb, title, desc, kw, hb, secs, faqs, src, pick=(), **_):
+def gpage(f, crumb, title, desc, kw, hb, secs, faqs, src, pick=(), app=True, **_):
     assert len(H.unescape(title)) <= 60, (f, len(title), title)
     assert 70 <= len(desc) <= 160, (f, len(desc), desc)
     assert f not in GPAGES and (not os.path.exists(os.path.join(HERE, f)) or 'id="gmFaq"' in open(os.path.join(HERE, f), encoding="utf-8").read()), f   # never overwrite a page this script didn't write
@@ -80,7 +80,7 @@ def gpage(f, crumb, title, desc, kw, hb, secs, faqs, src, pick=(), **_):
     secs = list(secs); secs.insert(1 if secs else 0, store_card(GM))
     more_ = sec("more", "Keep reading", "More for Greater Manchester learners", "", chips([(x, t) for x, t in list(pick) + TOPICS + CENTRE_CHIPS if x != f][:30] + [(GLAND, "Driving lessons in Manchester"), ("areas.html", "All areas we cover")]), alt=True)
     book = '<div class="sol-form" id="book">' + G.form("Book driving lessons in Greater Manchester", "Send your postcode: we confirm an instructor who covers your area before you pay anything. A real person replies, usually within the hour.", G.LESSON_OPTS) + "</div>"
-    body = secs + [protect_sec(GM), app_sec(where=GM).replace("Most Birmingham driving schools give", "Most driving schools give"), more_, sources(src),
+    body = secs + [protect_sec(GM)] + ([app_sec(where=GM).replace("Most Birmingham driving schools give", "Most driving schools give")] if app else []) + [more_, sources(src),
                    faq_html(faqs).replace("Driving lessons in Birmingham: FAQs", "Greater Manchester learners: FAQs").replace("bhamFaq", "gmFaq"), book]
     crumb_s = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
         {"@type": "ListItem", "position": 1, "name": "Home", "item": L.SITE + "/"}, {"@type": "ListItem", "position": 2, "name": "Manchester", "item": f"{L.SITE}/{GLAND}"},
