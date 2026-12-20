@@ -31,3 +31,26 @@ After a data refresh, rebuild the JSON and run the script again. It never overwr
 3. The 79 places that already had a page keep it. Those pages, and the ten borough pages, get a block linking to their borough hub, nearby places and the app.
 
 Each place page uses only measured facts: roads, postcodes, sectors, stations, schools, hospitals, nearby places, and the distance to each test centre with its DVSA pass rate and wait. Pages never overwrite a file this script did not write.
+
+## Road features and the two-site plan (December 2026)
+
+**What competitors publish.** The schools ranking for Manchester, Oldham and Stockport searches (the AA, BSM, Bill Plant, driveJohnson's,
+PassMeFast, Rated Driving, Totaldrive, My Four Wheels, LDC) publish long town pages built from instructors, prices, reviews, nearby areas,
+test tips and, at most, one pass rate for the local test centre. None of the pages we read publishes measured road data for a place.
+
+**What we added.** `build_gm_roads.py <OS Open Roads folder>` reads OS Open Roads (tiles SD and SJ, shapefiles from
+`https://api.os.uk/downloads/v1/products/OpenRoads/downloads`) and writes `_data/gm_roads.json`: for every place, college, hospital and
+test centre, counted within one mile: full-size roundabouts and the roads they are on, small (mostly mini) roundabouts, miles of dual
+carriageway, A road, B road and motorway, slip roads, junctions, dead ends, total road length and the three nearest motorway junctions.
+`generate_gm_places.py` shows it as "What you'll meet on the road" on every place page, college/hospital page and test centre roads guide,
+adds `greater-manchester-roads-for-learners.html` (test centres, boroughs and every place compared) and puts a measured block
+(three nearest test centres with DVSA results, plus the road table) on the older hand-made place pages between the `DSQ-GM-PLACES` markers.
+
+**How the two sites work together.** drivesq.co.uk holds the data: full road tables, street lists, DVSA results and waits.
+sqdrivingschool.com holds the lesson notes: pick-up points, the roads lessons use, a 10-hour plan. They do not copy each other.
+- `generate_gm_places.py` writes `_data/sq_export.json` (short facts per place). Copy it to `sqdrivingschool/_build/data/drivesq_places.json`
+  and run `python3 _build/build.py` there: each matching neighbourhood page gets a short "by the numbers" table and one link to the DriveSQ data page.
+- `_data/sq_hoods.json` lists the SQ neighbourhood pages that have lesson notes; the DriveSQ page for the same place links to them.
+- Both sites therefore quote the same figures. When DVSA data changes, rebuild DriveSQ first, copy the export, then rebuild SQ.
+
+Rules that still apply: counts are not test routes (DVSA does not publish routes) and the pages say so; no rankings claims, no invented reviews.
