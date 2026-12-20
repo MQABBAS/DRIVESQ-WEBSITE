@@ -348,10 +348,13 @@ def link_in():
         f = os.path.basename(p)
         if f in PAGES: continue
         h = open(p, encoding="utf-8", errors="ignore").read()
-        if 'rel="canonical"' not in h or "<footer" not in h or re.search(r'name="robots"[^>]*noindex', h): continue
-        new = cur.sub("", old.sub("", h)).replace("<footer", blk + "\n<footer", 1)
+        if 'rel="canonical"' not in h or re.search(r'name="robots"[^>]*noindex', h): continue
+        anchor = "<footer" if "<footer" in h else "</body>"
+        new = cur.sub("", old.sub("", h)).replace(anchor, blk + "\n" + anchor, 1)
         if new != h: open(p, "w", encoding="utf-8").write(new)
         n += 1
+    import generate_lc_promo
+    print("Learning Centre box:", generate_lc_promo.apply(set(PAGES)))
     return n
 
 
