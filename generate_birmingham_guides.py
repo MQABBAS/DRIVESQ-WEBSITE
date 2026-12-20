@@ -5,6 +5,7 @@ from generate_birmingham_base import *          # noqa: F401,F403
 import generate_birmingham_local as LOC
 import generate_birmingham_deep as DEEP
 import generate_birmingham_places as PLACES
+import generate_birmingham_roads as RDS
 
 I.SRC.update({
     "top10": ("GOV.UK — top 10 reasons for failing the driving test in Great Britain (DVSA)", "https://www.gov.uk/government/publications/top-10-reasons-for-failing-the-driving-test/top-10-reasons-for-failing-the-driving-test-in-great-britain"),
@@ -38,7 +39,8 @@ def near_page(n, la, lo, hosp):
     secs = [kpis([(f"{d[k0]} mi", f"to {s0['short']} test centre"), (fmt(s0["p"]), f"{s0['short']} pass rate {Y}"), (fmt(s0["med"], " wks"), f"median wait ({WMO})"), ("£320", f"10 hours for {who}")]),
             sec("local", "Hospital" if hosp else "Campus", f"Driving lessons near {e(n)}", e(an), story + cards(cs)),
             sec("centres", "Test centres", f"Birmingham test centres from {e(n)}", "", centres_table(by, d), alt=True),
-            sec("around", "Around here", f"Places within reach of {e(n)}", "", near_t),
+            RDS.rsec(f"s|{n}", n),
+            sec("around", "Around here", f"Places within reach of {e(n)}", "", near_t, alt=True),
             sec("prices", "Prices", "What lessons cost", f"£320 for 10 hours for {who}.", price_cards(), alt=True),
             sec("nearby", "Nearby", "Other campuses and hospitals nearby", "",
                 chips([(nfile(m), f"{m} ({x} mi)") for x, m in others] + [(area_page(x["slug"]), f"Driving lessons in {x['name']}") for _, x in areas[:5]] +
@@ -55,7 +57,7 @@ def near_page(n, la, lo, hosp):
     if len(desc) > 160: desc = f"Driving lessons near {tn}: 10 hours £320 for {who}, pick-up on site, nearest test centre {s0['short']} ({d[k0]} mi)."
     page(f, tn, title, desc, f"driving lessons near {tn.lower()}, driving instructor near {tn.lower()}, {'nhs' if hosp else 'student'} driving lessons {an.lower()}, driving lessons {an.lower()}",
          hero(f"Birmingham · {an}", "Driving lessons near", f"{e(tn)}.", f"10 hours for £320 for {who}", [("bi-geo-alt", "Pick-up on site"), ("bi-cash-coin", "£320 / 10 hrs"), ("bi-phone", "Free app")], ("#local", "bi-info-circle", "How it works")),
-         secs, faqs, ["data", "waits", "os", "app"], pick=[(nfile(m), m) for _, m in others] + [(area_page(a["slug"]), an)], group=GROUP_H if hosp else GROUP_U, label=n, protect="Birmingham")
+         secs, faqs, ["data", "waits", "os", "roads", "app"], pick=[(nfile(m), m) for _, m in others] + [(area_page(a["slug"]), an)], group=GROUP_H if hosp else GROUP_U, label=n, protect="Birmingham")
 
 
 TELL = [("How would you check that the brakes are working before starting a journey?", "Brakes should not feel spongy or slack. Test them as you set off; the vehicle should not pull to one side."),

@@ -8,6 +8,7 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from generate_birmingham_base import *          # noqa: F401,F403
 import generate_birmingham_local as LOC
+import generate_birmingham_roads as RDS
 
 DISTRICTS = {d["district"]: d for d in AR["districts"]}
 SKIP = {"B43", "B62", "B99"}                     # mostly outside Birmingham, or not a geographic district
@@ -87,18 +88,20 @@ def routes(k):
                        ("bi-2-circle", "Add the main roads", "Most routes reach a main road quickly: roundabouts, dual carriageways and 40 mph limits are common."),
                        ("bi-3-circle", "Mock test", "Book a full mock test starting from the centre (see our mock test page)."),
                        ("bi-4-circle", "Practise at test times", "Try the same time of day as your test: school runs and rush hour change the roads.")]), alt=True),
+            RDS.rsec(f"c|{k}", f"{s['short']} test centre"),
             sec("months", Y, f"{e(s['short'])} month by month", "", table(["Month", "Tests", "Pass rate"], [(m["mo"], f"{m['n']:,}", fmt(m["p"])) for m in s["months"]])),
             sec("waits", "Waits", f"Waiting time at {e(s['short'])}", "", LOC.wait_trend([k]), alt=True),
             sec("near", "Learners", f"Areas closest to {e(s['short'])}", "", chips([(area_page(a["slug"]), f"{a['name']} ({a['centres'][k]} mi)") for a in ars]))]
     faqs = [(f"Does DVSA publish {s['short']} test routes?", "No. DVSA doesn't publish driving test routes. Practise on the roads around the centre and on the main roads nearby."),
             (f"Where is the {s['short']} driving test centre?", f"{ADDR[k]}. Check the exact address on GOV.UK when you book."),
             (f"What is the {s['short']} pass rate?", f"{fmt(s['p'])} in {Y} from {s['n']:,} car tests (DVSA). First attempt {fmt(s['first'])}, automatic {fmt(s['auto'])}."),
+            (f"Are there roundabouts near {s['short']} test centre?", f"{RDS.RD['c|' + k]['roundabouts']} full-size roundabouts and {RDS.RD['c|' + k]['mini']} small ones within a mile, with {RDS.RD['c|' + k]['dual']:g} miles of dual carriageway and {RDS.RD['c|' + k]['a']:g} miles of A road (OS Open Roads)."),
             ("How long is the driving test?", "You drive for around 35 minutes, most of it independent driving following a sat nav or traffic signs (GOV.UK).")]
     page(f, f"{s['short']} test routes", f"{s['short']} Driving Test Routes: Roads Near the Centre",
          f"{s['name']} test routes: DVSA doesn't publish them, so here are the {len(roads)} named roads within a mile, what the test includes, pass rates and waits.",
          f"{s['short'].lower()} driving test routes, {s['short'].lower()} test routes, {s['short'].lower()} test centre roads, birmingham driving test routes",
          hero(f"Test centre · {s['short']}", s["short"], "test routes.", "the roads around the centre", [("bi-signpost-split", f"{len(roads)} roads"), ("bi-bar-chart", fmt(s["p"]) + " pass"), ("bi-hourglass", fmt(s["med"], " wks"))], ("#about", "bi-signpost-split", "See the roads")),
-         secs, faqs, ["data", "waits", "test_what", "os"], pick=[(rfile(z), f"{SHORT[z]} test routes") for z in BC] + [(cpage(z), f"{SHORT[z]} test centre") for z in BC],
+         secs, faqs, ["data", "waits", "test_what", "os", "roads"], pick=[(rfile(z), f"{SHORT[z]} test routes") for z in BC] + [(cpage(z), f"{SHORT[z]} test centre") for z in BC],
          group="Test centres & data", label=f"{s['short']} test routes")
 
 

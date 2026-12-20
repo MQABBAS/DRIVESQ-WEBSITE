@@ -5,6 +5,7 @@ to every Birmingham test centre and that centre's DVSA figures."""
 import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from generate_birmingham_base import *          # noqa: F401,F403
+import generate_birmingham_roads as RDS
 
 GRID12 = ["sutton-coldfield", "erdington", "selly-oak", "kings-heath", "small-heath", "hall-green", "edgbaston", "harborne", "handsworth", "northfield", "acocks-green", "kingstanding"]
 GRID = GRID12 + [a for a in AREAS if a not in GRID12]      # phase 2: every neighbourhood
@@ -482,23 +483,25 @@ def area(slug):
     a = AREAS[slug]; f = area_page(slug); n = a["name"]; k0 = nearest(slug, 1)[0]; s0 = S[k0]
     svc_links = [(gfile(x, slug), f"{SVC[x]['short']} in {n}") for x in SVC if slug in GRID] + SERVICES[:12]
     secs = [kpis([(f"{a['centres'][k0]} mi", f"to {s0['short']} test centre"), (fmt(s0["p"]), f"{s0['short']} pass rate {Y}"), (fmt(s0["med"], " wks"), f"median wait ({WMO})"), ("£35/hr", "manual or automatic")])] + local(a) + [
+        RDS.rsec(f"a|{slug}", n, alt=True),
         sec("prices", "Prices", f"Driving lesson prices in {e(n)}", "", price_cards()),
         sec("services", "Lessons", f"Lessons in {e(n)}", "", chips(svc_links), alt=True),
         sec("nearby", "Nearby", "Neighbouring areas and postcode districts", "", chips([(area_page(x), AREAS[x]["name"]) for x in neighbours(slug)]
-            + [(f"driving-lessons-{d.lower()}.html", f"{d} driving lessons") for d in a["districts"] if d not in ("B43", "B62", "B99")])),
+            + [(f"driving-lessons-{d.lower()}.html", f"{d} driving lessons") for d in a["districts"] if d not in ("B43", "B62", "B99")] + [(RDS.ROADF, "Birmingham roads for learners")]) + RDS.sister(slug, n)),
         *([sec("places", "Places", f"Every part of {e(n)} we cover", f"{len(PLACES_BY_AREA[slug])} more named places, each with its own page", chips([(area_page(q["slug"]), q["name"]) for q in PLACES_BY_AREA[slug]]), alt=True)] if PLACES_BY_AREA.get(slug) else []),
         passes_sec(4, sum(map(ord, slug)) % len(PASSES), where=n)]
     faqs = [(f"How much are driving lessons in {n}?", "£35 an hour for lessons of 2 hours or more, £40 for a single hour and £350 for 10 hours, manual or automatic. New learners get their first 10 hours for £330."),
             (f"Which driving test centre is nearest to {n}?", f"{s0['name']}, about {a['centres'][k0]} miles away in a straight line. Its pass rate was {fmt(s0['p'])} in {Y} (DVSA)."),
             (f"Do you cover {', '.join(a['districts'][:3])} postcodes?", "Send your postcode in the form. We confirm an instructor for your street before you pay, or tell you straight away if we can't."),
             (f"Do you do automatic lessons in {n}?", "Yes, at the same price as manual."),
+            RDS.rfaq(f"a|{slug}", n),
             ("Is there an app?", "Yes: the DriveSQ Portal app is free with lessons, on the App Store and in any browser."),
             (f"Can I have a female driving instructor in {n}?", "Yes, ask in the form or on WhatsApp. We confirm a female instructor for your postcode before you pay; the price is the same.")] + local_faqs(n, k0, a["roads"][0] if a["roads"] else None)
     page(f, n, title_name(a, "Driving Lessons {n} | £35/hr | DriveSQ", "Driving Lessons {n} | DriveSQ"),
          adesc(n, a),
          f"driving lessons {n.lower()}, driving instructor {n.lower()}, driving school {n.lower()}, automatic driving lessons {n.lower()}, {' '.join(a['districts'][:3]).lower()} driving lessons",
          hero(f"Birmingham · {', '.join(a['districts'][:2])}", "Driving lessons", f"{e(n)}.", "£35 an hour, local instructors, free app", [("bi-geo-alt", ", ".join(a["districts"][:3])), ("bi-cash-coin", "£35/hr"), ("bi-phone", "Free app")], ("#local", "bi-signpost-split", "Local roads")),
-         secs, faqs, ["data", "waits", "os", "app"], pick=[(area_page(x), AREAS[x]["name"]) for x in neighbours(slug, 10)], group="Neighbourhoods", label=n, protect=n)
+         secs, faqs, ["data", "waits", "os", "roads", "app"], pick=[(area_page(x), AREAS[x]["name"]) for x in neighbours(slug, 10)], group="Neighbourhoods", label=n, protect=n)
 
 
 # ───────────────────────── 36 service x area pages ─────────────────────────

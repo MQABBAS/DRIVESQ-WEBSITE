@@ -17,6 +17,7 @@ import generate_birmingham_instructors as INS
 import generate_birmingham_places as PLACES
 import generate_birmingham_services2 as SV2
 import generate_birmingham_guides as GD
+import generate_birmingham_roads as RDS
 
 CHECKED = "13–14 December 2026"
 # what each school's own Birmingham pages show in search results (name, url, type, what the page shows, price shown, own app)
@@ -493,15 +494,17 @@ def main():
     PORT.build()                                   # the DriveSQ Student Portal pages
     INS.build()                                    # recruiting instructors
     SV2.build()                                    # search terms still without a page
-    PLACES.build(); GD.build()                                 # every other named place (OS Open Names)
+    PLACES.build(); GD.build(); RDS.build()                                 # every other named place (OS Open Names)
     for fn in (landing, compared, app_page, cost, kingstanding, all_centres, easiest, waits, by_age, best_month, cancellations, first_time, sutton_centre, theory, spaghetti, caz): fn()
     hub()
+    changed = {f for f, h in PAGES.items() if not os.path.exists(os.path.join(HERE, f)) or open(os.path.join(HERE, f), encoding="utf-8").read() != h}     # only changed pages get a new sitemap date
     for f, h in PAGES.items(): open(os.path.join(HERE, f), "w", encoding="utf-8").write(h)
     os.makedirs(os.path.join(HERE, "assets/dsq"), exist_ok=True)
     for a, body in ASSETS.items(): open(os.path.join(HERE, a), "w", encoding="utf-8").write(body)
     sm = os.path.join(HERE, "sitemap-1.xml"); x = open(sm, encoding="utf-8").read()
     for f in PAGES:
         loc = f"<loc>{L.SITE}/{f}</loc>"
+        if loc in x and f not in changed: continue
         x = re.sub(re.escape(loc) + r"<lastmod>[^<]*</lastmod>", loc + f"<lastmod>{TODAY}</lastmod>", x) if loc in x else x.replace("</urlset>", f"  <url>{loc}<lastmod>{TODAY}</lastmod></url>\n</urlset>")
     open(sm, "w", encoding="utf-8").write(x)
     print("wrote", len(PAGES), "pages | linked from", link_existing(), "existing pages")

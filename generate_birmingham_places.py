@@ -6,6 +6,7 @@ import json
 from generate_birmingham_base import *          # noqa: F401,F403
 import generate_birmingham_local as LOC
 import generate_birmingham_deep as DEEP
+import generate_birmingham_roads as RDS
 
 PL = json.load(open(os.path.join(HERE, "_data/birmingham_places.json"), encoding="utf-8"))["places"]
 BYSLUG = {p["slug"]: p for p in PL}
@@ -58,13 +59,15 @@ def place(p):
                  ([(LOC.gfile(x, p["area"]), f"{LOC.SVC[x]['short']} in {an}") for x in LOC.SVC] if p["area"] in LOC.GRID else [(LOC.HUBS[x], f"{LOC.SVC[x]['short']} in Birmingham") for x in LOC.SVC])
     secs = [kpis([(f"{p['centres'][k0]} mi", f"to {s0['short']} test centre"), (fmt(s0["p"]), f"{s0['short']} pass rate {Y}"), (fmt(s0["med"], " wks"), f"median wait ({WMO})"), (f"{p['postcodes']:,}", "postcodes within ½ mile")]),
             sec("local", n, f"Learning to drive in {e(n)}", f"{p['district']} · {e(p['ward'])} ward", story + cards(cs) + streets),
-            sec("centres", "Test centres", f"Birmingham test centres from {e(n)}", "", centres_table(by, p["centres"]), alt=True),
+            RDS.rsec(f"p|{p['slug']}", n, alt=True),
+            sec("centres", "Test centres", f"Birmingham test centres from {e(n)}", "", centres_table(by, p["centres"])),
             sec("sectors", "Postcodes", f"Postcode sectors around {e(n)}", "",
                 table(["Sector", "Postcodes within ½ mile"], [(e(sc), f"{c:,}") for sc, c in p["sectors"]], "Source: OS Code-Point Open. Send your full postcode and we confirm an instructor before you pay.")),
             sec("prices", "Prices", f"Driving lesson prices in {e(n)}", "", price_cards(), alt=True),
             sec("nearby", "Nearby", f"Around {e(n)}", "", chips(near_chips + more_chips))]
     faqs = [(f"How much are driving lessons in {n}?", "£35 an hour for lessons of 2 hours or more, £40 single, £350 for 10 hours, manual or automatic. New learners get their first 10 hours for £330."),
             (f"Which driving test centre is nearest to {n}?", f"{s0['name']}, about {p['centres'][k0]} miles away. Next is {S[by[1]]['name']} at {p['centres'][by[1]]} miles."),
+            RDS.rfaq(f"p|{p['slug']}", n),
             (f"Do you cover {n} ({p['district']})?", "Send your full postcode in the form. We confirm an instructor for your street before you pay, or tell you straight away if we can't."),
             (f"Can I be picked up from home in {n}?", "Yes. Lessons start and finish at your home, college or work" + (f", for example {edu[0][1]}" if edu else "") + "."),
             ] + local_faqs(n, k0, main[0] if main else None)[:1] + [("Is there an app?", "Yes: the DriveSQ Portal, free with lessons, on the App Store and in any browser.")]
@@ -74,7 +77,7 @@ def place(p):
     page(f, n, title(p), d,
          f"driving lessons {n.lower()}, driving instructor {n.lower()}, driving school {n.lower()}, driving lessons {p['district'].lower()}, automatic driving lessons {n.lower()}",
          hero(f"Birmingham · {p['district']}", "Driving lessons", f"{e(n)}.", f"£35 an hour, pick-up in {e(n)}, free app", [("bi-geo-alt", p["district"]), ("bi-cash-coin", "£35/hr"), ("bi-phone", "Free app")], ("#local", "bi-signpost-split", "Local roads")),
-         secs, faqs, ["data", "waits", "os", "app"], pick=[(pfile(BYNAME[x]["slug"]), x) for _, x in nb if x in BYNAME][:10] + ([(area_page(p["area"]), an)] if a else []),
+         secs, faqs, ["data", "waits", "os", "app", "roads"], pick=[(pfile(BYNAME[x]["slug"]), x) for _, x in nb if x in BYNAME][:10] + ([(area_page(p["area"]), an)] if a else []),
          group=GROUP, label=n, protect=n)
 
 

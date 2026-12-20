@@ -229,3 +229,26 @@ The Birmingham `DrivingSchool` (landing page) now has `parentOrganization` → t
 - **23 campus and hospital pages** (`driving-lessons-near-<name>.html`): 14 universities and colleges, 9 hospitals. Only measured facts: distances to the five test centres, nearest areas and places, and the £320 student/NHS price.
 - **Five guides** built on GOV.UK/DVSA text: show me, tell me questions (all 21); DVSA's top 10 reasons for failing; test manoeuvres; practising with family; automatic or manual (with both pass rates per centre).
 - **Correction:** GOV.UK now says the test involves "around 35 minutes" of driving. Six places that said 40 minutes were changed.
+
+## 13. Phase 9: measured road data and the SQ Driving School section (20 December 2026)
+
+**Search check, 20 December 2026.** Searches for "driving lessons Birmingham", automatic/intensive and area terms (Erdington, Sutton Coldfield, Selly Oak)
+still return the same field as section 1: BSM, the AA, Bill Plant, PassMeFast, driveJohnson's, My Four Wheels, Rated Driving, Totaldrive, LDC, Acclaim,
+plus local schools on Google Business Profile (Aceway, Pass Track, KXR Learn2Drive, MNM Automatic) and directories (Airtasker, FreeIndex, Groupon).
+Their pages lead with price, instructors and reviews; none of the results showed measured road data for an area or a test centre.
+
+**What was added on drivesq.co.uk.**
+- `build_birmingham_roads.py <OS Open Roads folder>` (tiles SP, SO, SK, SJ) writes `_data/birmingham_roads.json`: roundabouts, small roundabouts,
+  dual carriageway, A/B roads, slip roads, dead ends, junctions and nearest motorway junctions within a mile of the 42 areas, 98 named places,
+  23 campuses and hospitals and 5 test centres. The measuring code is shared with Greater Manchester (`build_gm_roads.measure`).
+- `generate_birmingham_roads.py` + `generate_roads_common.py`: a "What you'll meet on the road" section and FAQ on every area, place, campus,
+  hospital and test-route page, and `birmingham-roads-for-learners.html` comparing all of them.
+- The sitemap date now changes only for pages whose content changed. `tools/tests/birmingham.js` selects pages by the generator's marker, not by date.
+
+**What was added on sqdrivingschool.com.** A Birmingham section that did not exist before: `driving-lessons-birmingham.html` and
+`birmingham/<area>.html` for the 42 areas (`_build/pages_birmingham.py`). Each area page is a 10-hour lesson plan written from that area's own numbers
+(quiet roads, junctions, roundabouts, faster roads, test-style driving), with the Student Portal app and one link to the DriveSQ data page.
+DriveSQ area pages link back to the plan. To refresh: run `generate_birmingham.py`, copy `_data/sq_export_birmingham.json` to
+`sqdrivingschool/_build/data/drivesq_birmingham.json`, run `python3 _build/build.py` there.
+
+**Roles.** DriveSQ = the data (full tables, streets, DVSA results, waits). SQ Driving School = the plan. Neither copies the other's text.
