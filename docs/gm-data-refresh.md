@@ -68,3 +68,23 @@ between `DSQ-RESOURCES` markers to pages those scripts rewrite) builds 13 pages 
 - `learner-driver-progress-checklist.html`: the 27 skills, 8 groups and 5 levels of DVSA's driver's record (OGL v3), saved in the browser.
 PDFs: start `python3 -m http.server 8765`, then `node tools/make_resource_pdfs.js` writes `downloads/*.pdf` (guide = 1 page, checklist = 2).
 When a GOV.UK fee changes, edit `guide()` and the theory facts, rerun, and remake the PDFs.
+
+## DriveSQ Learning Centre (added 20 December 2026)
+
+The free resources hub (`free-learner-driver-resources.html`) is now the **DriveSQ Learning Centre**. `generate_resources.py` still owns the page shell and must run **last**; it calls `generate_learning.py` for the new pages.
+
+| Page | What it is | Source |
+|---|---|---|
+| `road-signs-trainer.html` | Quiz on 141 official signs, missed signs come back first | Highway Code images (OGL v3) in `img/hc/`, list in `_data/hc_images.json` |
+| `uk-road-signs-and-meanings.html`, `road-markings-explained.html`, `traffic-lights-and-motorway-signals.html` | Picture reference pages | Highway Code |
+| `stopping-distance-calculator.html` | Thinking, braking, overall; dry, wet, ice | Highway Code rules 126, 227, 230 |
+| `hazard-perception-practice.html` | Six animated clips scored 5 to 0 (our own animations, not DVSA clips) | GOV.UK scoring rules |
+| `theory-test-flashcards.html` | The 240 checked questions as spaced-repetition cards | `theory-questions.js` |
+| `driving-lesson-cost-calculator.html` | Lessons at DriveSQ prices plus GOV.UK fees | Prices in `dsq-learning.js` — **update there if prices change** |
+| `types-of-pedestrian-crossing.html`, `uk-speed-limits-by-vehicle.html`, `driving-glossary.html`, `theory-test-day-guide.html` | Guides | Highway Code rules 124, 191 to 199; GOV.UK theory test pages |
+| `theory-test-centres-greater-manchester.html`, `theory-test-centres-birmingham.html` | Theory centre addresses | GOV.UK "Find a theory test centre", checked 20 December 2026 — **re-check addresses each quarter** |
+
+- Tools run from `dsq-learning.js` (hand-written). Progress is saved in the browser under `dsq_lc_v1`; nothing is sent to the server.
+- `link_in()` puts a "Free DriveSQ Learning Centre" strip (marker `<!-- DSQ-LC -->`) above the footer of every public page: canonical, indexable, with a footer. About 7,590 pages. It replaces the old `DSQ-RESOURCES` block.
+- SQ Driving School links to the Learning Centre from its footer (`_build/layout.py`).
+- Competitor check (20 December 2026): of the schools checked, none had a free on-site road signs trainer, stopping distance calculator, flashcards or hazard click practice without a login or app. driveJohnson's sells theory training for £6.99; PassMeFast has theory centre and test centre pages, which the two theory centre pages answer. Only driveJohnson's was read directly; the others came from search results.

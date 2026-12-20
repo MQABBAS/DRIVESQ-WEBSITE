@@ -7,7 +7,7 @@
   learner-driver-progress-checklist.html        the 27 skills in DVSA's driver's record, saved in the browser, printable
 Facts are from GOV.UK (checked 20 December 2026); theory questions are DriveSQ's own, not DVSA's.
 PDFs for the two printables are made by tools/make_resource_pdfs.js."""
-import html, json, os, re, subprocess
+import glob, html, json, os, re, subprocess, sys
 import generate_gm_places as G                    # GC, SG, GSHORT, gcpage, croad, RD (roads), DP
 import generate_birmingham_roads as BR            # RD (roads) for Birmingham
 from generate_birmingham_base import S, BC, SHORT, CPOS, cpage, Y, NP, WMO
@@ -66,7 +66,7 @@ JS = r"""/* DriveSQ free learner resources: theory question reveal, test centre 
 document.addEventListener('click',function(ev){var b=ev.target.closest('.q button');if(!b)return;var q=b.closest('.q');if(q.dataset.done)return;q.dataset.done=1;var a=+q.dataset.a;
   [].forEach.call(q.querySelectorAll('button'),function(x,i){x.disabled=true;if(i===a)x.classList.add('ok');else if(x===b)x.classList.add('no');});
   var d=q.querySelector('details');if(d)d.open=true;var sc=document.getElementById('score');if(sc){var all=document.querySelectorAll('.q[data-done]').length,ok=document.querySelectorAll('.q[data-done] button.ok:not(.x)').length;
-  if(b.classList.contains('ok'))b.classList.add('hit');sc.textContent=document.querySelectorAll('.q button.hit').length+' right out of '+all+' answered';}});
+  if(b.classList.contains('ok'))b.classList.add('hit');var hits=document.querySelectorAll('.q button.hit').length;sc.textContent=hits+' right out of '+all+' answered';try{var L=JSON.parse(localStorage.getItem('dsq_lc_v1')||'{}')||{};(L.topics=L.topics||{})[location.pathname.split('/').pop()]=[hits,all];localStorage.setItem('dsq_lc_v1',JSON.stringify(L));}catch(e){}}});
 /* finder */
 var F=document.getElementById('finder');if(F&&window.DSQ_SECTORS&&window.DSQ_CENTRES){var S=window.DSQ_SECTORS,C=window.DSQ_CENTRES,out=document.getElementById('fout');
   function hav(a,b,c,d){var R=3958.8,r=Math.PI/180,x=Math.sin((c-a)*r/2),y=Math.sin((d-b)*r/2);return 2*R*Math.asin(Math.sqrt(x*x+Math.cos(a*r)*Math.cos(c*r)*y*y));}
@@ -109,7 +109,7 @@ CTA = (f'<div class="cta"><h2>Learning with DriveSQ</h2><p>Lessons are £35 an h
 
 def page(f, title, desc, crumb, h1, lead, body, faqs=(), extra=(), scripts=(), btns="", cta=True, parent=None):
     assert len(title) <= 62 and 70 <= len(desc) <= 160, (f, len(title), len(desc))
-    crumbs = [("Home", ""), ("Free learner resources", HUB)] + ([parent] if parent else []) + ([(crumb, f)] if f != HUB else [])
+    crumbs = [("Home", ""), ("Learning Centre", HUB)] + ([parent] if parent else []) + ([(crumb, f)] if f != HUB else [])
     sch = [{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": i + 1, "name": n, "item": f"{SITE}/{u}"} for i, (n, u) in enumerate(crumbs)]}]
     if faqs: sch.append({"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in faqs]})
     sch += list(extra)
@@ -132,7 +132,7 @@ def page(f, title, desc, crumb, h1, lead, body, faqs=(), extra=(), scripts=(), b
 {chr(10).join(ld(s) for s in sch)}
 </head>
 <body>
-<header class="top"><div class="w"><a href="index.html"><img src="/icon-192.png" alt="DriveSQ" width="36" height="36"/></a><b>DriveSQ</b><nav aria-label="Main"><a href="{HUB}">Free resources</a><a href="{THUB}">Theory</a><a href="{FINDER}">Test centre finder</a><a href="{CHECK}">Progress checklist</a><a href="driving-lessons-manchester.html">Manchester</a><a href="driving-lessons-birmingham.html">Birmingham</a></nav></div></header>
+<header class="top"><div class="w"><a href="index.html"><img src="/icon-192.png" alt="DriveSQ" width="36" height="36"/></a><b>DriveSQ</b><nav aria-label="Main"><a href="{HUB}">Learning Centre</a><a href="{THUB}">Theory</a><a href="hazard-perception-practice.html">Hazard perception</a><a href="road-signs-trainer.html">Road signs</a><a href="{FINDER}">Test centre finder</a><a href="driving-lessons-manchester.html">Manchester</a><a href="driving-lessons-birmingham.html">Birmingham</a></nav></div></header>
 <div class="hero"><div class="w"><p class="crumb">{ch}</p><h1>{h1}</h1><p class="lead">{lead}</p>{('<div class="btns">' + btns + '</div>') if btns else ''}</div></div>
 <main><div class="w">
 {body}
@@ -181,6 +181,7 @@ def theory_hub():
     n = {c: sum(1 for q in BANK if q["cat"] == c) for c, *_ in TOPICS}
     body = (TFACTS + f'<p>The car theory test has two parts, taken one after the other. You must pass both in the same sitting. A pass certificate lasts 2 years, and you need it to book your driving test.</p><h2>Practise by topic</h2>'
             + cards([(tfile(s), f"{n[c]} questions", nm, ab[0].upper() + ab[1:] + ".") for c, s, nm, ab in TOPICS])
+            + '<h2>More ways to practise</h2>' + cards([t for t in LC["tools"] if t[0] not in (THUB, "theory.html")] + LC["ref"][:3] + LC["plan"][:1])
             + f'<h2>Timed mock tests and road signs</h2>' + cards([("theory.html", "Free app", "DriveSQ Theory", f"All {len(BANK)} questions, 14 timed mock tests (50 questions, 57 minutes, pass mark 43), road signs and markings with pictures."),
                                                                   ("show-me-tell-me-questions-trainer.html", "Practical test", "Show me, tell me trainer", "The vehicle safety questions asked on the driving test."),
                                                                   (CHECK, "Lessons", "Progress checklist", "The 27 skills DVSA says a learner needs, with five levels.")])
@@ -315,34 +316,49 @@ def hub():
                                          ("which-lights-should-i-use.html", "Rules", "Which lights should I use?", "Dipped, main beam and fog lights."), ("passing-distance-guide.html", "Rules", "Passing distance guide", "How much room to give cyclists and horses."),
                                          ("manual-or-automatic-decider.html", "Choosing", "Manual or automatic?", "Which licence suits you."), ("greater-manchester-roads-for-learners.html", "Data", "Greater Manchester roads for learners", "Roundabouts and dual carriageway near 763 places."),
                                          ("birmingham-roads-for-learners.html", "Data", "Birmingham roads for learners", "The same counts for 140 Birmingham places.")] if os.path.exists(os.path.join(HERE, f))]
-    body = ("<h2>Start here</h2>" + cards([(THUB, "Theory", "Free theory test practice", f"{len(BANK)} questions in 8 topics, with answers and reasons, plus 14 timed mock tests."), (FINDER, "Test", "Driving test centre finder", "Enter a postcode to rank 14 centres by distance, DVSA pass rate and wait."),
-                                           (CHECK, "Lessons", "Progress checklist", "The 27 skills and 5 levels from DVSA's driver's record, saved in your browser."), (GUIDE, "Schools and parents", "Learning to drive at 17", "One printable page: the six steps, official fees and the rules.")])
-            + "<h2>More free tools</h2>" + cards(ex) + '<h2>Who these are for</h2><ul><li><b>Learners</b> at any driving school, or learning with family.</li><li><b>Parents</b> supervising private practice.</li><li><b>Schools, sixth forms and colleges</b>: everything here is free to print or link to.</li>'
-              '<li><b>Driving instructors</b>: use the checklist and theory pages with your own pupils.</li></ul><p class="note">Nothing here needs an account, and nothing you type is sent to us.</p>' + src(["steps", "record", "theory", "dvsa"]))
-    page(HUB, "Free Learner Driver Resources: Theory, Checklists, Tools", "Free resources for learner drivers, parents and schools: theory test practice, a test centre finder, the DVSA 27-skill checklist and a printable guide.",
-         "Free learner resources", "Free resources for learner drivers", "Theory practice, a test centre finder, a progress checklist and a printable guide. No account needed.", body,
-         [("Are these resources free?", "Yes. Everything on this page is free, with no account and no sign-up."), ("Can I use them if I am not learning with DriveSQ?", "Yes. They are for any learner, parent, school or instructor."),
-          ("Can schools link to or print them?", "Yes. You do not need to ask permission.")])
+    L = LC
+    body = ('<div class="lcband"><b>Free for every learner.</b> DriveSQ gives its students, and anyone else learning to drive, free learning resources: theory practice, hazard perception, road signs, calculators and guides. No account, no sign-up, nothing to pay.</div>'
+            '<h2>Your progress</h2><div id="lcprog"></div><h2>Theory test tools</h2>' + cards(L["tools"]) + "<h2>Driving lessons and the driving test</h2>"
+            + cards([(CHECK, "Lessons", "Progress checklist", "The 27 skills and 5 levels from DVSA's driver's record, saved in your browser."), (FINDER, "Test", "Driving test centre finder", "Rank 14 centres by distance, DVSA pass rate and wait.")] + ex[:4])
+            + "<h2>Highway Code reference, with official pictures</h2>" + cards(L["ref"]) + "<h2>Planning and test day</h2>" + cards(L["plan"] + [(GUIDE, "Schools and parents", "Learning to drive at 17", "One printable page: the six steps, official fees and the rules.")])
+            + "<h2>More free tools</h2>" + cards(ex[4:]) + '<h2>A four-week theory plan</h2><ol class="steps"><li><b>Week 1: learn</b>Read the reference pages and do 20 flashcards a day.</li><li><b>Week 2: practise by topic</b>One topic quiz a day; repeat your two weakest topics.</li>'
+              '<li><b>Week 3: signs and hazards</b>Road signs trainer until every sign is known, and hazard perception practice every other day.</li><li><b>Week 4: mock tests</b>A timed mock test a day. Book when you score 46 or more, three times in a row.</li></ol>'
+              '<h2>Who the Learning Centre is for</h2><ul><li><b>DriveSQ learners</b>: use it between lessons. Your instructor can point you to the right page.</li><li><b>Learners</b> at any driving school, or learning with family.</li><li><b>Parents</b> supervising private practice.</li><li><b>Schools, sixth forms and colleges</b>: everything here is free to print or link to.</li>'
+              '<li><b>Driving instructors</b>: use the checklist, signs trainer and theory pages with your own pupils.</li></ul><p class="note">Nothing here needs an account. Your progress is saved in your browser on this device and is never sent to us.</p>' + src(["steps", "record", "theory", "hc", "dvsa"]))
+    page(HUB, "DriveSQ Learning Centre: Free Theory and Driving Tools", "Free learning centre for learner drivers: theory questions, flashcards, hazard perception practice, road signs trainer, calculators and guides. No sign-up.",
+         "Learning Centre", "DriveSQ Learning Centre", "Free theory practice, hazard perception, road signs, calculators and guides for every learner driver. No account needed.", body,
+         [("Is the DriveSQ Learning Centre free?", "Yes. Every tool and guide is free, with no account and no sign-up."), ("Do I have to be a DriveSQ student to use it?", "No. DriveSQ students use it between lessons, and it is open to any learner, parent, school or instructor."),
+          ("What is in the Learning Centre?", f"Theory questions in 8 topics, timed mock tests, flashcards, hazard perception practice, a road signs trainer with {L['nsigns']} official signs, a stopping distance calculator, a lesson cost calculator, Highway Code reference pages and test day guides."),
+          ("Is my progress saved?", "Yes, in your browser on the device you use. It is not sent to DriveSQ."), ("Can schools link to or print the resources?", "Yes. You do not need to ask permission.")],
+         extra=[{"@context": "https://schema.org", "@type": "CollectionPage", "name": "DriveSQ Learning Centre", "isAccessibleForFree": True, "provider": {"@type": "Organization", "name": "DriveSQ", "url": SITE},
+                 "hasPart": [{"@type": "LearningResource", "name": t, "url": f"{SITE}/{f}"} for f, k, t, d in L["tools"] + L["ref"] + L["plan"]]}], scripts=("dsq-learning.js?v=" + TODAY.replace("-", ""),))
 
 
 def link_in():
-    """a link to the resources hub from pages that already rank or get traffic (idempotent)"""
-    mark, end = "<!-- DSQ-RESOURCES -->", "<!--/ DSQ-RESOURCES -->"
-    st = "display:inline-block;margin:0 8px 8px 0;padding:8px 14px;border:1px solid rgba(209,10,17,.35);border-radius:999px;font-size:.85rem;text-decoration:none"
-    items = [(HUB, "Free learner resources"), (THUB, "Theory questions by topic"), (FINDER, "Test centre finder"), (CHECK, "Progress checklist"), (GUIDE, "Learning to drive at 17")]
-    blk = mark + '<div style="max-width:1100px;margin:0 auto;padding:22px 16px"><b style="display:block;margin-bottom:10px">Free learner resources</b>' + "".join(f'<a href="/{a}" style="{st}">{b}</a>' for a, b in items) + "</div>" + end
+    """the Learning Centre strip on every public page: canonical, indexable, with a footer (idempotent; run after every other generator)"""
+    old = re.compile(r"<!-- DSQ-RESOURCES -->.*?<!--/ DSQ-RESOURCES -->\n?", re.S); mark, end = "<!-- DSQ-LC -->", "<!--/ DSQ-LC -->"; cur = re.compile(re.escape(mark) + ".*?" + re.escape(end) + "\n?", re.S)
+    st = "display:inline-block;margin:0 8px 8px 0;padding:7px 13px;border:1px solid rgba(209,10,17,.4);border-radius:999px;font-size:.85rem;text-decoration:none;background:#fff;color:#a3080e"
+    items = [(HUB, "Learning Centre"), (THUB, "Theory questions"), ("hazard-perception-practice.html", "Hazard perception practice"), ("road-signs-trainer.html", "Road signs trainer"), ("stopping-distance-calculator.html", "Stopping distances"),
+             ("theory-test-flashcards.html", "Flashcards"), (FINDER, "Test centre finder"), (CHECK, "Progress checklist")]
+    blk = (mark + '<aside aria-label="DriveSQ Learning Centre" style="background:#fff7e6;border-top:1px solid #f1d9a6;border-bottom:1px solid #f1d9a6;color:#141414"><div style="max-width:1100px;margin:0 auto;padding:20px 16px 12px">'
+           '<b style="display:block;margin-bottom:4px;font-size:1.02rem">Free DriveSQ Learning Centre</b><p style="margin:0 0 12px;font-size:.92rem">DriveSQ gives every student free learning resources: theory practice, hazard perception, road signs and more. No sign-up.</p>'
+           + "".join(f'<a href="/{a}" style="{st}">{b}</a>' for a, b in items) + "</div></aside>" + end)
     n = 0
-    for t in ("theory.html", "driving-lessons-manchester.html", "driving-lessons-birmingham.html", "birmingham.html", "driving-lessons-greater-manchester-every-area.html", "free-theory-test-app-manchester.html", "mock-theory-test-practice-manchester.html",
-              "show-me-tell-me-questions-trainer.html", "driving-test-fault-counter.html", "cockpit-drill-checklist.html", "learner-driver-age-checker.html", "solihull-driving-test-centre-finder.html", "greater-manchester-roads-for-learners.html", "birmingham-roads-for-learners.html"):
-        p = os.path.join(HERE, t)
-        if not os.path.exists(p): continue
-        h = open(p, encoding="utf-8").read(); h = re.sub(re.escape(mark) + ".*?" + re.escape(end) + "\n?", "", h, flags=re.S)
-        anchor = "<footer" if "<footer" in h else "</body>"
-        open(p, "w", encoding="utf-8").write(h.replace(anchor, blk + "\n" + anchor, 1)); n += 1
+    for p in sorted(glob.glob(os.path.join(HERE, "*.html"))):
+        f = os.path.basename(p)
+        if f in PAGES: continue
+        h = open(p, encoding="utf-8", errors="ignore").read()
+        if 'rel="canonical"' not in h or "<footer" not in h or re.search(r'name="robots"[^>]*noindex', h): continue
+        new = cur.sub("", old.sub("", h)).replace("<footer", blk + "\n<footer", 1)
+        if new != h: open(p, "w", encoding="utf-8").write(new)
+        n += 1
     return n
 
 
 def main():
+    global LC
+    import generate_learning
+    LC = generate_learning.build(sys.modules[__name__])
     hub(); theory_hub(); finder(); guide(); checklist()
     for f, h in PAGES.items(): open(os.path.join(HERE, f), "w", encoding="utf-8").write(h)
     open(os.path.join(HERE, "dsq-resources.css"), "w").write(CSS); open(os.path.join(HERE, "dsq-resources.js"), "w").write(JS)
@@ -351,7 +367,7 @@ def main():
         loc = f"<loc>{SITE}/{f}</loc>"
         x = re.sub(re.escape(loc) + r"<lastmod>[^<]*</lastmod>", loc + f"<lastmod>{TODAY}</lastmod>", x) if loc in x else x.replace("</urlset>", f"  <url>{loc}<lastmod>{TODAY}</lastmod></url>\n</urlset>")
     open(sm, "w", encoding="utf-8").write(x)
-    print("wrote", len(PAGES), "resource pages | linked from", link_in(), "existing pages")
+    print("wrote", len(PAGES), "Learning Centre pages | linked from", link_in(), "other pages")
 
 
 if __name__ == "__main__":
