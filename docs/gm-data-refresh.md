@@ -54,3 +54,17 @@ sqdrivingschool.com holds the lesson notes: pick-up points, the roads lessons us
 - Both sites therefore quote the same figures. When DVSA data changes, rebuild DriveSQ first, copy the export, then rebuild SQ.
 
 Rules that still apply: counts are not test routes (DVSA does not publish routes) and the pages say so; no rankings claims, no invented reviews.
+
+## Free learning resources (December 2026)
+
+`generate_resources.py` (run it LAST, after `generate_gm.py`, `generate_gm_places.py` and `generate_birmingham.py`, because it adds a link block
+between `DSQ-RESOURCES` markers to pages those scripts rewrite) builds 13 pages on a light, printable template (`dsq-resources.css`, `dsq-resources.js`):
+- `free-learner-driver-resources.html`: hub.
+- `theory-test-practice-questions.html` and eight `theory-test-questions-<topic>.html`: 30 questions per topic as plain HTML (from `theory-questions.js`), so
+  search engines can read them; the rest stay in `theory.html`. They are DriveSQ's questions, not DVSA's, and the pages say so.
+- `driving-test-centre-finder.html`: postcode to nearest of the 14 Greater Manchester and Birmingham centres. Uses `dsq-sectors.js`
+  (`build_sector_points.py <Code-Point Open folder>`); the postcode never leaves the browser.
+- `learning-to-drive-at-17-guide.html`: one printable page of GOV.UK steps and fees, with no DriveSQ prices, for schools to print or link to.
+- `learner-driver-progress-checklist.html`: the 27 skills, 8 groups and 5 levels of DVSA's driver's record (OGL v3), saved in the browser.
+PDFs: start `python3 -m http.server 8765`, then `node tools/make_resource_pdfs.js` writes `downloads/*.pdf` (guide = 1 page, checklist = 2).
+When a GOV.UK fee changes, edit `guide()` and the theory facts, rerun, and remake the PDFs.
