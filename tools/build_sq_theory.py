@@ -97,17 +97,16 @@ def glossary():
     return [list(x) for x in ast.literal_eval(src[i:j + 1])]
 
 def icons():
-    from PIL import Image, ImageDraw, ImageFont
-    bold = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+    """Icons are cut from the logo artwork in tools/sq_theory_logo.png."""
+    from PIL import Image
+    src = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "sq_theory_logo.png")).convert("RGB")
     for size, name, pad in [(512, "icon-512.png", 0), (192, "icon-192.png", 0), (180, "apple-touch-icon.png", 0), (512, "icon-maskable.png", 1), (1024, "../apps/theory/assets/icon.png", 0)]:
-        S = size * 2; im = Image.new("RGB", (S, S), "#D10A11"); d = ImageDraw.Draw(im)
-        for k in range(S): d.line([(0, k), (S, k)], fill=(int(209 - 70 * k / S), int(10 - 6 * k / S), int(17 - 8 * k / S)))
-        sc = 0.8 if pad else 1.0
-        f1 = ImageFont.truetype(bold, int(S * 0.40 * sc)); f2 = ImageFont.truetype(bold, int(S * 0.105 * sc))
-        w = d.textlength("SQ", font=f1); d.text(((S - w) / 2, S * (0.5 - 0.33 * sc)), "SQ", font=f1, fill="#fff")
-        t = "THEORY"; w2 = d.textlength(t, font=f2); d.rounded_rectangle([(S - w2) / 2 - S * 0.05 * sc, S * (0.5 + 0.16 * sc), (S + w2) / 2 + S * 0.05 * sc, S * (0.5 + 0.33 * sc)], radius=S * 0.04, fill="#fff")
-        d.text(((S - w2) / 2, S * (0.5 + 0.185 * sc)), t, font=f2, fill="#B00810")
-        im.resize((size, size), Image.LANCZOS).save(os.path.join(OUT, name))
+        if pad:  # maskable: keep the artwork inside the safe zone
+            im = Image.new("RGB", (size, size), "#000000"); k = int(size * 0.84)
+            im.paste(src.resize((k, k), Image.LANCZOS), ((size - k) // 2, (size - k) // 2))
+        else:
+            im = src.resize((size, size), Image.LANCZOS)
+        im.save(os.path.join(OUT, name), optimize=True)
 
 def main():
     import generate_lc_promo as P
