@@ -1,4 +1,4 @@
-/* SQ Theory Centre service worker. Built by tools/build_sq_theory.py: do not edit sq-theory/sw.js by hand. */
+/* DriveSQ Theory Pack service worker. Built by tools/build_sq_theory.py: do not edit sq-theory/sw.js by hand. */
 var V = 'sqtc-__V__', SHELL = __SHELL__, PICS = __PICS__;
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(V).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds the data file and icons for the SQ Theory Centre app (sq-theory/).
+"""Builds the data file and icons for the DriveSQ Theory Pack app (sq-theory/).
 Run from the repository root:  python3 tools/build_sq_theory.py
 Reads _data/hc_images.json, the glossary in generate_learning.py and the theory test centre list in generate_lc_promo.py."""
 import ast, hashlib, json, os, re, sys
@@ -119,7 +119,7 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     open(os.path.join(OUT, "data.js"), "w", encoding="utf8").write("/* Built by tools/build_sq_theory.py. Do not edit by hand. */\nwindow.SQ_DATA=" + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n")
     icons()
-    manifest = {"name": "SQ Theory Centre", "short_name": "SQ Theory", "description": "Free UK car theory test practice: questions, mock tests, hazard perception and road signs. By DriveSQ.",
+    manifest = {"name": "DriveSQ Theory Pack", "short_name": "Theory Pack", "description": "Free UK car theory test practice: questions, mock tests, hazard perception and road signs. By DriveSQ.",
                 "id": "/sq-theory/", "start_url": "./?source=pwa", "scope": "./", "display": "standalone", "orientation": "portrait", "background_color": "#0b0b0d", "theme_color": "#D10A11", "lang": "en-GB", "categories": ["education"],
                 "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"}, {"src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}],
                 "shortcuts": [{"name": "Mock test", "url": "./#mock"}, {"name": "Hazard perception", "url": "./#hazard"}, {"name": "Practice", "url": "./#practice"}]}

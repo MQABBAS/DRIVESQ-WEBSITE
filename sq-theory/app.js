@@ -1,4 +1,4 @@
-/* SQ Theory Centre: core, home, practice and mock test. Everything is stored on the device (localStorage). No account, no tracking. */
+/* DriveSQ Theory Pack: core, home, practice and mock test. Everything is stored on the device (localStorage). No account, no tracking. */
 (function () {
   'use strict';
   var D = window.SQ_DATA, BANK = window.THEORY_BANK || [], BASE = window.SQ_BASE || '../', KEY = 'sqtc_v1';
@@ -95,7 +95,7 @@
   function go(r) { if (location.hash === '#' + r) render(); else location.hash = r; }
   function render() { var p = (location.hash || '#home').slice(1).split('/'), o = R[p[0]] || R.home; if (leave) { try { leave(); } catch (e) {} leave = null; }
     if (window.speechSynthesis) speechSynthesis.cancel(); cur = p[0]; document.body.classList.toggle('focus', !!o.focus);
-    $('title').textContent = o.title || 'Theory Centre'; $('back').hidden = !o.back; $('back').dataset.to = o.back || 'home';
+    $('title').textContent = o.title || 'Theory Pack'; $('back').hidden = !o.back; $('back').dataset.to = o.back || 'home';
     [].forEach.call(document.querySelectorAll('#tabs a'), function (a) { var on = a.dataset.t === (o.tab || p[0]); a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     view.innerHTML = ''; o.render(p.slice(1).join('/')); window.scrollTo(0, 0); }
   window.addEventListener('hashchange', render);
@@ -108,7 +108,7 @@
   function ring(p, size, label, sub) { var r = size / 2 - 7, c = 2 * Math.PI * r; return '<div class="ring" style="width:' + size + 'px;height:' + size + 'px"><svg width="' + size + '" height="' + size + '"><circle class="bg" cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '"/><circle class="fg" cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" stroke-dasharray="' + c + '" stroke-dashoffset="' + c * (1 - Math.min(1, p)) + '"/></svg><div class="mid"><div><b>' + label + '</b><span>' + sub + '</span></div></div></div>'; }
   function nextStep() { var s = tstat(); if (s.due >= 5) return ['smart', 'Review ' + s.due + ' questions due today', 'Spaced repetition brings back the ones you are about to forget.'];
     if (s.unseen > 0) return ['quick', 'Learn 10 new questions', s.unseen + ' of ' + s.n + ' questions still unseen.']; return ['mock', 'Take a mock test', 'You have seen every question. Prove it against the clock.']; }
-  reg('home', { title: 'Theory Centre', render: function () {
+  reg('home', { title: 'Theory Pack', render: function () {
     var rd = readiness(), s = tstat(), t = today(), dn = S.days[t] || 0, nx = nextStep(), lv = level(), lo = 150 * (lv - 1) * (lv - 1), hi = 150 * lv * lv, hr = new Date().getHours(), plan = '';
     if (S.test) { var dl = Math.ceil((new Date(S.test + 'T09:00:00').getTime() - Date.now()) / 864e5), left = s.n - s.known;
       plan = dl < 0 ? '<div class="card"><h3>Your test date has passed</h3><p class="mute small">How did it go? Set a new date in Settings, or clear it.</p><a class="btn" href="#settings">Open Settings</a></div>'
@@ -129,7 +129,7 @@
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; if (cur === 'home') installCard(); });
   function installCard() { var el = $('inst'); if (!el) return; var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone || window.Capacitor; if (standalone) return;
     var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-    if (deferred) el.innerHTML = '<div class="card"><h3>Install the app</h3><p class="mute small">Add SQ Theory Centre to your home screen. It opens full screen and works offline.</p><button class="btn" data-a="install">Install</button></div>';
+    if (deferred) el.innerHTML = '<div class="card"><h3>Install the app</h3><p class="mute small">Add DriveSQ Theory Pack to your home screen. It opens full screen and works offline.</p><button class="btn" data-a="install">Install</button></div>';
     else if (ios) el.innerHTML = '<div class="card"><h3>Add to your home screen</h3><p class="mute small">In Safari, tap the Share button, then "Add to Home Screen". The app then opens full screen and works offline.</p></div>'; }
   A.install = function () { if (!deferred) return; deferred.prompt(); deferred = null; $('inst').innerHTML = ''; };
 
@@ -230,13 +230,13 @@
     if (pass) { sfx.done(); confetti(); vib([40, 60, 40, 60, 120]); } else sfx.fail(); go('mockres'); }
   reg('mockres', { title: 'Mock test result', back: 'mock', tab: 'mock', render: function (arg) { if (!MR) { try { MR = JSON.parse(localStorage.getItem(MKEY + '_last') || 'null'); } catch (e) {} } if (!MR) return go('mock'); var m = MR, need = Math.ceil(m.n * 0.86), wrongOnly = arg !== 'all';
     var weak = D.topics.map(function (t) { var x = m.c[t[0]] || [0, 0]; return [t, x]; }).filter(function (x) { return x[1][1]; });
-    view.innerHTML = '<div class="card result"><span class="pill ' + (m.pass ? 'ok' : 'no') + '">' + (m.pass ? 'PASS' : 'NOT YET') + '</span><div class="big" style="margin:.5rem 0">' + m.s + '/' + m.n + '</div><p class="mute">Pass mark ' + need + ' · time used ' + mmss(m.t) + '</p><p class="small mute">' + (m.pass ? 'Well done. Pass a few of these in a row and you are in good shape for the question part.' : 'You were ' + (need - m.s) + ' short. Work on the weakest topics below, then try again.') + '</p><button class="btn" data-a="share" data-text="I scored ' + m.s + ' out of ' + m.n + ' on an SQ Theory Centre mock theory test.">' + ic('share') + 'Share</button></div>'
+    view.innerHTML = '<div class="card result"><span class="pill ' + (m.pass ? 'ok' : 'no') + '">' + (m.pass ? 'PASS' : 'NOT YET') + '</span><div class="big" style="margin:.5rem 0">' + m.s + '/' + m.n + '</div><p class="mute">Pass mark ' + need + ' · time used ' + mmss(m.t) + '</p><p class="small mute">' + (m.pass ? 'Well done. Pass a few of these in a row and you are in good shape for the question part.' : 'You were ' + (need - m.s) + ' short. Work on the weakest topics below, then try again.') + '</p><button class="btn" data-a="share" data-text="I scored ' + m.s + ' out of ' + m.n + ' on an DriveSQ Theory Pack mock theory test.">' + ic('share') + 'Share</button></div>'
       + '<h2>By topic</h2><div class="card">' + weak.map(function (x) { var p = pct(x[1][0], x[1][1]); return '<div class="tbar"><span>' + h(x[0][1]) + '</span><b>' + x[1][0] + '/' + x[1][1] + '</b><div class="bar' + (p >= 86 ? ' ok' : '') + '"><i style="width:' + p + '%"></i></div></div>'; }).join('') + '</div>'
       + '<h2>Your answers</h2><div class="seg"><button class="' + (wrongOnly ? 'on' : '') + '" data-a="go" data-to="mockres">Wrong or skipped (' + (m.n - m.s) + ')</button><button class="' + (wrongOnly ? '' : 'on') + '" data-a="go" data-to="mockres/all">All ' + m.n + '</button></div><div class="card">'
       + (m.ids.filter(function (id) { return !wrongOnly || m.ans[id] !== byId[id].ans; }).map(function (id) { var q = byId[id], a = m.ans[id], ok = a === q.ans; return '<div class="rev"><p><b>' + (m.ids.indexOf(id) + 1) + '. ' + h(q.q) + '</b></p>' + (ok ? '' : '<p><span class="pill no">' + (a == null ? 'Not answered' : 'You: ' + h(q.opts[a])) + '</span></p>') + '<p><span class="pill ok">' + h(q.opts[q.ans]) + '</span></p><p class="mute small">' + h(q.exp) + '</p></div>'; }).join('') || '<p>Nothing to show here. A clean sheet.</p>') + '</div>'
       + '<div class="row"><a class="btn grow" href="#practice">Practise topics</a><a class="btn pri grow" href="#mock">Mock tests</a></div>'; } });
   A.share = function (b) { var text = b.dataset.text + ' Free theory practice from DriveSQ:', url = 'https://www.drivesq.co.uk/sq-theory/'; sfx.tap();
-    if (navigator.share) navigator.share({ title: 'SQ Theory Centre', text: text, url: url }).catch(function () {});
+    if (navigator.share) navigator.share({ title: 'DriveSQ Theory Pack', text: text, url: url }).catch(function () {});
     else if (navigator.clipboard) navigator.clipboard.writeText(text + ' ' + url).then(function () { toast('Copied. Paste it anywhere.'); }); else toast('Sharing is not available on this device.'); };
 
   window.SQ = { S: S, D: D, BANK: BANK, BASE: BASE, byId: byId, TOPIC: TOPIC, ACH: ACH, KEY: KEY, def: def, save: save, h: h, $: $, ic: ic, pct: pct, mmss: mmss, shuffle: shuffle, today: today, sfx: sfx, engine: engine, vib: vib, speak: speak, toast: toast, confetti: confetti, applySet: applySet,

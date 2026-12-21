@@ -54,7 +54,7 @@ def finish(s, p, t, d, kw, h1b, sub, ticks, cta, secs, faqs, src):
     secs.append(sec("prices", "Prices", f"Prices in {e(n)}", "Manual and automatic are the same price.", price_cards()))
     secs.append(sec("nearby", "Nearby", f"{SV[s][2]} around {e(n)}", "", chips(near_same(s, p) + others(s, p) + [(hubf(s), f"{SV[s][2]}: every area"), (bhub(b), f"Every {b} area")]), alt=True))
     faqs = faqs + [(f"Do you cover {n} ({p['district']})?", COVER),
-                   ("Is there an app?", "Yes: the DriveSQ Portal, free with lessons, to book and move lessons and see your progress. For theory there is the free SQ Theory Centre app, with mock tests and hazard perception clips.")]
+                   ("Is there an app?", "Yes: the DriveSQ Portal, free with lessons, to book and move lessons and see your progress. For theory there is the free DriveSQ Theory Pack app, with mock tests and hazard perception clips.")]
     gpage(sfile(s, p), n, t, d, kw, hero(f"{b} · {p['district']}", SV[s][1], f"{e(n)}.", sub, ticks, cta), secs, faqs, ["gm_os", "gm_roads", "data", "gwaits"] + src, pick=near_same(s, p, 6) + others(s, p))
 
 
@@ -129,7 +129,7 @@ def intensive(p):
             sec("centres", "Waiting times", f"Driving test waits near {e(n)}", "Plan the course around the date.", ct + wt, alt=True)]
     faqs = [(f"How much is an intensive driving course in {n}?", "£350 for every 10 hours, so £700 for 20 hours and £1,050 for 30. New learners get their first 10 hours for £330. The DVSA test fee is extra: £62 on weekdays, £75 on evenings, weekends and bank holidays."),
             (f"How long is the wait for a driving test near {n}?", f"The median wait at {s0['name']} was {fmt(s0['med'], ' weeks')} in {WMO} (DVSA)." + (f" {sq['short']}, {miles(dist[q])} away, was {fmt(sq['med'], ' weeks')}." if q != by[0] else "")),
-            ("Do I need to pass my theory test first?", "Yes. You cannot book the driving test until you have passed the theory test, so pass it before you start an intensive course. The free SQ Theory Centre app has mock tests and hazard perception practice."),
+            ("Do I need to pass my theory test first?", "Yes. You cannot book the driving test until you have passed the theory test, so pass it before you start an intensive course. The free DriveSQ Theory Pack app has mock tests and hazard perception practice."),
             ("Can you guarantee a pass or a test date?", "No. Nobody can guarantee a pass, and test dates are released by DVSA. We plan your hours around the date you have and tell you honestly if you are not ready."),
             ("Are intensive courses a good idea?", "They suit people who can give several full days a week and who learn well under pressure. Many learners do better semi-intensive: two or three 2-hour lessons a week, with time between them to take it in.")]
     finish("intensive", p, titles(n, b, "Intensive Driving Course", "£350/10hrs"), fit(f"Intensive driving courses in {n}, {b} ({p['district']}): £350 per 10 hours, and the driving test wait at {s0['short']} ({fmt(s0['med'], ' weeks')}) to plan around.",
@@ -199,7 +199,7 @@ def cheap(p):
     cs = [("bi-arrow-repeat", "Retakes cost more than lessons", f"Each extra attempt is another £62 or £75, plus lessons while you wait. The median wait at {s0['short']} was {fmt(s0['med'], ' weeks')} in {WMO}."),
           ("bi-clock", "Check the lesson length", "Compare prices per full 60 minutes behind the wheel."),
           ("bi-shield-check", "Pay after we confirm", "We confirm an instructor for your postcode before you pay anything."),
-          ("bi-phone", "Free theory practice", "The SQ Theory Centre app is free: mock tests, hazard perception clips and road signs.")]
+          ("bi-phone", "Free theory practice", "The DriveSQ Theory Pack app is free: mock tests, hazard perception clips and road signs.")]
     secs = [kpis([("£35", "an hour, 2 hours or more"), ("£330", "first 10 hours, new learners"), ("£320", "students and NHS staff"), (fmt(s0["first"]), f"first-attempt pass rate, {s0['short']}")]),
             sec("local", n, f"Driving lesson prices in {e(n)}", f"{b} · {p['district']}", story + pt + cards(cs)),
             sec("total", "The whole cost", f"What learning to drive costs in {e(n)}", "Lessons plus official fees.", ft + tt, alt=True),

@@ -1,4 +1,4 @@
-/* SQ Theory Centre: hazard perception engine. 14 animated clips, 15 developing hazards, scored 5 to 0 like the real test.
+/* DriveSQ Theory Pack: hazard perception engine. 14 animated clips, 15 developing hazards, scored 5 to 0 like the real test.
    These are DriveSQ's own animations. They are not DVSA video clips. */
 (function () {
   'use strict';

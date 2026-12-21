@@ -1,7 +1,7 @@
 # Store listing text
 
 ## Name (30 characters max)
-SQ Theory Centre
+DriveSQ Theory Pack
 
 ## Subtitle (App Store, 30 max)
 UK car theory test practice
@@ -13,7 +13,7 @@ Free UK theory test practice: 700 questions, mock tests, hazard clips, signs.
 theory test,driving theory,hazard perception,road signs,highway code,mock test,learner driver,uk
 
 ## Description
-SQ Theory Centre is a free theory test practice app from DriveSQ driving school.
+DriveSQ Theory Pack is a free theory test practice app from our driving school.
 
 No account. No adverts. Works offline.
 

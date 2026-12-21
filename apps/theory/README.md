@@ -1,4 +1,4 @@
-# SQ Theory Centre: iPhone and Android app
+# DriveSQ Theory Pack: iPhone and Android app
 
 The app is the web app in `/sq-theory`, wrapped with Capacitor so it can go on the App Store and Google Play.
 It runs fully offline: every question, clip and picture is inside the app.
