@@ -30,7 +30,7 @@ The iOS project (`ios/`) is committed, with the icon, splash, iPhone-only, portr
 "no encryption" settings already made. Codemagic workflow: `ios-theory` in `codemagic.yaml`
 at the repository root. It uses the same App Store Connect API key integration (`Codemagic`)
 and `signing` group as the Portal app. Start it by hand in Codemagic; it uploads to TestFlight.
-Fill in `APP_STORE_APP_ID` once the app exists in App Store Connect.
+Apple ID of the app: 6850010569 (`APP_STORE_APP_ID`).
 
 ## Every release (on a Mac)
 
