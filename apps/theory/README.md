@@ -24,7 +24,15 @@ npx capacitor-assets generate --iconBackgroundColor '#000000' --splashBackground
 
 `capacitor-assets` reads `assets/icon.png` (1024 x 1024, supplied) and makes every icon and splash size.
 
-## Every release
+## iPhone builds with Codemagic (no Mac needed)
+
+The iOS project (`ios/`) is committed, with the icon, splash, iPhone-only, portrait-only and
+"no encryption" settings already made. Codemagic workflow: `ios-theory` in `codemagic.yaml`
+at the repository root. It uses the same App Store Connect API key integration (`Codemagic`)
+and `signing` group as the Portal app. Start it by hand in Codemagic; it uploads to TestFlight.
+Fill in `APP_STORE_APP_ID` once the app exists in App Store Connect.
+
+## Every release (on a Mac)
 
 ```
 npm run ios        # builds www, syncs, opens Xcode

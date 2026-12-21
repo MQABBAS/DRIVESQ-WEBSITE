@@ -59,3 +59,59 @@ workflows:
         auth: integration
         submit_to_testflight: true
         submit_to_app_store: false
+
+  # DriveSQ Theory Pack (apps/theory, bundle id uk.co.drivesq.theory).
+  # Uses the same API key integration and "signing" group as the Portal above.
+  ios-theory:
+    name: DriveSQ Theory Pack (iOS)
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    integrations:
+      app_store_connect: Codemagic
+    environment:
+      node: 22
+      xcode: latest
+      groups:
+        - signing
+      vars:
+        BUNDLE_ID: "uk.co.drivesq.theory"
+        APP_STORE_APP_ID: ""   # fill in: App Store Connect > the app > App Information > Apple ID
+    triggering:
+      events: []   # start builds by hand from the Codemagic website
+    working_directory: apps/theory
+    cache:
+      cache_paths:
+        - $HOME/.npm
+    scripts:
+      - name: Install packages
+        script: npm ci
+      - name: Build the app files from /sq-theory and sync them into the iOS project
+        script: npm run sync
+      - name: Create or fetch the Apple certificate and App Store profile, then apply them
+        script: |
+          keychain initialize
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_STORE --create
+          keychain add-certificates
+          xcode-project use-profiles --project ios/App/App.xcodeproj
+      - name: Set the build number (one higher than the latest on TestFlight)
+        script: |
+          cd ios/App
+          LATEST=0
+          if [ -n "$APP_STORE_APP_ID" ]; then
+            LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APP_ID" 2>/dev/null || echo 0)
+          fi
+          agvtool new-version -all "$((LATEST + 1))"
+      - name: Build the signed .ipa
+        script: |
+          xcode-project build-ipa \
+            --project ios/App/App.xcodeproj \
+            --scheme App
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false
