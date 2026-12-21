@@ -8,7 +8,14 @@
   /* ───────── state ───────── */
   function def() { return { q: {}, bm: {}, mocks: [], hz: { best: 0, runs: [], clip: {} }, sg: {}, xp: 0, days: {}, streak: { n: 0, best: 0, last: 0 }, goal: 20, test: '', set: { snd: 1, eng: 1, hap: 1, read: 0, theme: 'auto', size: 0 }, ach: {}, chk: {}, best: { combo: 0 } }; }
   function load() { var s = def(), o, k, j; try { o = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { o = {}; }
-    for (k in o) { if (s[k] && typeof s[k] === 'object' && !Array.isArray(s[k]) && (k === 'set' || k === 'hz' || k === 'streak' || k === 'best')) { for (j in o[k]) s[k][j] = o[k][j]; } else s[k] = o[k]; } return s; }
+    function same(a, b) { return typeof a === typeof b && (a === null) === (b === null) && Array.isArray(a) === Array.isArray(b); }
+    if (!o || typeof o !== 'object' || Array.isArray(o)) o = {};
+    for (k in o) { var dv = s[k], ov = o[k]; if (k in s && !same(dv, ov)) continue;
+      if (k === 'set' || k === 'hz' || k === 'streak' || k === 'best') { for (j in ov) if (!(j in dv) || same(dv[j], ov[j])) dv[j] = ov[j]; } else s[k] = ov; }
+    for (k in s.q) { var r = s.q[k]; if (!Array.isArray(r) || r.length < 4 || r.some(function (x) { return typeof x !== 'number' || x !== x; })) delete s.q[k]; }
+    s.mocks = s.mocks.filter(function (m) { return m && typeof m.s === 'number' && typeof m.n === 'number' && m.n > 0; });
+    s.hz.runs = s.hz.runs.filter(function (r) { return r && typeof r.s === 'number'; });
+    return s; }
   var S = load();
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   function today() { return Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5); }
@@ -22,7 +29,7 @@
 
   /* ───────── sound, vibration, speech ───────── */
   var AC = null, eng = null;
-  function ctx() { if (!S.set.snd) return null; try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { return null; } return AC; }
+  function ctx() { if (!S.set.snd) return null; try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume().catch(function () {}); } catch (e) { return null; } return AC; }
   function tone(f, at, d, type, vol, f2) { var a = ctx(); if (!a) return; var o = a.createOscillator(), g = a.createGain(), t = a.currentTime + (at || 0); o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.15, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + d + 0.03); }
   var sfx = {
@@ -52,6 +59,7 @@
     for (var i = 0; i < 130; i++) P.push({ x: W / 2, y: H * 0.35, vx: (Math.random() - 0.5) * 14, vy: -Math.random() * 13 - 3, r: Math.random() * 6 + 3, c: cols[i % cols.length], a: Math.random() * 6 });
     (function f(now) { var t = (now - t0) / 1000; cx.clearRect(0, 0, W, H); if (t > 2.4) return; P.forEach(function (p) { p.x += p.vx; p.y += p.vy; p.vy += 0.38; p.a += 0.2; cx.save(); cx.translate(p.x, p.y); cx.rotate(p.a); cx.globalAlpha = Math.max(0, 1 - t / 2.4); cx.fillStyle = p.c; cx.fillRect(-p.r / 2, -p.r / 2, p.r, p.r * 0.6); cx.restore(); }); requestAnimationFrame(f); })(t0); }
   function applySet() { var r = document.documentElement; if (S.set.theme === 'auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', S.set.theme); r.style.setProperty('--fs', [16, 18, 20][S.set.size || 0] + 'px');
+    try { var C = window.Capacitor, SB = C && C.isNativePlatform && C.isNativePlatform() && (C.Plugins && C.Plugins.StatusBar || C.registerPlugin && C.registerPlugin('StatusBar')); if (SB) SB.setStyle({ style: { dark: 'DARK', light: 'LIGHT' }[S.set.theme] || 'DEFAULT' }).catch(function () {}); } catch (e) {}
     $('snd').innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/>' + (S.set.snd ? '<path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/>' : '<path d="M17 9l5 6M22 9l-5 6"/>') + '</svg>'; $('snd').setAttribute('aria-pressed', S.set.snd ? 'true' : 'false'); }
 
   /* ───────── progress model ───────── */
@@ -60,7 +68,7 @@
   function addXP(n) { var a = level(); S.xp += n; if (level() > a) { setTimeout(function () { sfx.level(); toast('Level ' + level() + ' reached'); confetti(); }, 500); } }
   function touch(n) { var t = today(), k; S.days[t] = (S.days[t] || 0) + n; if (S.streak.last !== t) { S.streak.n = S.streak.last === t - 1 ? S.streak.n + 1 : 1; S.streak.last = t; S.streak.best = Math.max(S.streak.best, S.streak.n); } for (k in S.days) if (+k < t - 90) delete S.days[k]; }
   /* r = [box 0-5, due day, right, wrong] */
-  function record(id, ok, xp) { var r = S.q[id] || [0, 0, 0, 0], t = today(); if (ok) { r[0] = r[0] === 0 ? 2 : Math.min(5, r[0] + 1); r[1] = t + GAP[r[0]]; r[2]++; } else { r[0] = 1; r[1] = t; r[3]++; } S.q[id] = r; touch(1); addXP(xp == null ? (ok ? 10 : 2) : xp); }
+  function record(id, ok, xp) { var r = S.q[id] || [0, 0, 0, 0], t = today(); if (ok) { if (!S.q[id] || r[1] <= t) { r[0] = r[0] === 0 ? 2 : Math.min(5, r[0] + 1); r[1] = t + GAP[r[0]]; } r[2]++; } else { r[0] = 1; r[1] = t; r[3]++; } S.q[id] = r; touch(1); addXP(xp == null ? (ok ? 10 : 2) : xp); }
   function streakNow() { var t = today(); return S.streak.last >= t - 1 ? S.streak.n : 0; }
   function tstat(cat) { var o = { n: 0, seen: 0, known: 0, right: 0, wrong: 0, due: 0, unseen: 0 }, t = today(); BANK.forEach(function (q) { if (cat && q.cat !== cat) return; o.n++; var r = S.q[q.id]; if (!r) { o.unseen++; return; } o.seen++; if (r[0] >= 3) o.known++; o.right += r[2]; o.wrong += r[3]; if (r[1] <= t) o.due++; }); return o; }
   function readiness() { var m = 0; BANK.forEach(function (q) { var r = S.q[q.id]; if (r) m += Math.min(1, r[0] / 4); }); var Q = BANK.length ? m / BANK.length : 0;
@@ -110,9 +118,9 @@
     if (s.unseen > 0) return ['quick', 'Learn 10 new questions', s.unseen + ' of ' + s.n + ' questions still unseen.']; return ['mock', 'Take a mock test', 'You have seen every question. Prove it against the clock.']; }
   reg('home', { title: 'Theory Pack', render: function () {
     var rd = readiness(), s = tstat(), t = today(), dn = S.days[t] || 0, nx = nextStep(), lv = level(), lo = 150 * (lv - 1) * (lv - 1), hi = 150 * lv * lv, hr = new Date().getHours(), plan = '';
-    if (S.test) { var dl = Math.ceil((new Date(S.test + 'T09:00:00').getTime() - Date.now()) / 864e5), left = s.n - s.known;
+    if (S.test) { var tp = S.test.split('-'), dl = Math.round((new Date(+tp[0], tp[1] - 1, +tp[2]) - new Date(new Date().toDateString())) / 864e5), left = s.n - s.known;
       plan = dl < 0 ? '<div class="card"><h3>Your test date has passed</h3><p class="mute small">How did it go? Set a new date in Settings, or clear it.</p><a class="btn" href="#settings">Open Settings</a></div>'
-        : '<div class="card"><div class="row"><div class="grow"><h3>' + (dl === 0 ? 'Your theory test is today. Good luck.' : dl + (dl === 1 ? ' day' : ' days') + ' to your theory test') + '</h3><p class="mute small">' + (left ? left + ' questions still to master: about <b>' + Math.ceil(left / Math.max(1, dl - 1)) + ' a day</b>. ' : 'Every question mastered. ') + 'Aim to pass two full mock tests and one full hazard test before the day.</p></div></div><a class="btn" href="#testday">Test day checklist</a></div>'; }
+        : '<div class="card"><div class="row"><div class="grow"><h3>' + (dl === 0 ? 'Your theory test is today. Good luck.' : dl + (dl === 1 ? ' day' : ' days') + ' to your theory test') + '</h3><p class="mute small">' + (left ? left + ' questions still to master: about <b>' + Math.ceil(left / Math.max(1, dl)) + ' a day</b>. ' : 'Every question mastered. ') + 'Aim to pass two full mock tests and one full hazard test before the day.</p></div></div><a class="btn" href="#testday">Test day checklist</a></div>'; }
     else plan = '<div class="card"><h3>Booked your theory test?</h3><p class="mute small">Add the date and the app works out how many questions to do each day.</p><a class="btn" href="#settings">Set my test date</a></div>';
     view.innerHTML = '<h1>' + (hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening') + '</h1><p class="mute">Free theory test practice from DriveSQ. No account needed.</p>'
       + '<div class="card hero">' + ring(rd.all / 100, 124, rd.all + '%', 'READINESS') + '<div class="grow"><h3>' + (rd.all >= 80 ? 'You look ready' : rd.all >= 50 ? 'Good progress' : rd.all > 0 ? 'Building up' : 'Let us get started') + '</h3><p class="mute small">An estimate from your practice in this app: questions mastered, recent mock tests and hazard perception. It is not a prediction of your result.</p></div></div>'
@@ -169,45 +177,44 @@
   reg('quiz', { title: 'Practice', focus: 1, back: 'practice', tab: 'practice', render: function () { if (!QZ) return go('practice'); $('title').textContent = QZ.title; if (QZ.i >= QZ.ids.length) return endQuiz(); showQ(); } });
   A.read = function () { var q = byId[QZ.ids[QZ.i]]; speak(qtext(q, QZ.ord)); };
   A.bm = function (b) { var id = QZ.ids[QZ.i]; if (S.bm[id]) delete S.bm[id]; else S.bm[id] = 1; save(); b.classList.toggle('on', !!S.bm[id]); b.setAttribute('aria-pressed', S.bm[id] ? 'true' : 'false'); sfx.tap(); toast(S.bm[id] ? 'Bookmarked' : 'Bookmark removed'); };
-  A.ans = function (b) { var z = QZ; if (!z || z.done) return; z.done = true; var q = byId[z.ids[z.i]], pick = +b.dataset.i, ok = pick === q.ans;
+  A.ans = function (b) { var z = QZ; if (!z || z.done) return; z.done = true; var q = byId[z.ids[z.i]], pick = +b.dataset.i, ok = pick === q.ans; z.ansd = z.ansd || {}; var again = z.ansd[z.i]; z.ansd[z.i] = 1;
     [].forEach.call(document.querySelectorAll('#opts .opt'), function (x) { x.disabled = true; if (+x.dataset.i === q.ans) x.classList.add('ok'); else if (x === b) x.classList.add('no'); });
-    if (ok) { z.right++; z.combo++; S.best.combo = Math.max(S.best.combo, z.combo); sfx.ok(z.combo - 1); vib(20); } else { z.wrong.push(q.id); z.combo = 0; sfx.no(); vib([60, 40, 60]); }
-    record(q.id, ok, ok ? 10 + Math.min(z.combo - 1, 5) * 2 : 2); save(); checkAch();
+    if (ok) { if (!again) { z.right++; z.combo++; S.best.combo = Math.max(S.best.combo, z.combo); } sfx.ok(z.combo - 1); vib(20); } else { if (!again) { z.wrong.push(q.id); z.combo = 0; } sfx.no(); vib([60, 40, 60]); }
+    if (!again) { record(q.id, ok, ok ? 10 + Math.min(z.combo - 1, 5) * 2 : 2); save(); checkAch(); }
     if (z.combo >= 3) $('combo').innerHTML = '<span class="pill am combo">' + z.combo + ' in a row</span>';
     $('fb').innerHTML = '<div class="fb ' + (ok ? 'ok' : 'no') + '"><b>' + (ok ? 'Correct' : 'Not quite. The answer is: ' + h(q.opts[q.ans])) + '</b>' + h(q.exp) + '</div><div class="sticky"><button class="btn pri block" id="nx" data-a="next">' + (z.i + 1 >= z.ids.length ? 'See results' : 'Next question') + '</button></div>';
     $('nx').focus({ preventScroll: true }); $('nx').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
-  A.next = function () { QZ.i++; if (QZ.i >= QZ.ids.length) endQuiz(); else showQ(); window.scrollTo(0, 0); };
+  A.next = function () { if (!QZ || !QZ.done) return; QZ.i++; if (QZ.i >= QZ.ids.length) endQuiz(); else showQ(); window.scrollTo(0, 0); };
   function endQuiz() { var z = QZ, p = pct(z.right, z.ids.length), good = p >= 86; if (!z.ended) { z.ended = true; if (good) { sfx.done(); confetti(); } else sfx.fail(); }
     document.body.classList.remove('focus');
     view.innerHTML = '<div class="card result"><p class="mute">' + h(z.title) + '</p><div class="big">' + z.right + '/' + z.ids.length + '</div><p><span class="pill ' + (good ? 'ok' : 'am') + '">' + p + '% correct</span> <span class="pill">+' + (S.xp - z.xp0) + ' XP</span></p><p class="mute small">' + (good ? 'That is above the 86% you need in the real test.' : 'The real test needs 43 out of 50, which is 86%.') + '</p></div>'
       + (z.wrong.length ? '<h2>To look at again</h2><div class="card">' + z.wrong.map(function (id) { var q = byId[id]; return '<div class="rev"><p><b>' + h(q.q) + '</b></p><p><span class="pill ok">' + h(q.opts[q.ans]) + '</span></p><p class="mute small">' + h(q.exp) + '</p></div>'; }).join('') + '</div>' : '')
       + '<div class="row">' + (z.wrong.length ? '<button class="btn grow" data-a="retry">Retry the ones I missed</button>' : '') + '<button class="btn pri grow" data-a="again">Another set</button></div><p class="center"><a href="#practice">Back to Practice</a></p>'; }
   A.retry = function () { var z = QZ; QZ = { title: 'Retry', ids: shuffle(z.wrong), i: 0, right: 0, wrong: [], combo: 0, xp0: S.xp, kind: z.kind, cat: z.cat }; document.body.classList.add('focus'); showQ(); };
-  A.again = function () { var z = QZ, b = document.createElement('b'); b.dataset.kind = z.kind === 'mistakes' || z.kind === 'bm' ? 'quick' : z.kind; b.dataset.cat = z.cat; QZ = null; A.start(b); if (QZ) { document.body.classList.add('focus'); render(); } };
-  document.addEventListener('keydown', function (e) { if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; var k = e.key.toLowerCase(), i = '1234'.indexOf(k); if (i < 0) i = 'abcd'.indexOf(k);
-    if (cur === 'quiz' || cur === 'mockrun') { var os = document.querySelectorAll('#opts .opt'); if (i >= 0 && os[i] && !os[i].disabled) os[i].click(); else if (k === 'enter' && $('nx') && document.activeElement !== $('nx')) $('nx').click(); } });
+  A.again = function () { var z = QZ, b = document.createElement('b'); b.dataset.kind = z.kind === 'mistakes' || z.kind === 'bm' ? 'quick' : z.kind; b.dataset.cat = z.cat; QZ = null; A.start(b); if (!QZ) QZ = z; };
+  document.addEventListener('keydown', function (e) { if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; if (e.ctrlKey || e.metaKey || e.altKey) return; var ae = document.activeElement, idle = !ae || ae === document.body || ae === view || ae === $('nx'); var k = e.key.toLowerCase(), i = '1234'.indexOf(k); if (i < 0) i = 'abcd'.indexOf(k);
+    if (cur === 'quiz' || cur === 'mockrun') { var os = document.querySelectorAll('#opts .opt'); if (i >= 0 && os[i] && !os[i].disabled) os[i].click(); else if (k === 'enter' && idle && $('nx') && ae !== $('nx')) $('nx').click(); } });
 
   /* ───────── mock test ───────── */
   var MKEY = 'sqtc_mock', MK = null, MR = null;
   function mload() { try { return JSON.parse(localStorage.getItem(MKEY) || 'null'); } catch (e) { return null; } }
   function msave() { try { if (MK) localStorage.setItem(MKEY, JSON.stringify(MK)); else localStorage.removeItem(MKEY); } catch (e) {} }
   function compose(n) { var out = [], left = n, cats = D.topics.map(function (t) { return t[0]; }); cats.forEach(function (c, i) { var qs = BANK.filter(function (q) { return q.cat === c; }), k = i === cats.length - 1 ? left : Math.round(n * qs.length / BANK.length); k = Math.min(k, left); left -= k; out = out.concat(shuffle(qs).slice(0, k).map(function (q) { return q.id; })); }); return shuffle(out); }
-  reg('mock', { title: 'Mock test', render: function () { var sv = mload(), f = S.mocks.filter(function (m) { return m.n === 50; }), passes = f.filter(function (m) { return m.s >= 43; }).length;
+  reg('mock', { title: 'Mock test', render: function () { var sv = mload(); if (sv && sv.end <= Date.now() && sv.ids) { MK = sv; return mfinish(); } var f = S.mocks.filter(function (m) { return m.n === 50; }), passes = f.filter(function (m) { return m.s >= 43; }).length;
     view.innerHTML = '<h1>Mock test</h1><p class="mute">Set out like the multiple-choice part of the real test: 50 questions, 57 minutes, pass mark 43. You get no feedback until the end.</p>'
       + (sv && sv.end > Date.now() ? '<div class="card"><h3>You have a test in progress</h3><p class="mute small">' + Object.keys(sv.ans).length + ' of ' + sv.ids.length + ' answered, ' + mmss((sv.end - Date.now()) / 1000) + ' left. The clock has kept running.</p><div class="row"><button class="btn pri grow" data-a="mresume">Resume</button><button class="btn" data-a="mdrop">Discard</button></div></div>' : '')
       + '<div class="list">' + item('mstart', '50', '', 'clock', 'Full mock test', '50 questions · 57 minutes · pass mark 43') + item('mstart', '25', '', 'bolt', 'Half mock', '25 questions · 28 minutes · pass mark 22') + '</div>'
       + '<div class="card"><h3>How the real test differs</h3><p class="mute small">In the real test, 3 of the 50 questions are about a short silent video clip. After the questions you can take a break of up to 3 minutes, then you do the hazard perception part. You must pass both parts at the same sitting.</p><a class="btn" href="#hazard">Practise hazard perception</a></div>'
       + (S.mocks.length ? '<h2>Your results</h2><p class="mute small">' + f.length + ' full mock tests taken, ' + passes + ' passed.</p><div class="card tw"><table><tr><th>Date</th><th>Score</th><th>Time</th><th>Result</th></tr>' + S.mocks.slice(-12).reverse().map(function (m) { var ok = m.s >= Math.ceil(m.n * 0.86); return '<tr><td>' + new Date(m.d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + '</td><td>' + m.s + '/' + m.n + '</td><td>' + mmss(m.t) + '</td><td><span class="pill ' + (ok ? 'ok' : 'no') + '">' + (ok ? 'Pass' : 'Fail') + '</span></td></tr>'; }).join('') + '</table></div>' : ''); } });
-  A.mstart = function (b) { var n = +b.dataset.kind, secs = n === 50 ? 57 * 60 : 28 * 60; MK = { ids: compose(n), ord: {}, ans: {}, flag: {}, i: 0, end: Date.now() + secs * 1000, secs: secs }; MK.ids.forEach(function (id) { MK.ord[id] = shuffle([0, 1, 2, 3]); }); msave(); sfx.go(); go('mockrun'); };
+  A.mstart = function (b) { var sv = mload(); if (sv && sv.end > Date.now() && !confirm('Start a new test? Your test in progress will be discarded.')) return; var n = +b.dataset.kind, secs = n === 50 ? 57 * 60 : 28 * 60; MK = { ids: compose(n), ord: {}, ans: {}, flag: {}, i: 0, end: Date.now() + secs * 1000, secs: secs }; MK.ids.forEach(function (id) { MK.ord[id] = shuffle([0, 1, 2, 3]); }); msave(); sfx.go(); go('mockrun'); };
   A.mresume = function () { MK = mload(); go('mockrun'); };
   A.mdrop = function () { if (confirm('Discard the test in progress?')) { MK = null; msave(); render(); } };
   var mtick = 0;
   reg('mockrun', { title: 'Mock test', focus: 1, back: 'mock', tab: 'mock', render: function (arg) { if (!MK) { MK = mload(); if (!MK) return go('mock'); }
-    if (arg === 'grid') return mgrid(); mq();
     var warned = (MK.end - Date.now()) / 1000 < 300; clearInterval(mtick);
     mtick = setInterval(function () { var left = (MK.end - Date.now()) / 1000, el = $('mt'); if (el) { el.textContent = mmss(left); el.classList.toggle('low', left < 300); }
       if (left < 300 && !warned) { warned = true; sfx.warn(); toast('5 minutes left'); } if (left <= 10 && left > 0) sfx.tick(); if (left <= 0) { clearInterval(mtick); toast('Time is up'); mfinish(); } }, 1000);
-    leave = function () { clearInterval(mtick); }; } });
+    leave = function () { clearInterval(mtick); }; if ((MK.end - Date.now()) <= 0) return mfinish(); if (arg === 'grid') mgrid(); else mq(); } });
   function mq() { var z = MK, id = z.ids[z.i], q = byId[id], n = z.ids.length;
     view.innerHTML = '<div class="qhead"><span class="qcount">' + (z.i + 1) + ' / ' + n + '</span><div class="bar"><i style="width:' + pct(Object.keys(z.ans).length, n) + '%"></i></div><span class="timer" id="mt" aria-label="Time left">' + mmss((z.end - Date.now()) / 1000) + '</span></div>'
       + '<p class="qtext">' + h(q.q) + '</p><div id="opts">' + z.ord[id].map(function (oi, k) { return '<button class="opt' + (z.ans[id] === oi ? ' sel' : '') + '" data-a="mans" data-i="' + oi + '" aria-pressed="' + (z.ans[id] === oi ? 'true' : 'false') + '"><span class="k">' + 'ABCD'[k] + '</span><span>' + h(q.opts[oi]) + '</span></button>'; }).join('') + '</div>'
@@ -217,13 +224,13 @@
     view.innerHTML = '<div class="qhead"><span class="qcount">' + done + ' of ' + n + ' answered</span><div class="bar"><i style="width:' + pct(done, n) + '%"></i></div><span class="timer" id="mt">' + mmss((z.end - Date.now()) / 1000) + '</span></div><h2 style="margin-top:.4rem">Review before you finish</h2><p class="mute small">Grey means answered. An amber dot means flagged. Tap a number to go back to it.</p>'
       + '<div class="navgrid">' + z.ids.map(function (id, i) { return '<button data-a="mjump" data-i="' + i + '" class="' + (z.ans[id] != null ? 'done' : '') + (z.flag[id] ? ' flag' : '') + '" aria-label="Question ' + (i + 1) + (z.ans[id] != null ? ', answered' : ', not answered') + (z.flag[id] ? ', flagged' : '') + '">' + (i + 1) + '</button>'; }).join('') + '</div>'
       + '<div class="sticky"><button class="btn pri block" data-a="mend">Finish the test</button></div>'; }
-  A.mans = function (b) { var id = MK.ids[MK.i]; MK.ans[id] = +b.dataset.i; msave(); sfx.tap(); vib(10); [].forEach.call(document.querySelectorAll('#opts .opt'), function (x) { var on = x === b; x.classList.toggle('sel', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); }); };
-  A.mprev = function () { if (MK.i) { MK.i--; msave(); mq(); window.scrollTo(0, 0); } };
-  A.mnext = function () { if (MK.i + 1 >= MK.ids.length) return go('mockrun/grid'); MK.i++; msave(); mq(); window.scrollTo(0, 0); };
-  A.mflag = function () { var id = MK.ids[MK.i]; if (MK.flag[id]) delete MK.flag[id]; else MK.flag[id] = 1; msave(); sfx.flag(); mq(); };
-  A.mjump = function (b) { MK.i = +b.dataset.i; msave(); go('mockrun'); };
-  A.mend = function () { var un = MK.ids.length - Object.keys(MK.ans).length; if (un && !confirm(un + ' question' + (un === 1 ? ' is' : 's are') + ' not answered. Finish anyway?')) return; mfinish(); };
-  function mfinish() { var z = MK, n = z.ids.length, s = 0, c = {}, used = Math.min(z.secs, Math.round(z.secs - (z.end - Date.now()) / 1000)); clearInterval(mtick);
+  A.mans = function (b) { if (!MK) return; var id = MK.ids[MK.i]; MK.ans[id] = +b.dataset.i; msave(); sfx.tap(); vib(10); [].forEach.call(document.querySelectorAll('#opts .opt'), function (x) { var on = x === b; x.classList.toggle('sel', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); }); };
+  A.mprev = function () { if (MK && MK.i) { MK.i--; msave(); mq(); window.scrollTo(0, 0); } };
+  A.mnext = function () { if (!MK) return; if (MK.i + 1 >= MK.ids.length) return go('mockrun/grid'); MK.i++; msave(); mq(); window.scrollTo(0, 0); };
+  A.mflag = function () { if (!MK) return; var id = MK.ids[MK.i]; if (MK.flag[id]) delete MK.flag[id]; else MK.flag[id] = 1; msave(); sfx.flag(); mq(); };
+  A.mjump = function (b) { if (!MK) return; MK.i = +b.dataset.i; msave(); go('mockrun'); };
+  A.mend = function () { if (!MK) return; var un = MK.ids.length - Object.keys(MK.ans).length; if (un && !confirm(un + ' question' + (un === 1 ? ' is' : 's are') + ' not answered. Finish anyway?')) return; mfinish(); };
+  function mfinish() { if (!MK) return; var z = MK, n = z.ids.length, s = 0, c = {}, used = Math.min(z.secs, Math.round(z.secs - (z.end - Date.now()) / 1000)); clearInterval(mtick);
     z.ids.forEach(function (id) { var q = byId[id], ok = z.ans[id] === q.ans; c[q.cat] = c[q.cat] || [0, 0]; c[q.cat][1]++; if (ok) { s++; c[q.cat][0]++; } if (z.ans[id] != null) record(id, ok, ok ? 6 : 1); });
     var pass = s >= Math.ceil(n * 0.86); if (pass) addXP(n === 50 ? 100 : 40); S.mocks.push({ d: Date.now(), s: s, n: n, t: used, c: c }); if (S.mocks.length > 40) S.mocks = S.mocks.slice(-40);
     MR = { ids: z.ids, ans: z.ans, s: s, n: n, t: used, c: c, pass: pass }; try { localStorage.setItem(MKEY + '_last', JSON.stringify(MR)); } catch (e) {} MK = null; msave(); save(); checkAch();
@@ -237,7 +244,7 @@
       + '<div class="row"><a class="btn grow" href="#practice">Practise topics</a><a class="btn pri grow" href="#mock">Mock tests</a></div>'; } });
   A.share = function (b) { var text = b.dataset.text + ' Free theory practice from DriveSQ:', url = 'https://www.drivesq.co.uk/sq-theory/'; sfx.tap();
     if (navigator.share) navigator.share({ title: 'DriveSQ Theory Pack', text: text, url: url }).catch(function () {});
-    else if (navigator.clipboard) navigator.clipboard.writeText(text + ' ' + url).then(function () { toast('Copied. Paste it anywhere.'); }); else toast('Sharing is not available on this device.'); };
+    else if (navigator.clipboard) navigator.clipboard.writeText(text + ' ' + url).then(function () { toast('Copied. Paste it anywhere.'); }, function () { toast('Sharing is not available on this device.'); }); else toast('Sharing is not available on this device.'); };
 
   window.SQ = { S: S, D: D, BANK: BANK, BASE: BASE, byId: byId, TOPIC: TOPIC, ACH: ACH, KEY: KEY, def: def, save: save, h: h, $: $, ic: ic, pct: pct, mmss: mmss, shuffle: shuffle, today: today, sfx: sfx, engine: engine, vib: vib, speak: speak, toast: toast, confetti: confetti, applySet: applySet,
     level: level, addXP: addXP, touch: touch, tstat: tstat, readiness: readiness, streakNow: streakNow, checkAch: checkAch, reg: reg, go: go, render: render, A: A, view: view, cur: function () { return cur; }, ring: ring, item: item, onLeave: function (f) { leave = f; } };

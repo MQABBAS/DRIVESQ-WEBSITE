@@ -70,7 +70,9 @@
   function speed(c, t) { return (dist(c, t + 0.05) - dist(c, t - 0.05)) / 0.1; }
 
   function draw(cv, idx, t, o) {
-    o = o || {}; var cx = cv.getContext('2d'), c = CLIPS[idx], cam = dist(c, t), i;
+    o = o || {}; var dpr = Math.min(3, Math.max(1, (cv.clientWidth || W) * (window.devicePixelRatio || 1) / W)), pw = Math.round(W * dpr);
+    if (cv.width !== pw) { cv.width = pw; cv.height = Math.round(H * dpr); }
+    var cx = cv.getContext('2d'), c = CLIPS[idx], cam = dist(c, t), i; cx.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
     function sy(wy) { return MY.y - (wy - cam) * PX; }
     function rr(x, y, w, h, r, col) { cx.fillStyle = col; cx.beginPath(); if (cx.roundRect) cx.roundRect(x - w / 2, y - h / 2, w, h, r); else cx.rect(x - w / 2, y - h / 2, w, h); cx.fill(); }
     function car(x, y, col, horiz, brake, ind, down, flip) {
@@ -126,16 +128,18 @@
   function stop() { cancelAnimationFrame(raf); live = null; }
   /* play(canvas, idx, {label, onFrame(v, t), onEnd(clicks)}) returns {click()} */
   function play(cv, idx, o) {
-    stop(); o = o || {}; var c = CLIPS[idx], t0 = performance.now(), clicks = [], me = live = {};
-    function frame(now) { if (live !== me) return; var t = (now - t0) / 1000; if (t >= c.dur) { draw(cv, idx, c.dur, { label: o.label, clicks: clicks }); live = null; if (o.onFrame) o.onFrame(0, c.dur); if (o.onEnd) o.onEnd(clicks); return; }
+    stop(); o = o || {}; var c = CLIPS[idx], t = 0, last = null, clicks = [], me = live = {};
+    /* the clip clock only moves while frames are drawn, so a call or app switch cannot run the clip on in the background */
+    function clock() { return t + (last == null ? 0 : Math.min(performance.now() - last, 100) / 1000); }
+    function frame(now) { if (live !== me) return; if (last != null) t += Math.min(now - last, 100) / 1000; last = now; if (t >= c.dur) { draw(cv, idx, c.dur, { label: o.label, clicks: clicks }); live = null; if (o.onFrame) o.onFrame(0, c.dur); if (o.onEnd) o.onEnd(clicks); return; }
       draw(cv, idx, t, { label: o.label, clicks: clicks }); if (o.onFrame) o.onFrame(speed(c, t), t); raf = requestAnimationFrame(frame); }
     raf = requestAnimationFrame(frame);
-    return { click: function () { if (live !== me) return false; clicks.push((performance.now() - t0) / 1000); return true; } };
+    return { click: function () { if (live !== me) return false; clicks.push(clock()); return true; } };
   }
   /* replay with the scoring windows and the learner's clicks drawn on the timeline */
   function review(cv, idx, clicks, o) {
-    stop(); o = o || {}; var c = CLIPS[idx], t0 = performance.now(), me = live = {};
-    function frame(now) { if (live !== me) return; var t = (now - t0) / 1000; if (t >= c.dur) { draw(cv, idx, c.dur, { label: o.label, clicks: clicks, review: 1 }); live = null; if (o.onEnd) o.onEnd(); return; }
+    stop(); o = o || {}; var c = CLIPS[idx], t = 0, last = null, me = live = {};
+    function frame(now) { if (live !== me) return; if (last != null) t += Math.min(now - last, 100) / 1000; last = now; if (t >= c.dur) { draw(cv, idx, c.dur, { label: o.label, clicks: clicks, review: 1 }); live = null; if (o.onEnd) o.onEnd(); return; }
       draw(cv, idx, t, { label: o.label, clicks: clicks, review: 1 }); raf = requestAnimationFrame(frame); }
     raf = requestAnimationFrame(frame);
   }
