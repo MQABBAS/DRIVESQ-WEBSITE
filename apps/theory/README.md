@@ -19,7 +19,7 @@ npm install
 npm run build:www
 npx cap add ios
 npx cap add android
-npx capacitor-assets generate --iconBackgroundColor '#D10A11' --splashBackgroundColor '#0b0b0d'
+npx capacitor-assets generate --iconBackgroundColor '#000000' --splashBackgroundColor '#0b0b0d'
 ```
 
 `capacitor-assets` reads `assets/icon.png` (1024 x 1024, supplied) and makes every icon and splash size.
