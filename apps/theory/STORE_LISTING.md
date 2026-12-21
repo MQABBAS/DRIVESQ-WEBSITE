@@ -35,7 +35,7 @@ HAZARD PERCEPTION
 - Day, rain and night clips
 
 ROAD SIGNS
-- 232 signs, signals and road markings from The Highway Code
+- 141 road signs from The Highway Code, with what each one means
 - A quiz that repeats the ones you get wrong
 
 PLUS
