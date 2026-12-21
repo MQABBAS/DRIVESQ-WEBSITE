@@ -100,3 +100,14 @@ A single-page app that installs from the browser and works offline. Capacitor pr
 - Key numbers live in `FACTS` in `tools/build_sq_theory.py`. Re-check them, and the theory centre addresses, each quarter.
 - Progress is stored in the browser under `sqtc_v1`. Nothing is sent to a server.
 - The app is linked from the Learning Centre hub, the theory hub and the sitewide Learning Centre strip, and is in `sitemap-1.xml`.
+
+## Lesson-type pages for every place (`generate_gm_services.py`)
+
+One page per lesson type per Greater Manchester place, so "automatic driving lessons {place}" and similar searches land on a page about that place.
+
+- Every place (763): automatic, manual, intensive course, female instructor. Towns only: refresher, prices ("cheap"), driving instructor. About 3,010 pages plus seven "every area" hubs.
+- Run order: `generate_gm.py`, `generate_gm_places.py`, **`generate_gm_services.py`**, `generate_birmingham.py`, then `generate_resources.py` last, then `tools/build_sq_theory.py`.
+- A page that already existed and was not written by our generators (no `id="gmFaq"`) is never overwritten: it is kept and linked instead. Places that share a name get a `-{borough}` suffix.
+- What makes each page differ: the place's postcode district and sectors, nearest test centres and distances, DVSA automatic and manual pass rates, waits by month and women's and men's pass rates for those centres, and OS road counts within a mile.
+- Each place's main page gets a "Lesson types in {place}" block (markers `DSQ-GM-SVC`); the GM hub gets links to the seven hubs (`DSQ-GM-SVCHUB`).
+- Known limit: pages for neighbouring places are about 85% the same text. If Search Console shows them as "Crawled, not indexed", add more per-place content before adding more pages.
