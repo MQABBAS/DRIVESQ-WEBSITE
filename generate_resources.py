@@ -182,7 +182,7 @@ def theory_hub():
     body = (TFACTS + f'<p>The car theory test has two parts, taken one after the other. You must pass both in the same sitting. A pass certificate lasts 2 years, and you need it to book your driving test.</p><h2>Practise by topic</h2>'
             + cards([(tfile(s), f"{n[c]} questions", nm, ab[0].upper() + ab[1:] + ".") for c, s, nm, ab in TOPICS])
             + '<h2>More ways to practise</h2>' + cards([t for t in LC["tools"] if t[0] not in (THUB, "theory.html")] + LC["ref"][:3] + LC["plan"][:1])
-            + f'<h2>Timed mock tests and road signs</h2>' + cards([("theory.html", "Free app", "DriveSQ Theory", f"All {len(BANK)} questions, 14 timed mock tests (50 questions, 57 minutes, pass mark 43), road signs and markings with pictures."),
+            + f'<h2>Timed mock tests and road signs</h2>' + cards([("sq-theory/", "Free app", "SQ Theory Centre", f"All {len(BANK)} questions with spaced repetition, timed mock tests, 14 hazard perception clips, road signs and progress tracking. Works offline."), ("theory.html", "Free app", "DriveSQ Theory", f"All {len(BANK)} questions, 14 timed mock tests (50 questions, 57 minutes, pass mark 43), road signs and markings with pictures."),
                                                                   ("show-me-tell-me-questions-trainer.html", "Practical test", "Show me, tell me trainer", "The vehicle safety questions asked on the driving test."),
                                                                   (CHECK, "Lessons", "Progress checklist", "The 27 skills DVSA says a learner needs, with five levels.")])
             + "<h2>How the two parts work</h2>" + tbl(["Part", "What you do", "Pass mark"], [("Multiple choice", "50 questions in 57 minutes. Three are about a short silent video clip. You can flag questions and change answers.", "43 out of 50"),
@@ -318,6 +318,7 @@ def hub():
                                          ("birmingham-roads-for-learners.html", "Data", "Birmingham roads for learners", "The same counts for 140 Birmingham places.")] if os.path.exists(os.path.join(HERE, f))]
     L = LC
     body = ('<div class="lcband"><b>Free for every learner.</b> DriveSQ gives its students, and anyone else learning to drive, free learning resources: theory practice, hazard perception, road signs, calculators and guides. No account, no sign-up, nothing to pay.</div>'
+            '<div class="lcband" style="background:#141414;border-color:#141414;color:#fff"><b>New: the SQ Theory Centre app.</b> Every question in one place, with timed mock tests, 14 hazard perception clips, road signs, sound effects, streaks and a readiness score. It is free, needs no account and works offline once opened. <a href="/sq-theory/" style="display:inline-block;margin-top:10px;background:#D10A11;color:#fff;padding:10px 16px;border-radius:10px;text-decoration:none;font-weight:700">Open SQ Theory Centre</a></div>'
             '<h2>Your progress</h2><div id="lcprog"></div><h2>Theory test tools</h2>' + cards(L["tools"]) + "<h2>Driving lessons and the driving test</h2>"
             + cards([(CHECK, "Lessons", "Progress checklist", "The 27 skills and 5 levels from DVSA's driver's record, saved in your browser."), (FINDER, "Test", "Driving test centre finder", "Rank 14 centres by distance, DVSA pass rate and wait.")] + ex[:4])
             + "<h2>Highway Code reference, with official pictures</h2>" + cards(L["ref"]) + "<h2>Planning and test day</h2>" + cards(L["plan"] + [(GUIDE, "Schools and parents", "Learning to drive at 17", "One printable page: the six steps, official fees and the rules.")])
@@ -338,7 +339,7 @@ def link_in():
     """the Learning Centre strip on every public page: canonical, indexable, with a footer (idempotent; run after every other generator)"""
     old = re.compile(r"<!-- DSQ-RESOURCES -->.*?<!--/ DSQ-RESOURCES -->\n?", re.S); mark, end = "<!-- DSQ-LC -->", "<!--/ DSQ-LC -->"; cur = re.compile(re.escape(mark) + ".*?" + re.escape(end) + "\n?", re.S)
     st = "display:inline-block;margin:0 8px 8px 0;padding:7px 13px;border:1px solid rgba(209,10,17,.4);border-radius:999px;font-size:.85rem;text-decoration:none;background:#fff;color:#a3080e"
-    items = [(HUB, "Learning Centre"), (THUB, "Theory questions"), ("hazard-perception-practice.html", "Hazard perception practice"), ("road-signs-trainer.html", "Road signs trainer"), ("stopping-distance-calculator.html", "Stopping distances"),
+    items = [(HUB, "Learning Centre"), ("sq-theory/", "SQ Theory Centre app"), (THUB, "Theory questions"), ("hazard-perception-practice.html", "Hazard perception practice"), ("road-signs-trainer.html", "Road signs trainer"), ("stopping-distance-calculator.html", "Stopping distances"),
              ("theory-test-flashcards.html", "Flashcards"), (FINDER, "Test centre finder"), (CHECK, "Progress checklist")]
     blk = (mark + '<aside aria-label="DriveSQ Learning Centre" style="background:#fff7e6;border-top:1px solid #f1d9a6;border-bottom:1px solid #f1d9a6;color:#141414"><div style="max-width:1100px;margin:0 auto;padding:20px 16px 12px">'
            '<b style="display:block;margin-bottom:4px;font-size:1.02rem">Free DriveSQ Learning Centre</b><p style="margin:0 0 12px;font-size:.92rem">DriveSQ gives every student free learning resources: theory practice, hazard perception, road signs and more. No sign-up.</p>'
@@ -369,6 +370,8 @@ def main():
     for f in PAGES:
         loc = f"<loc>{SITE}/{f}</loc>"
         x = re.sub(re.escape(loc) + r"<lastmod>[^<]*</lastmod>", loc + f"<lastmod>{TODAY}</lastmod>", x) if loc in x else x.replace("</urlset>", f"  <url>{loc}<lastmod>{TODAY}</lastmod></url>\n</urlset>")
+    loc = f"<loc>{SITE}/sq-theory/</loc>"   # the SQ Theory Centre app (built by tools/build_sq_theory.py)
+    x = re.sub(re.escape(loc) + r"<lastmod>[^<]*</lastmod>", loc + f"<lastmod>{TODAY}</lastmod>", x) if loc in x else x.replace("</urlset>", f"  <url>{loc}<lastmod>{TODAY}</lastmod></url>\n</urlset>")
     open(sm, "w", encoding="utf-8").write(x)
     print("wrote", len(PAGES), "Learning Centre pages | linked from", link_in(), "other pages")
 

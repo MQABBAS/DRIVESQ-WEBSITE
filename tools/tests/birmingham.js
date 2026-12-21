@@ -5,7 +5,7 @@ const root = path.join(__dirname, '..', '..'); process.chdir(root);
 let bad = 0; const ok = (c, m) => { if (!c) console.log('FAIL ' + m); else if (process.env.V) console.log('PASS ' + m); if (!c) bad++; };
 const gen = fs.readFileSync('generate_birmingham_base.py', 'utf8'), TODAY = gen.match(/TODAY = "([^"]+)"/)[1];
 const sm = fs.readFileSync('sitemap-1.xml', 'utf8');
-const PAGES = [...sm.matchAll(/<loc>https:\/\/www\.drivesq\.co\.uk\/([^<]+)<\/loc>/g)].map((m) => m[1]).filter((f) => fs.existsSync(f) && fs.readFileSync(f, 'utf8').includes('id="bhamFaq"')).filter((f) => /birmingham|^driving-lessons-|^automatic-driving-lessons-|^manual-driving-lessons-|^intensive-driving-course-|^female-driving-instructor-|kingstanding|spaghetti|sutton-coldfield-driving|driving-test-routes/.test(f));
+const PAGES = [...sm.matchAll(/<loc>https:\/\/www\.drivesq\.co\.uk\/([^<]+)<\/loc>/g)].map((m) => m[1]).filter((f) => fs.existsSync(f) && fs.statSync(f).isFile() && fs.readFileSync(f, 'utf8').includes('id="bhamFaq"')).filter((f) => /birmingham|^driving-lessons-|^automatic-driving-lessons-|^manual-driving-lessons-|^intensive-driving-course-|^female-driving-instructor-|kingstanding|spaghetti|sutton-coldfield-driving|driving-test-routes/.test(f));
 const A = JSON.parse(fs.readFileSync('_data/birmingham_areas.json', 'utf8')).areas;
 ok(PAGES.length >= 243, `${PAGES.length} Birmingham pages in the sitemap`);
 const un = (x) => x.replace(/&amp;/g, '&').replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"');

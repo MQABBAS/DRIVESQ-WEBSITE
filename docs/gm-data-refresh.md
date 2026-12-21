@@ -89,3 +89,14 @@ The free resources hub (`free-learner-driver-resources.html`) is now the **Drive
 - SQ Driving School links to the Learning Centre from its footer (`_build/layout.py`).
 - Competitor check (20 December 2026): of the schools checked, none had a free on-site road signs trainer, stopping distance calculator, flashcards or hazard click practice without a login or app. driveJohnson's sells theory training for £6.99; PassMeFast has theory centre and test centre pages, which the two theory centre pages answer. Only driveJohnson's was read directly; the others came from search results.
 - **Learning Centre box (`generate_lc_promo.py`)**, called from `link_in()`: a "Free DriveSQ Learning Centre for {area} learners" box (markers `<!-- DSQ-LCP -->`) placed before the second section of every Greater Manchester and Birmingham page, about a fifth to a third of the way down. It names the page's area (longest place name in the title or H1, else a postcode district) and its nearest theory test centre by straight-line distance from OS Code-Point positions. Instructor recruitment and ADI Part 3 pages are skipped; Learning Centre pages are skipped. About 7,530 pages, 6,660 of them with a named area.
+
+## SQ Theory Centre app (`/sq-theory/`)
+
+A single-page app that installs from the browser and works offline. Capacitor project for the App Store and Google Play: `apps/theory` (see its README).
+
+- Hand-written: `sq-theory/index.html`, `app.css`, `app.js` (core, practice, mock test), `app2.js` (hazard screens, signs, tools, stats, settings), `hazard.js` (14 clips, 15 hazards).
+- Built by `python3 tools/build_sq_theory.py`: `data.js` (topics, key numbers, glossary, sign list, theory centres), icons, `manifest.webmanifest` and `sw.js` (from `tools/sq_theory_sw.tpl.js`). Run it after changing any app file or `theory-questions.js`, so the offline cache name changes and phones pick up the update.
+- Questions come straight from `theory-questions.js`. All 700 were checked against The Highway Code on 20 December 2026 (240 earlier, 460 on that day; 75 corrected in total).
+- Key numbers live in `FACTS` in `tools/build_sq_theory.py`. Re-check them, and the theory centre addresses, each quarter.
+- Progress is stored in the browser under `sqtc_v1`. Nothing is sent to a server.
+- The app is linked from the Learning Centre hub, the theory hub and the sitewide Learning Centre strip, and is in `sitemap-1.xml`.
