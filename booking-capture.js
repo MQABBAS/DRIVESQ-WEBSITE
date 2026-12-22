@@ -169,8 +169,35 @@
     };
   })();
 
+  /* 4. PullAway (pilot). A copy of each learner booking goes to the school's PullAway
+        account, where it waits in Enquiries → To check. Job enquiries from the instructor
+        pages are not sent. Leave PULLAWAY_CONNECTION empty to switch it off. */
+  var PULLAWAY_CONNECTION = '';
+  if (PULLAWAY_CONNECTION && !RECRUIT) {
+    var pa = document.createElement('script');
+    pa.src = 'https://app.pullaway.co.uk/connect.js';
+    pa.async = true;
+    pa.setAttribute('data-connection', PULLAWAY_CONNECTION);
+    pa.setAttribute('data-auto', 'off');   // this file sends each checked booking itself, below
+    document.head.appendChild(pa);
+  }
+  function sendToPullAway(d) {
+    try {
+      if (!PULLAWAY_CONNECTION || RECRUIT || !window.PullAway) return;
+      window.PullAway.send({
+        name: d.name || '', phone: d.phone || '', email: d.email || '', postcode: d.postcode || '',
+        gearbox: /^(Manual|Automatic)$/.test(d.gearbox) ? d.gearbox : '',
+        package: d.service || '', start: d.start || '', experience: d.experience || '',
+        test_date: d.testDate || '', times: d.times || '', pick_up: d.pickup || '',
+        notes: d.notes || '', form: d.formName || 'Booking form', ref: d.ref || '',
+        instructor_preference: getPref() === 'require' ? 'Female instructor only' : getPref() === 'prefer' ? 'Female instructor preferred' : ''
+      });
+    } catch (e) { /* never block a booking */ }
+  }
+
   function send(d, fd) {
     FX.tick();
+    sendToPullAway(d);
     return Promise.allSettled([saveToAdmin(d), sendEmail(d, fd)]).then(function (res) {
       var ok = res.some(function (x) { return x.status === 'fulfilled'; });
       if (res[0].status !== 'fulfilled') console.warn('[DriveSQ] booking → admin failed', res[0].reason);
