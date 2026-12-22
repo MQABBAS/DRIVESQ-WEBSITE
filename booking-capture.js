@@ -172,7 +172,7 @@
   /* 4. PullAway (pilot). A copy of each learner booking goes to the school's PullAway
         account, where it waits in Enquiries → To check. Job enquiries from the instructor
         pages are not sent. Leave PULLAWAY_CONNECTION empty to switch it off. */
-  var PULLAWAY_CONNECTION = '';
+  var PULLAWAY_CONNECTION = '11a25fb7-d124-4160-82a5-c0295517eadb';
   if (PULLAWAY_CONNECTION && !RECRUIT) {
     var pa = document.createElement('script');
     pa.src = 'https://app.pullaway.co.uk/connect.js';
