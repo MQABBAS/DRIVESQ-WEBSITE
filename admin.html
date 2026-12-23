@@ -3448,6 +3448,7 @@ alter table lessons add column if not exists instructor_pay_settled boolean defa
       <div class="col-12 col-sm-6"><label class="dsq-lbl">Badge Type</label><select class="dsq-inp" id="edit-type"><option value="ADI">ADI</option><option value="PDI">PDI</option></select></div>
       <div class="col-12 col-sm-6"><label class="dsq-lbl">Instructor Model</label><select class="dsq-inp" id="edit-model"><option value="referral">Referral</option><option value="franchise">Franchise</option><option value="unsure">Unsure</option></select></div>
       <div class="col-12 col-sm-6" id="edit-frfee-wrap" style="display:none"><label class="dsq-lbl">Weekly franchise fee (£)</label><input type="number" min="0" step="1" class="dsq-inp" id="edit-frfee" placeholder="Default"/><div style="font-size:.66rem;color:var(--txt4);margin-top:3px">Used in their Monday 7am fee reminder. Leave blank for the default (Growth → settings).</div></div>
+      <div class="col-12 col-sm-6" id="edit-reffee-wrap" style="display:none"><label class="dsq-lbl">Referral fee per student (£)</label><input type="number" min="0" step="1" class="dsq-inp" id="edit-reffee" placeholder="Default £25"/><div style="font-size:.66rem;color:var(--txt4);margin-top:3px">Recorded each time a student is given to them, by auto-assign or by hand. Leave blank for the default £25. Franchise instructors pay no referral fee.</div></div>
       <div class="col-12 col-sm-6"><label class="dsq-lbl">Badge Expiry Date</label><input class="dsq-inp" id="edit-badge-expiry" type="date" oninput="updateBadgeExpiryStatus(this.value)"/></div>
       <div class="col-12 col-sm-6 d-flex align-items-end"><div id="edit-badge-expiry-status" style="font-size:.74rem;padding:6px 10px;border-radius:6px;width:100%;text-align:center"></div></div>
       <div class="col-12 col-sm-6"><label class="dsq-lbl">Lesson Types</label>
@@ -3630,7 +3631,7 @@ alter table lessons add column if not exists instructor_pay_settled boolean defa
           <option value="paid">Already paid</option>
         </select>
       </div>
-      <div style="font-size:.62rem;color:var(--txt4);margin-top:5px"><i class="bi bi-info-circle me-1"></i>Enter £0 for franchise instructors. Unpaid referrals are tracked in the Referrals tab.</div>
+      <div style="font-size:.62rem;color:var(--txt4);margin-top:5px"><i class="bi bi-info-circle me-1"></i>Filled in from the instructor's own fee (Edit instructor; default £25, franchise £0). You can change it. Unpaid referrals are tracked in the Referrals tab.</div>
     </div>
     <button class="btn-p w-100 mb-2" onclick="confirmAssign()"><i class="bi bi-check-lg me-1"></i>Assign Student</button>
     <button class="btn-s w-100" onclick="closeModal('assignModal')">Cancel</button>
@@ -6586,10 +6587,10 @@ async function _adminMoveStudent(s,picked,reason,overrides){
         if(r.is_paid){
           const u={is_cancelled:true,admin_notes:[r.admin_notes||'',_stamp+' (fee was already paid; a new unpaid referral was raised for '+newInstr.full_name+')'].filter(Boolean).join('\n')};
           const{error:e1}=await sb.from('referrals').update(u).eq('id',r.id);if(e1){_mv.errs.push('referral cancel: '+e1.message);continue;}Object.assign(r,u);
-          const{data:nr,error:e2}=await sb.from('referrals').insert([{instructor_id:picked,student_name:r.student_name,student_phone:r.student_phone||null,amount:r.amount||0,is_paid:false,paid_at:null,is_cancelled:false,is_credit:false,credit_fulfilled:false,notes:['Moved from '+(oldInstr?oldInstr.full_name:'previous instructor'),r.notes||''].filter(Boolean).join('\n'),created_at:new Date().toISOString()}]).select().maybeSingle();
+          const{data:nr,error:e2}=await sb.from('referrals').insert([{instructor_id:picked,student_name:r.student_name,student_phone:r.student_phone||null,amount:_refFeeOf(picked),is_paid:false,paid_at:null,is_cancelled:false,is_credit:false,credit_fulfilled:false,notes:['Moved from '+(oldInstr?oldInstr.full_name:'previous instructor'),r.notes||''].filter(Boolean).join('\n'),created_at:new Date().toISOString()}]).select().maybeSingle();
           if(e2)_mv.errs.push('referral create: '+e2.message);else if(nr&&_refData)_refData.unshift(nr);
         }else{
-          const u={instructor_id:picked,admin_notes:[r.admin_notes||'',_stamp].filter(Boolean).join('\n')};
+          const u={instructor_id:picked,amount:_refFeeOf(picked),admin_notes:[r.admin_notes||'',_stamp+(parseFloat(r.amount||0)!==_refFeeOf(picked)?' (fee £'+(parseFloat(r.amount)||0)+' → £'+_refFeeOf(picked)+')':'')].filter(Boolean).join('\n')};
           const{error:e1}=await sb.from('referrals').update(u).eq('id',r.id);if(e1)_mv.errs.push('referral move: '+e1.message);else{Object.assign(r,u);try{await sb.from('student_followups').update({instructor_id:picked}).eq('referral_id',String(r.id));}catch(e){}}
         }
       }
@@ -7097,6 +7098,8 @@ function openCreateStudentModal(){
   if(sel){
     sel.innerHTML='<option value="">Unassigned</option>';
     allInstrs.filter(i=>i.status==='approved').forEach(i=>{const o=document.createElement('option');o.value=i.id;o.textContent=i.full_name;sel.appendChild(o);});
+    sel.addEventListener('change',()=>_refFeePrefill('cs-referral-amount',sel.value));
+    setTimeout(()=>_refFeePrefill('cs-referral-amount',sel.value),120);   // also when a screen picks the instructor for you
   }
   const msg=document.getElementById('createStudentMsg');if(msg)msg.className='hidden';
   const res=document.getElementById('createStudentResult');if(res)res.classList.add('hidden');
@@ -8445,28 +8448,48 @@ async function _frCfg(force){
 }
 /* New-instructor terms: instructors who joined on or after c.newFrom (16 Nov 2026) default to £60 a week; earlier ones keep franchiseDef. A fee set on the profile (franchiseBy) always wins. */
 function _frFeeOf(id){const c=_frCfgCache;if(!c)return null;const v=parseFloat((c.franchiseBy||{})[id]);if(!isNaN(v))return v;const i=(typeof allInstrs!=='undefined'?allInstrs:[]).find(x=>x.id===id);const nf=c.newFrom||'2026-11-16';return(i&&i.created_at&&String(i.created_at).slice(0,10)>=nf)?(parseFloat(c.franchiseNew)||60):(parseFloat(c.franchiseDef)||0);}
+/* Referral fee for one instructor: franchise = £0; else the fee set on their profile (refFeeBy), else the default (Auto-assign settings, £25). */
+function _refFeeDefault(){try{const v=parseFloat(window.DSQAA&&DSQAA._cfg&&DSQAA._cfg().refFee);if(!isNaN(v))return v;}catch(e){}return 25;}
+function _refFeeOf(id){
+  const i=(typeof allInstrs!=='undefined'?allInstrs:[]).find(x=>String(x.id)===String(id));
+  if(i&&String(i.instructor_model||'').toLowerCase()==='franchise')return 0;
+  const v=parseFloat(((_frCfgCache||{}).refFeeBy||{})[id]);return isNaN(v)?_refFeeDefault():v;
+}
+async function _refFeePrefill(inputId,instrId){
+  const el=document.getElementById(inputId);if(!el)return;
+  if(!instrId){el.value=0;return;}
+  try{await _frCfg(true);}catch(e){}
+  el.value=_refFeeOf(instrId);
+}
 async function _frFeeFill(instr){
   const w=document.getElementById('edit-frfee-wrap'),inp=document.getElementById('edit-frfee'),sel=document.getElementById('edit-model');
-  const show=()=>{w.style.display=sel.value==='franchise'?'':'none';};sel.onchange=show;show();
+  const rw=document.getElementById('edit-reffee-wrap'),ri=document.getElementById('edit-reffee');
+  const show=()=>{w.style.display=sel.value==='franchise'?'':'none';if(rw)rw.style.display=sel.value==='franchise'?'none':'';};sel.onchange=show;show();
+  if(ri){ri.value='';ri.placeholder='Default £'+_refFeeDefault();}
   inp.value='';const c=await _frCfg(true);const v=(c.franchiseBy||{})[instr.id];
   inp.value=v===undefined||v===null||v===''?'':v;inp.placeholder='Default £'+(_frFeeOf(instr.id)||0);
+  if(ri){const rv=(c.refFeeBy||{})[instr.id];ri.value=rv===undefined||rv===null||rv===''?'':rv;}
   let warn=document.getElementById('edit-frfee-warn');if(!warn){warn=document.createElement('div');warn.id='edit-frfee-warn';warn.style.cssText='font-size:.7rem;color:#f87171;margin-top:4px;font-weight:600';inp.parentNode.appendChild(warn);}
   warn.textContent=c._missing?'⚠️ Can\'t save yet: run the database update 20261110_growth_tools_core.sql once in Supabase → SQL Editor.':'';
 }
 async function _frFeeSave(id){
-  const inp=document.getElementById('edit-frfee');if(!inp||document.getElementById('edit-model').value!=='franchise')return;
+  const inp=document.getElementById('edit-frfee');if(!inp)return;
+  const isFr=document.getElementById('edit-model').value==='franchise';
+  const ri=document.getElementById('edit-reffee'),rraw=ri&&!isFr?ri.value.trim():null;
+  if(!isFr&&rraw===null)return;
   const raw=inp.value.trim();
   try{
     const r=await sb.from('growth_settings').select('value').eq('key','config').maybeSingle();   // always merge into the latest settings
     const cfg=Object.assign({franchiseDef:50,franchiseBy:{}},(r.data&&r.data.value)||{});cfg.franchiseBy=Object.assign({},cfg.franchiseBy||{});
-    if(raw==='')delete cfg.franchiseBy[id];else cfg.franchiseBy[id]=Math.max(0,parseFloat(raw)||0);
+    if(isFr){if(raw==='')delete cfg.franchiseBy[id];else cfg.franchiseBy[id]=Math.max(0,parseFloat(raw)||0);}
+    else{cfg.refFeeBy=Object.assign({},cfg.refFeeBy||{});if(rraw==='')delete cfg.refFeeBy[id];else cfg.refFeeBy[id]=Math.max(0,parseFloat(rraw)||0);}
     const u=await sb.from('growth_settings').upsert({key:'config',value:cfg,updated_at:new Date().toISOString()},{onConflict:'key'});
     if(u.error)throw u.error;
-    _frCfgCache=cfg;try{if(window.DSQG&&DSQG.G&&DSQG.G.cfg)DSQG.G.cfg.franchiseBy=cfg.franchiseBy;}catch(e){}
+    _frCfgCache=Object.assign({},_frCfgCache||{},cfg);try{if(window.DSQG&&DSQG.G&&DSQG.G.cfg)DSQG.G.cfg.franchiseBy=cfg.franchiseBy;}catch(e){}
   }catch(e){
     const m=String((e&&e.message)||e);
-    if(/growth_settings|PGRST205|schema cache|does not exist/i.test(m))showToast('⚠️ Franchise fee NOT saved — your database is missing the settings table. Run the database update 20261110_growth_tools_core.sql once in Supabase → SQL Editor, then save again.','error',12000);
-    else showToast('Franchise fee not saved: '+m,'warn',8000);
+    if(/growth_settings|PGRST205|schema cache|does not exist/i.test(m))showToast('⚠️ Fee NOT saved — your database is missing the settings table. Run the database update 20261110_growth_tools_core.sql once in Supabase → SQL Editor, then save again.','error',12000);
+    else showToast('Fee not saved: '+m,'warn',8000);
   }
 }
 async function saveEdit(){
@@ -9610,6 +9633,7 @@ function openAssignModal(instrId,instrName,instrPhone){
   const _instrObj=allInstrs.find(i=>i.id===instrId);
   document.getElementById('assign-instr-phone').value=_instrObj?.phone||instrPhone||'';
   document.getElementById('assign-instr-cartype').value=_instrObj?.car_type||'Manual';
+  _refFeePrefill('assign-referral-amount',instrId);
   // Always read live form fields so edits made after Find are captured
   const _live={
     name:(document.getElementById('fc-name')?.value||'').trim()||(fcStudentData?.name||''),

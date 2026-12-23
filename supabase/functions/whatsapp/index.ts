@@ -667,7 +667,10 @@ async function assign(sb: any, cfg: any, b: any, c: any, agreed = false, via = "
     claimedWl = true;
   }
   if (!resumed) {
-    const amount0 = c.model === "referral" ? (parseFloat(cfg.refFee) || 0) : 0;
+    let feeBy: any = {};   // per-instructor referral fee set on their profile (admin › Edit instructor)
+    try { const { data: gc } = await sb.from("growth_settings").select("value").eq("key", "config").maybeSingle(); feeBy = (gc && gc.value && gc.value.refFeeBy) || {}; } catch (_) { /* default fee */ }
+    const ownFee = parseFloat(feeBy[c.id]);
+    const amount0 = c.model === "franchise" ? 0 : (!isNaN(ownFee) ? ownFee : (parseFloat(cfg.refFee) || 0));   // franchise never pays a referral fee
     const { data: ref0, error: rerr } = await sb.from("referrals").insert([{ instructor_id: c.id, student_name: b.name, student_phone: b.phone || null, amount: amount0, is_paid: false, paid_at: null, is_cancelled: false, is_credit: false, credit_fulfilled: false, notes: ["Auto-assigned (website booking)", b.postcode ? "Postcode: " + b.postcode : "", pickup ? "Address: " + pickup : "", b.avail ? "Availability: " + b.avail : "", b.ref ? "Ref: " + b.ref : ""].filter(Boolean).join("\n"), admin_notes: `${today()} · 🤖 Auto-assigned to ${c.name} (${c.dist} miles)${via ? " — " + via : direct ? " — details sent straight away, no Accept needed" : ""}`, created_at: now }]).select().single();
     if (rerr || !ref0) { if (claimedWl) { try { await sb.from("waiting_list").update({ status: "waiting", assigned_instructor_id: null }).eq("id", b.id).eq("status", "assigned"); } catch (_) { /* attention below says assign by hand */ } } throw new Error("referral not saved: " + (rerr ? rerr.message : "no row returned")); }
     ref = ref0;
