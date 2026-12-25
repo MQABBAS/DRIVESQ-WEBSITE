@@ -40,7 +40,7 @@ AUDIENCES = [
             ("Can I train as a PDI while still driving my taxi?", "Yes. Many taxi drivers reduce their shifts gradually while completing ADI Part 2 and Part 3, using taxi income to bridge the gap until their instructor income builds up."),
             ("Does my taxi badge count toward becoming an ADI?", "Your taxi or private hire licence doesn't replace any part of the ADI qualification, but the DBS check, driving experience and customer-facing skills you already have make the process smoother."),
             ("Will my knowledge of Manchester roads actually help?", "Significantly. Much of ADI Part 3 and ongoing teaching is about route planning and hazard commentary — skills taxi drivers already use every single shift."),
-            ("How much more could I earn as an instructor than driving a taxi?", "It depends on hours and reputation, but instructors set their own rate per hour rather than splitting fares with a platform, and keep 100% of what they charge at DriveSQ with no franchise fee."),
+            ("How much more could I earn as an instructor than driving a taxi?", "It depends on hours and reputation, but instructors set their own rate per hour rather than splitting fares with a platform, and keep the lesson money they take, paying DriveSQ one simple franchise fee (from £60 a week for new instructors)."),
         ],
         'cta_wa_text': "Hi! I'm a taxi driver interested in training as a DriveSQ driving instructor",
     },
@@ -397,7 +397,7 @@ AUDIENCES = [
         'quote': "Fifteen years as a joiner wrecked my knees. I already knew how to run a diary and get referrals — instructing let me keep being self-employed without lifting anything heavier than a clipboard.",
         'quote_name': 'Former tradesperson, now DriveSQ ADI',
         'faqs': [
-            ("Is instructing genuinely self-employed, like my trade?", "Yes, DriveSQ instructors work independently and manage their own diary and areas, much like running any other self-employed trade — without franchise fees taking a cut."),
+            ("Is instructing genuinely self-employed, like my trade?", "Yes, DriveSQ instructors work independently and manage their own diary and areas, much like running any other self-employed trade, with one simple weekly franchise fee and no packages."),
             ("How does the earning model compare to a trade?", "You charge per lesson hour rather than per job, with far lower overheads than most trades — no materials, van running costs are minimal by comparison, and no chasing invoices."),
             ("Can I train around existing trade work?", "Yes, many tradespeople complete ADI training around ongoing jobs, transitioning once qualified and building a pupil base."),
             ("Is there real demand for instructors in Manchester right now?", "Yes, DriveSQ currently has more pupil enquiries than instructor capacity across Greater Manchester, particularly in Stockport, Sale and South Manchester."),
@@ -649,7 +649,7 @@ AUDIENCES = [
         'audience': 'PDIs Ready to Qualify as ADI',
         'badge': 'For Trainee PDIs',
         'h1': 'PDI to ADI: Finish Your Qualification with DriveSQ',
-        'meta_desc': "Already a PDI working toward your green badge? DriveSQ offers structured mentoring, guaranteed pupil supply and support through Part 3 and the Standards Check. Join us in Manchester.",
+        'meta_desc': "Already a PDI working toward your green badge? DriveSQ offers structured mentoring, pupils from our enquiries and support through Part 3 and the Standards Check. Join us in Manchester.",
         'hero_sub': "You've already passed Parts 1 and 2. The final stretch — building real teaching experience toward Part 3 — is where the right school makes all the difference.",
         'intro': "Reaching PDI status means you've already cleared the hardest theoretical and practical hurdles of ADI qualification. What matters most now is the quality of your supervised teaching practice: a steady flow of real pupils, honest feedback, and a school that invests in getting you to your green badge rather than just using you as cheap trainee labour under a pink badge.",
         'pain_points': [
@@ -668,7 +668,7 @@ AUDIENCES = [
         'quote_name': 'Former franchise PDI, now DriveSQ ADI',
         'faqs': [
             ("Can I switch to DriveSQ as a PDI mid-training?", "Yes, PDIs regularly switch schools during their trainee period — DriveSQ can pick up your mentoring and pupil supply immediately."),
-            ("Does DriveSQ charge franchise fees for PDIs?", "No, DriveSQ operates without franchise fees, so more of what you earn as a trainee instructor stays with you."),
+            ("Does DriveSQ charge a franchise fee for PDIs?", "DriveSQ has one simple franchise, from £60 a week for new instructors, with no packages and no notice period to leave. Message us to agree your fee in writing."),
             ("Will I get enough pupils to build real Part 3 experience?", "DriveSQ currently has more pupil enquiries across Greater Manchester than instructor capacity, so PDIs are matched with a genuine, steady pupil base."),
             ("What kind of mentoring support is available?", "DriveSQ provides structured guidance and feedback as you build toward your Standards Check, from instructors who've been through the same process."),
         ],
@@ -679,7 +679,7 @@ AUDIENCES = [
         'audience': 'Qualified ADIs Leaving a Franchise',
         'badge': 'For Qualified ADIs',
         'h1': 'Switch from a Franchise to an Independent School',
-        'meta_desc': "Tired of franchise fees eating into your income? See why qualified ADIs across Manchester are switching to DriveSQ's independent, no-franchise-fee model.",
+        'meta_desc': "Tired of franchise fees eating into your income? See why qualified ADIs across Manchester are switching to DriveSQ: one simple franchise from £60 a week, no packages, no notice period.",
         'hero_sub': "You already have your green badge. The only question is whether your current school is actually working for you — or just taking a cut.",
         'intro': "Many qualified ADIs stay with the franchise school they originally trained under out of habit rather than genuine benefit, watching a weekly fee disappear regardless of how many lessons they teach. Switching to an independent school like DriveSQ means keeping what you earn, working with a smaller, more collaborative team, and still getting consistent pupil enquiries — without the overhead.",
         'pain_points': [
@@ -694,10 +694,10 @@ AUDIENCES = [
             "A track record you can point to — pass rates, reviews, referrals",
             "Clear reasons for wanting more control over your working model",
         ],
-        'quote': "I was paying nearly £200 a week in franchise fees before I'd taught a single lesson. DriveSQ has no franchise fee, a genuinely supportive team, and I still get a steady stream of new pupils.",
-        'quote_name': 'Former franchise ADI, now with DriveSQ',
+        'quote': '',
+        'quote_name': '',
         'faqs': [
-            ("What does DriveSQ charge instructors compared to a franchise?", "DriveSQ operates with no franchise fees — instructors keep what they earn rather than paying a fixed weekly or monthly charge regardless of lesson volume."),
+            ("What does DriveSQ charge instructors?", "One simple franchise from £60 a week for new instructors. There are no packages or tiers, and you can leave at any time with no notice period."),
             ("Will I still get a steady flow of new pupils?", "Yes, DriveSQ currently has more pupil enquiries across Greater Manchester than instructor capacity, and pupils are matched to instructors by area."),
             ("Can I bring my existing pupils with me when I switch?", "In most cases yes, subject to your current school's contract terms — this is worth checking before giving notice."),
             ("How much notice do I need to give my current franchise?", "This depends entirely on your existing contract — check your notice period and any restrictive terms before switching, and DriveSQ is happy to talk through timing."),
@@ -862,7 +862,7 @@ footer a{color:#444;transition:color var(--trans)}footer a:hover{color:#fff}.f-l
 
 NAV = f'''<nav class="navbar navbar-expand-lg sticky-top"><div class="container nav-inner d-flex align-items-center justify-content-between"><a href="index.html" class="d-flex align-items-center gap-2 text-decoration-none"><img src="{LOGO}" alt="DriveSQ Logo" class="nlogo"><div><div class="nbrand">DRIVE<span class="r">SQ</span></div><div class="ntag">Careers</div></div></a><button class="navbar-toggler border-0 text-white" type="button" data-bs-toggle="collapse" data-bs-target="#navC"><i class="bi bi-list fs-4"></i></button><div class="collapse navbar-collapse justify-content-end" id="navC"><ul class="navbar-nav align-items-lg-center gap-lg-1 mt-3 mt-lg-0"><li class="nav-item"><a class="nav-link" href="index.html">Home</a></li><li class="nav-item"><a class="nav-link" href="index.html#join">Join DriveSQ</a></li><li class="nav-item"><a class="nav-link" href="become-driving-instructor-manchester.html">Become an ADI</a></li><li class="nav-item"><a class="nav-link" href="about.html">About</a></li><li class="nav-item"><a class="nav-link" href="contact.html">Contact</a></li><li class="nav-item ms-lg-2"><a href="{WA}" target="_blank" rel="nofollow noopener" class="btn-nav-wa"><i class="bi bi-whatsapp"></i> WhatsApp</a></li></ul></div></div></nav>'''
 
-FOOTER = f'''<footer><div class="container"><div class="row g-4"><div class="col-md-4"><div class="f-logo">Drive<span>SQ</span></div><p class="mt-2" style="font-size:.79rem;color:#333;max-width:265px;line-height:1.65">Manchester&rsquo;s #1 DVSA-approved driving school. No franchise fees for instructors. Growing across Greater Manchester.</p><div class="d-flex gap-2 mt-3"><a href="{WA}" target="_blank" rel="nofollow noopener" class="soc" style="color:#25D366;border-color:#1a2a1a"><i class="bi bi-whatsapp"></i></a><a href="https://www.instagram.com/drive_sq_academy/" target="_blank" rel="nofollow noopener" class="soc"><i class="bi bi-instagram"></i></a><a href="https://www.facebook.com/profile.php?id=100092258175464" target="_blank" rel="nofollow noopener" class="soc"><i class="bi bi-facebook"></i></a></div></div><div class="col-md-4"><div class="f-head">Careers</div><ul class="f-list"><li><a href="become-driving-instructor-manchester.html">Become a Driving Instructor</a></li><li><a href="index.html#join">Instructor Application Form</a></li><li><a href="about.html">About DriveSQ</a></li><li><a href="contact.html">Contact Us</a></li></ul></div><div class="col-md-4"><div class="f-head">Contact</div><ul class="f-list"><li><a href="{WA}" target="_blank" style="color:#25D366;font-weight:700"><i class="bi bi-whatsapp me-1"></i>WhatsApp &mdash; 07352 932003</a></li><li><a href="tel:+447352932003"><i class="bi bi-telephone me-1" style="color:var(--red)"></i>07352 932003</a></li><li style="font-size:.8rem"><i class="bi bi-geo-alt me-1" style="color:var(--red)"></i>Manchester, Greater Manchester</li></ul></div></div><div class="f-div d-flex flex-wrap justify-content-between align-items-center gap-2"><span style="font-size:.7rem">&copy; <span id="yr"></span> DriveSQ Driving School &middot; Manchester &middot; DVSA Approved</span></div></div></footer>
+FOOTER = f'''<footer><div class="container"><div class="row g-4"><div class="col-md-4"><div class="f-logo">Drive<span>SQ</span></div><p class="mt-2" style="font-size:.79rem;color:#333;max-width:265px;line-height:1.65">Manchester&rsquo;s #1 DVSA-approved driving school. One simple franchise for instructors. Growing across Greater Manchester.</p><div class="d-flex gap-2 mt-3"><a href="{WA}" target="_blank" rel="nofollow noopener" class="soc" style="color:#25D366;border-color:#1a2a1a"><i class="bi bi-whatsapp"></i></a><a href="https://www.instagram.com/drive_sq_academy/" target="_blank" rel="nofollow noopener" class="soc"><i class="bi bi-instagram"></i></a><a href="https://www.facebook.com/profile.php?id=100092258175464" target="_blank" rel="nofollow noopener" class="soc"><i class="bi bi-facebook"></i></a></div></div><div class="col-md-4"><div class="f-head">Careers</div><ul class="f-list"><li><a href="become-driving-instructor-manchester.html">Become a Driving Instructor</a></li><li><a href="index.html#join">Instructor Application Form</a></li><li><a href="about.html">About DriveSQ</a></li><li><a href="contact.html">Contact Us</a></li></ul></div><div class="col-md-4"><div class="f-head">Contact</div><ul class="f-list"><li><a href="{WA}" target="_blank" style="color:#25D366;font-weight:700"><i class="bi bi-whatsapp me-1"></i>WhatsApp &mdash; 07352 932003</a></li><li><a href="tel:+447352932003"><i class="bi bi-telephone me-1" style="color:var(--red)"></i>07352 932003</a></li><li style="font-size:.8rem"><i class="bi bi-geo-alt me-1" style="color:var(--red)"></i>Manchester, Greater Manchester</li></ul></div></div><div class="f-div d-flex flex-wrap justify-content-between align-items-center gap-2"><span style="font-size:.7rem">&copy; <span id="yr"></span> DriveSQ Driving School &middot; Manchester &middot; DVSA Approved</span></div></div></footer>
 <div class="mob-cta"><div class="container"><div class="row g-2"><div class="col-5"><a href="{{wa_link}}" target="_blank" rel="nofollow noopener" class="btn btn-wa w-100 py-2" style="font-size:.86rem;justify-content:center;background:#25D366;color:#fff;border:none;border-radius:8px;display:flex;align-items:center;gap:6px"><i class="bi bi-whatsapp"></i>Apply</a></div><div class="col-4"><a href="index.html#join" class="btn w-100 py-2" style="font-size:.86rem;justify-content:center;background:var(--red);color:#fff;border:none;border-radius:8px;display:flex;align-items:center;gap:6px"><i class="bi bi-file-earmark-text"></i>Form</a></div><div class="col-3"><a href="tel:+447352932003" class="d-flex justify-content-center w-100 h-100 rounded-2" style="border:1.5px solid #333;color:#ccc;font-size:.86rem;text-decoration:none;align-items:center"><i class="bi bi-telephone"></i></a></div></div></div></div>'''
 
 SCRIPT = '''<script defer src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
@@ -939,7 +939,7 @@ def build_join_page(data, all_slugs):
 <div class="badge-pill"><i class="bi bi-briefcase-fill"></i> {data['badge']}</div>
 <h1>{data['h1']}</h1>
 <p class="sub">{data['hero_sub']}</p>
-<div class="d-flex flex-wrap"><span class="hp"><span class="dot"></span>No Franchise Fees</span><span class="hp"><span class="dot"></span>ADI &amp; PDI Welcome</span><span class="hp"><span class="dot"></span>Choose Your Own Hours</span><span class="hp"><span class="dot"></span>Manchester-Wide Pupils</span></div>
+<div class="d-flex flex-wrap"><span class="hp"><span class="dot"></span>One Simple Franchise</span><span class="hp"><span class="dot"></span>ADI &amp; PDI Welcome</span><span class="hp"><span class="dot"></span>Choose Your Own Hours</span><span class="hp"><span class="dot"></span>Manchester-Wide Pupils</span></div>
 <div class="d-flex flex-wrap gap-2 mt-3">
 <a href="{wa_link}" target="_blank" rel="nofollow noopener" class="btn-wa-lg"><i class="bi bi-whatsapp"></i> WhatsApp to Apply</a>
 <a href="index.html#join" class="btn-red-lg"><i class="bi bi-file-earmark-text"></i> Full Application Form</a>
@@ -950,7 +950,7 @@ def build_join_page(data, all_slugs):
 <section class="stats-bar">
 <div class="container">
 <div class="d-flex justify-content-around flex-wrap">
-<div class="stat"><div class="stat-num">0</div><div class="stat-lbl">Franchise Fees</div></div><div class="stat-sep d-none d-md-block"></div><div class="stat"><div class="stat-num">&pound;35</div><div class="stat-lbl">Pupil Rate / Hour</div></div><div class="stat-sep d-none d-md-block"></div><div class="stat"><div class="stat-num">5.0<span class="tg">&#9733;</span></div><div class="stat-lbl">Google Rating</div></div><div class="stat-sep d-none d-md-block"></div><div class="stat"><div class="stat-num">Free</div><div class="stat-lbl">Portal &amp; App</div></div>
+<div class="stat"><div class="stat-num">&pound;60</div><div class="stat-lbl">Franchise / Week, From</div></div><div class="stat-sep d-none d-md-block"></div><div class="stat"><div class="stat-num">&pound;35</div><div class="stat-lbl">Pupil Rate / Hour</div></div><div class="stat-sep d-none d-md-block"></div><div class="stat"><div class="stat-num">5.0<span class="tg">&#9733;</span></div><div class="stat-lbl">Google Rating</div></div><div class="stat-sep d-none d-md-block"></div><div class="stat"><div class="stat-num">Free</div><div class="stat-lbl">Portal &amp; App</div></div>
 </div>
 </div>
 </section>
@@ -968,7 +968,7 @@ def build_join_page(data, all_slugs):
 <h3>Skills You Already Have</h3>
 <ul>{skills_html}</ul>
 
-<div class="quote-box"><p>&ldquo;{data['quote']}&rdquo;</p><cite>&mdash; {data['quote_name']}</cite></div>
+{f"<div class='quote-box'><p>&ldquo;{data['quote']}&rdquo;</p><cite>&mdash; {data['quote_name']}</cite></div>" if data['quote'] else ''}
 
 <h3>The Path to Qualifying</h3>
 <p>Becoming a fully qualified ADI means passing three DVSA stages: theory &amp; hazard perception, an enhanced practical driving test, and an instructional ability assessment. Many candidates work as a trainee PDI (pink badge) under supervision while completing the final stage, earning as they train. Read our <a href="become-driving-instructor-manchester.html">full guide to becoming a driving instructor in Manchester</a> for the complete breakdown of costs, timelines and requirements.</p>
@@ -976,8 +976,8 @@ def build_join_page(data, all_slugs):
 
 <div class="col-lg-4">
 <div class="hl-box mb-4"><h4><i class="bi bi-building-check me-1 tgr"></i>Why Instructors Choose DriveSQ</h4>
-<ul><li>No franchise fees — keep what you earn</li>
-<li>Guaranteed pupil supply, matched by area</li>
+<ul><li>One simple franchise from £60 a week, no packages</li>
+<li>Pupils from DriveSQ's enquiries, matched by area</li>
 <li>Choose your own hours &amp; areas</li>
 <li>Free instructor portal &amp; student app</li>
 <li>Supportive, friendly management team</li></ul></div>
@@ -1018,7 +1018,7 @@ def build_join_page(data, all_slugs):
 <div class="mt-3">{related_html}<a href="become-driving-instructor-manchester.html" class="rel-link" style="border-color:var(--red);color:var(--red)">Full ADI Career Guide</a></div>
 </div></section>
 
-<section class="cta-band reveal"><div class="container"><h2>Ready to Become a Driving Instructor?</h2><p>DriveSQ is actively hiring ADIs and PDIs across Greater Manchester. No franchise fees, guaranteed pupil supply, and a team that supports you from application to your first lesson.</p><div class="d-flex flex-wrap justify-content-center gap-2"><a href="{wa_link}" target="_blank" rel="nofollow noopener" class="btn-w" style="background:#fff;color:var(--red);padding:13px 30px;border-radius:999px;font-weight:700;display:inline-block;margin:5px;font-size:.95rem"><i class="bi bi-whatsapp me-2"></i>WhatsApp to Apply</a><a href="index.html#join" class="btn-w" style="background:#fff;color:var(--red);padding:13px 30px;border-radius:999px;font-weight:700;display:inline-block;margin:5px;font-size:.95rem"><i class="bi bi-file-earmark-text me-2"></i>Application Form</a></div></div></section>
+<section class="cta-band reveal"><div class="container"><h2>Ready to Become a Driving Instructor?</h2><p>DriveSQ is actively hiring ADIs and PDIs across Greater Manchester. One simple franchise from £60 a week, pupils from our enquiries, and a team that supports you from application to your first lesson.</p><div class="d-flex flex-wrap justify-content-center gap-2"><a href="{wa_link}" target="_blank" rel="nofollow noopener" class="btn-w" style="background:#fff;color:var(--red);padding:13px 30px;border-radius:999px;font-weight:700;display:inline-block;margin:5px;font-size:.95rem"><i class="bi bi-whatsapp me-2"></i>WhatsApp to Apply</a><a href="index.html#join" class="btn-w" style="background:#fff;color:var(--red);padding:13px 30px;border-radius:999px;font-weight:700;display:inline-block;margin:5px;font-size:.95rem"><i class="bi bi-file-earmark-text me-2"></i>Application Form</a></div></div></section>
 
 {FOOTER.replace('{wa_link}', wa_link)}
 {SCRIPT}'''

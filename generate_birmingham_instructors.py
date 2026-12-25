@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Birmingham phase 5: recruiting driving instructors.
 
-Offer details come from DriveSQ's published instructor-package-terms.html. Qualification facts and fees match
+Offer details come from DriveSQ's published franchise terms (instructor-package-terms.html, version 2). Qualification facts and fees match
 DriveSQ's ADI Part 3 pages (GOV.UK figures). Demand figures come from DVSA (_data/dvsa_centres_brum.json).
 """
 from urllib.parse import quote
@@ -21,8 +21,10 @@ MAXWAIT = max(S[k]["med"] for k in BC)
 ADI_IMG = ('<figure class="reveal" style="margin:0 0 1rem"><img src="ADI.webp" width="1360" height="912" loading="lazy" decoding="async" style="width:100%;max-width:640px;height:auto;border-radius:16px" '
            'alt="A new driving instructor holding a sign reading I\'ve just passed my ADI part 3 with DriveSQ, beside his DriveSQ trainer"><figcaption class="sol-note mt-2">A DriveSQ trainee on the day he passed ADI Part 3 (Greater Manchester).</figcaption></figure>')
 
-PKG = [("Normal", "£40–£50", "None", "Leads when we have them"), ("Silver", "£60", "3 (we aim for 5)", "Fee drops to £40 if we fall short"),
-       ("Gold", "£80", "5", "Fee drops on a sliding scale, never below £40"), ("Platinum", "£100", "7, plus priority for new students", "Fee drops on a sliding scale, never below £40")]
+# One franchise, no packages, no guaranteed students (franchise terms, version 2).
+OFFER = [("Weekly fee", "From £60 a week for new instructors"), ("Packages", "None: one franchise for everyone"),
+         ("New students", "Shared from DriveSQ's enquiries by area, when we have them. No set number is guaranteed."),
+         ("Leaving", "Any time, no notice period. The fee stops from the next full week."), ("Employment", "You stay self-employed")]
 FEES = [("ADI Part 1 (theory)", "£81"), ("ADI Part 2 (your driving)", "£111"), ("Trainee licence (optional)", "£140"), ("ADI Part 3 (your teaching)", "£111"), ("First ADI badge", "£300"), ("<b>Total at first attempts</b>", "<b>£743</b>")]
 
 IPORTAL = [("bi-calendar3", "Diary: week, day, month", "Every lesson in one diary, with hours done this week."), ("bi-speedometer", "Today and tomorrow", "Hours booked today, tomorrow and this week at a glance."),
@@ -37,14 +39,14 @@ AREAS_BY = {"North": ["sutton-coldfield", "erdington", "kingstanding", "perry-ba
 
 def apply_btns():
     return (f'<div class="dsqx-ctas mt-4"><a class="dsqx-btn dsqx-btn--red" href="{WA}" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i>Apply on WhatsApp</a>'
-            '<a class="dsqx-btn dsqx-btn--ghost" href="instructor-package-terms.html"><i class="bi bi-file-earmark-text"></i>Package terms</a>'
+            '<a class="dsqx-btn dsqx-btn--ghost" href="instructor-package-terms.html"><i class="bi bi-file-earmark-text"></i>Franchise terms</a>'
             '<a class="dsqx-btn dsqx-btn--ghost" href="driving-instructor-app-birmingham.html"><i class="bi bi-phone"></i>The Instructor Portal</a>'
             f'<a class="dsqx-btn dsqx-btn--ghost" href="{APPSTORE}" target="_blank" rel="noopener"><i class="bi bi-apple"></i>DriveSQ Portal on the App Store</a></div>')
 
 
 def pkg_table():
-    return table(["Package", "Weekly fee", "Students guaranteed each week", "If we don't deliver"], [(f"<b>{a}</b>", b, c, d) for a, b, c, d in PKG],
-                 'From our published <a href="instructor-package-terms.html">instructor package terms</a>. You stay self-employed. Cancel any time with no notice period; the fee stops from the next full week. Your written agreement applies if it differs.')
+    return table(["", "The DriveSQ franchise"], [(f"<b>{a}</b>", b) for a, b in OFFER],
+                 'From our published <a href="instructor-package-terms.html">franchise terms</a>. Your written agreement applies if it differs.')
 
 
 def demand_table():
@@ -69,12 +71,12 @@ def J(f, crumb, title, desc, kw, hb, secs, faqs, src, label):
 
 def jobs():
     f = "driving-instructor-jobs-birmingham.html"
-    secs = [kpis([(f"{TESTS:,}", f"car tests in Birmingham, {Y}"), (fmt(MAXWAIT, " wks"), f"longest median wait ({WMO})"), ("From £40", "a week, self-employed"), ("Up to 7", "guaranteed students a week")]),
+    secs = [kpis([(f"{TESTS:,}", f"car tests in Birmingham, {Y}"), (fmt(MAXWAIT, " wks"), f"longest median wait ({WMO})"), ("From £60", "a week, self-employed"), ("0", "weeks' notice to leave")]),
             sec("hiring", "We're hiring", "Driving instructor jobs in Birmingham",
                 "DriveSQ already has instructors working in Birmingham and is recruiting more across the city: qualified ADIs (green badge), manual or automatic, and trainee instructors (PDIs, pink badge).",
                 ADI_IMG + cards([("bi-person-badge", "ADIs", "Manual or automatic, full-time or part-time."), ("bi-mortarboard", "PDIs", "Trainee licence holders working towards Part 3."),
                                  ("bi-car-front", "Your own car", "A dual-controlled car suitable for lessons."), ("bi-phone", "Happy with an app", "You run your diary and pupils in the Instructor Portal.")]) + apply_btns()),
-            sec("packages", "Pay", "What it costs you, and what you get", "Choose a weekly package. The higher packages guarantee new students every week, and your fee goes down if we don't deliver.", pkg_table(), alt=True),
+            sec("packages", "Pay", "What it costs you, and what you get", "One simple franchise. No packages and no small print about student numbers.", pkg_table(), alt=True),
             sec("portal", "Your tools", "The Instructor Portal", "Your diary, pupils, referrals, progress records and messages in one app. Real screens below (pupil names blurred).",
                 cards(IPORTAL[:4]) + shots(["instructor-dashboard", "instructor-diary", "instructor-test-routes", "instructor-theme"])),
             sec("pupils", "Your pupils get more", "Every pupil gets the Student Portal", f"Your pupils book, track and revise in the DriveSQ Student Portal ({PORTAL_NFEAT} features), so you spend lessons teaching, not chasing.",
@@ -82,15 +84,15 @@ def jobs():
             sec("demand", "Demand", "Why Birmingham needs instructors", "", demand_table()),
             sec("areas", "Where", "Areas we're recruiting for", "All of Birmingham. We match learners to the nearest instructor by postcode.", areas_html(), alt=True)]
     faqs = [("Is DriveSQ hiring driving instructors in Birmingham?", "Yes. We have instructors in Birmingham and are recruiting more: qualified ADIs, manual or automatic, and trainee instructors (PDIs)."),
-            ("How much does it cost to join?", "A weekly package from £40. Silver (£60), Gold (£80) and Platinum (£100) guarantee 3, 5 or 7 new students a week, and the fee drops if we don't deliver, never below £40."),
+            ("How much does it cost to join?", "One franchise, from £60 a week for new instructors. There are no packages. We share new students from DriveSQ's enquiries by area, but we don't guarantee a set number."),
             ("Can I leave?", "Yes, any time, with no notice period. Your fee stops from the next full week."),
             ("Am I employed by DriveSQ?", "No. You're self-employed, responsible for your own tax, insurance and ADI registration."),
             ("How do I get pupils?", "Learners who contact DriveSQ are matched to the nearest suitable instructor by postcode and appear as referrals in your Instructor Portal."),
             ("How do I apply?", "Message us on WhatsApp on 07352 932003 with your badge type, car (manual or automatic) and the areas you cover.")]
     return J(f, "Driving instructor jobs", "Driving Instructor Jobs Birmingham | DriveSQ Hiring",
-             f"Driving instructor jobs in Birmingham: ADIs and PDIs, manual or automatic. From £40 a week with up to 7 guaranteed students and the DriveSQ Instructor Portal.",
+             f"Driving instructor jobs in Birmingham: ADIs and PDIs, manual or automatic. One franchise from £60 a week, no notice period, and the DriveSQ Instructor Portal.",
              "driving instructor jobs birmingham, driving instructor vacancies birmingham, adi jobs birmingham, self employed driving instructor birmingham, driving school hiring birmingham",
-             hero("Birmingham · we're hiring", "Driving instructor", "jobs.", "ADIs and PDIs across Birmingham", [("bi-person-badge", "ADI & PDI"), ("bi-cash-coin", "From £40/wk"), ("bi-phone", "Instructor app")], (WA, "bi-whatsapp", "Apply on WhatsApp")),
+             hero("Birmingham · we're hiring", "Driving instructor", "jobs.", "ADIs and PDIs across Birmingham", [("bi-person-badge", "ADI & PDI"), ("bi-cash-coin", "From £60/wk"), ("bi-phone", "Instructor app")], (WA, "bi-whatsapp", "Apply on WhatsApp")),
              secs, faqs, ["data", "waits", "adi_become"], "Driving instructor jobs")
 
 
@@ -108,7 +110,7 @@ def become():
             sec("help", "With DriveSQ", "How DriveSQ helps", "", ADI_IMG + cards([("bi-easel", "Part 3 training", 'DriveSQ trains instructors for Part 3: <a href="adi-part-3-training-manchester.html">see the training</a>.'),
                                                                                ("bi-people", "Pupils when you qualify", "Learners matched to you by postcode, through the Instructor Portal."),
                                                                                ("bi-phone", "The tools from day one", f"Diary, pupils and {PORT.NTOP}-topic progress records in the Instructor Portal."),
-                                                                               ("bi-shield-check", "No long tie-in", "Packages can be cancelled any time.")]) + apply_btns()),
+                                                                               ("bi-shield-check", "No long tie-in", "Leave any time, with no notice period.")]) + apply_btns()),
             sec("demand", "Demand", "Birmingham learners waiting for tests", "", demand_table(), alt=True)]
     faqs = [("How long does it take to become a driving instructor?", "Often 6 to 12 months, depending on how quickly you pass the three tests. You have two years from passing Part 1 to qualify."),
             ("How much does it cost?", "The DVSA fees come to £743 if you pass every stage first time and take a trainee licence. Training and your car are extra."),
@@ -122,23 +124,20 @@ def become():
 
 def franchise():
     f = "driving-instructor-franchise-birmingham.html"
-    slide = table(["Students we deliver in a week", "Platinum fee", "Gold fee"], [("7 or more", "£100", "£80"), ("6", "£90", "£80"), ("5", "£80", "£80"), ("4", "£70", "£70"), ("3", "£65", "£60"), ("2", "£55", "£55"), ("1", "£45", "£45"), ("0", "£40", "£40")],
-                  "The sliding scale from our package terms, section 4. Silver drops to £40 if fewer than 3 students arrive. Rounded to the nearest £5.")
-    ask = table(["Ask any franchise", "DriveSQ"], [("What's the weekly fee?", "£40 to £100, by package"), ("How many students do you guarantee?", "Up to 7 a week, in writing"),
-                                                   ("What if you don't deliver them?", "The fee drops that week, never below £40"), ("What's the notice period to leave?", "None: cancel any time"),
+    ask = table(["Ask any franchise", "DriveSQ"], [("What's the weekly fee?", "From £60 a week for new instructors"), ("Are there packages or tiers?", "No: one franchise"),
+                                                   ("Where do new students come from?", "DriveSQ's enquiries, shared by area"), ("What's the notice period to leave?", "None: leave any time"),
                                                    ("Do my pupils get an app?", f"Yes: the Student Portal, {PORTAL_NFEAT} features"), ("Do I get an app?", "Yes: the Instructor Portal")])
-    secs = [kpis([("£40–£100", "a week"), ("7", "students guaranteed (Platinum)"), ("0", "weeks' notice to leave"), ("£40", "lowest fee if we fall short")]),
-            sec("packages", "Packages", "DriveSQ franchise packages", "", pkg_table()),
-            sec("scale", "Fair by design", "If we don't send the students, you pay less", "", slide, alt=True),
+    secs = [kpis([("£60", "a week, from"), ("1", "franchise, no packages"), ("0", "weeks' notice to leave"), ("2", "apps: yours and your pupils'")]),
+            sec("packages", "The offer", "The DriveSQ franchise", "", pkg_table()),
             sec("ask", "Compare", "Six questions to ask any driving school franchise in Birmingham", "", ask + apply_btns()),
             sec("portal", "Tools", "Included: the Instructor Portal", "", cards(IPORTAL[:8]), alt=True)]
-    faqs = [("How much is a driving instructor franchise in Birmingham with DriveSQ?", "£40 to £100 a week. Silver, Gold and Platinum guarantee 3, 5 or 7 new students a week."),
-            ("Is there a contract or notice period?", "You can cancel any package at any time, with no notice period. The fee stops from the next full week."),
+    faqs = [("How much is a driving instructor franchise in Birmingham with DriveSQ?", "From £60 a week for new instructors. There is one franchise and no packages."),
+            ("Is there a contract or notice period?", "You can leave at any time, with no notice period. The fee stops from the next full week."),
             ("Can I switch from another franchise?", "Yes. Check your current agreement's notice period, then message us. See our guide to switching franchise.")]
     return J(f, "Driving instructor franchise", "Driving Instructor Franchise Birmingham | DriveSQ",
-             "A driving instructor franchise in Birmingham from £40 a week, with up to 7 guaranteed students, a lower fee if we fall short and no notice period to leave.",
+             "A driving instructor franchise in Birmingham from £60 a week: one simple franchise, no packages, no notice period to leave, and apps for you and your pupils.",
              "driving instructor franchise birmingham, driving school franchise, cheap driving instructor franchise, adi franchise birmingham, best driving instructor franchise",
-             hero("Birmingham · franchise", "A fairer", "franchise.", "guaranteed students or you pay less", [("bi-cash-coin", "From £40/wk"), ("bi-people", "Up to 7 students"), ("bi-door-open", "No notice")], ("#packages", "bi-table", "See packages")),
+             hero("Birmingham · franchise", "A simpler", "franchise.", "one franchise, no packages, no notice period", [("bi-cash-coin", "From £60/wk"), ("bi-phone", "Instructor app"), ("bi-door-open", "No notice")], ("#packages", "bi-table", "See the offer")),
              secs, faqs, ["adi_become"], "Driving instructor franchise")
 
 
@@ -174,7 +173,7 @@ def app():
                                                                                                          ("Mark them Test Ready", "Their readiness checklist completes"), ("Send a message", "A push notification")]) + shots(["student-progress-groups", "student-messages", "student-home"])),
             sec("join", "Join", "Use it as a DriveSQ instructor", "", apply_btns(), alt=True)]
     faqs = [("What is the DriveSQ Instructor Portal?", "DriveSQ's app for its instructors: diary, roster, referrals, pupils by distance, progress records, messages, payments and test-route notes."),
-            ("Can I use it without joining DriveSQ?", "No. It's for DriveSQ instructors and is included in your package."),
+            ("Can I use it without joining DriveSQ?", "No. It's for DriveSQ instructors and is included in your franchise."),
             ("Does it work on my phone?", "Yes: in the DriveSQ Portal app on iPhone (switch to the instructor side), or in any browser on Android or a laptop.")]
     return J(f, "The Instructor Portal", "Driving Instructor App Birmingham | DriveSQ Portal",
              f"The DriveSQ Instructor Portal: diary, roster, referrals, pupils by distance, {PORT.NTOP}-topic progress and messages, linked to each pupil's Student Portal.",
