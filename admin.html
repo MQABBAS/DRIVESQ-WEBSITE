@@ -1586,6 +1586,7 @@ body.day-mode .dsqd-note{color:#92400e}
       <button class="qa-btn" onclick="openToday()" style="border-color:rgba(245,158,11,.5);color:#f59e0b"><i class="bi bi-sun-fill me-1"></i>Today <span id="qaTodayBadge" style="display:none;color:#fff;border-radius:8px;padding:0 6px;font-size:.62rem;margin-left:3px"></span></button>
       <button class="qa-btn" style="border-color:#dc2626;background:rgba(220,38,38,.14);font-weight:800" onclick="switchTab('find');setActiveTab('find')"><i class="bi bi-geo-alt-fill me-1"></i>Find & Assign</button>
       <button class="qa-btn" onclick="switchTab('referrals');setActiveTab('referrals')" style="border-color:#dc2626;background:rgba(220,38,38,.14);font-weight:800;color:var(--gold)"><i class="bi bi-cash-coin me-1"></i>Referrals</button>
+      <button class="qa-btn" onclick="switchTab('enquiries');setActiveTab&&setActiveTab('enquiries')" style="border-color:rgba(74,222,128,.5);color:#4ade80;font-weight:800"><i class="bi bi-funnel-fill me-1"></i>Enquiries &amp; Bookings</button>
       <button class="qa-btn" onclick="adminNewCustomer()" style="background:#D10A11;border-color:#D10A11;color:#fff"><i class="bi bi-person-plus-fill me-1"></i>New Customer</button>
       <button class="qa-btn" onclick="switchTab('students');setActiveTab('students');setTimeout(()=>openCreateStudentModal(),300)"><i class="bi bi-person-plus-fill me-1"></i>Add Student</button>
       <button class="qa-btn" onclick="switchTab('add');setActiveTab('add')"><i class="bi bi-person-plus me-1"></i>Add Instructor</button>
@@ -2347,6 +2348,7 @@ body.day-mode .dsqd-note{color:#92400e}
       <button id="refPeriodAll" onclick="setRefPeriod('all')" style="padding:5px 14px;font-size:.75rem;font-family:'Oswald',sans-serif;font-weight:600;border:none;cursor:pointer;background:transparent;color:var(--txt3)">All time</button>
     </div>
     <label style="font-size:.74rem;color:var(--txt3);display:flex;align-items:center;gap:6px">Any month <input type="month" id="refPeriodPick" class="dsq-inp" onchange="setRefPeriod('pick',this.value)" style="width:auto;padding:4px 8px;font-size:.78rem"></label>
+    <label style="font-size:.74rem;color:var(--txt3);display:flex;align-items:center;gap:6px;flex-wrap:wrap">From <input type="date" id="refFrom" class="dsq-inp" style="width:auto;padding:4px 8px;font-size:.78rem"> to <input type="date" id="refTo" class="dsq-inp" style="width:auto;padding:4px 8px;font-size:.78rem"> <button type="button" class="btn-s" onclick="setRefRange(document.getElementById('refFrom').value,document.getElementById('refTo').value)" style="font-size:.72rem;padding:4px 10px">Show</button></label>
     <span id="refPeriodLabel" style="font-size:.74rem;color:var(--txt3)"></span>
     <!-- legacy IDs kept for renderReferrals compatibility -->
     <div style="display:none">
@@ -2354,6 +2356,9 @@ body.day-mode .dsqd-note{color:#92400e}
       <span id="refTotalCount"></span><span id="refInstrOwing"></span>
     </div>
   </div>
+
+  <!-- Students in the chosen dates: the same counts as Enquiries & Bookings -->
+  <div id="refPeriodSummary" class="mb-3"></div>
 
   <!-- Search + sort + model filter -->
   <div class="d-flex gap-2 mb-3 flex-wrap align-items-center">
@@ -3911,6 +3916,7 @@ alter table lessons add column if not exists instructor_pay_settled boolean defa
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script>/* if the chart library is blocked or fails to download, charts stay empty but the admin keeps working */if(typeof Chart==='undefined'){window.Chart=function(){this.destroy=function(){};this.update=function(){};};window.Chart.register=function(){};window.Chart.defaults={};}</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="/admin-numbers.js?v=20261226a"></script>
 <script src="/dsq-block.js?v=20261122"></script>
 <script src="/admin-packages.js?v=20261123"></script>
 <script src="/admin-fees.js?v=20261124"></script>
@@ -12067,8 +12073,8 @@ async function _fetchAllRows(table,orderCol,asc){
 }
 const _MONTHS_LONG=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const _monthLabel=ym=>{const m=/^(\d{4})-(\d{2})$/.exec(ym||'');return m?_MONTHS_LONG[+m[2]-1]+' '+m[1]:'All time';};
-let _refPeriod='week';  // 'week' | 'lastweek' | 'month' | 'last' | 'pick' | 'all'
-let _refPick='';
+let _refPeriod='week';  // 'week' | 'lastweek' | 'month' | 'last' | 'pick' | 'custom' | 'all'
+let _refPick='',_refFrom='',_refTo='';
 
 // Lightweight unpaid referral index — keyed by `instrId:studentNameLower`
 // Used to show "REFERRAL DUE" badge on student cards without loading full referrals
@@ -12112,8 +12118,18 @@ function setRefPeriod(p,v){
     if(btn){btn.style.background=k===p?'var(--purple)':'transparent';btn.style.color=k===p?'#fff':'var(--txt3)';}
   });
   const pk=document.getElementById('refPeriodPick');if(pk&&p!=='pick')pk.value='';
+  if(p!=='custom'){const f=document.getElementById('refFrom'),t=document.getElementById('refTo');if(f)f.value='';if(t)t.value='';}
   renderReferrals();
 }
+/* any dates you type: From … To … (both days included) */
+function setRefRange(from,to){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(from||'')||!/^\d{4}-\d{2}-\d{2}$/.test(to||'')){showToast('Pick both dates','warn');return;}
+  if(from>to){const x=from;from=to;to=x;}
+  _refFrom=from;_refTo=to;
+  const f=document.getElementById('refFrom'),t=document.getElementById('refTo');if(f)f.value=from;if(t)t.value=to;
+  setRefPeriod('custom');
+}
+window.setRefRange=setRefRange;
 /* the date range the Referrals tab is showing: { s: start, e: end, label } */
 function _refRange(){
   const now=new Date(),P=_refPeriod,FAR=new Date(8.64e15);
@@ -12121,8 +12137,53 @@ function _refRange(){
   if(P==='lastweek'){const m=getMonday(0),s=new Date(m);s.setDate(s.getDate()-7);return{s,e:new Date(m.getTime()-1),label:'Last week'};}
   if(P==='month')return{s:new Date(now.getFullYear(),now.getMonth(),1),e:FAR,label:'This month'};
   if(P==='last'){const s=new Date(now.getFullYear(),now.getMonth()-1,1);return{s,e:new Date(new Date(now.getFullYear(),now.getMonth(),1).getTime()-1),label:'Last month ('+_MONTHS_LONG[s.getMonth()]+' '+s.getFullYear()+')'};}
+  if(P==='custom'&&_refFrom&&_refTo){const s=new Date(_refFrom+'T00:00:00'),e=new Date(_refTo+'T23:59:59.999');const d=x=>new Date(x+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});return{s,e,label:d(_refFrom)+' – '+d(_refTo)};}
   if(P==='pick'&&/^\d{4}-\d{2}$/.test(_refPick)){const y=+_refPick.slice(0,4),m=+_refPick.slice(5)-1;return{s:new Date(y,m,1),e:new Date(new Date(y,m+1,1).getTime()-1),label:_monthLabel(_refPick)};}
   return{s:new Date(0),e:FAR,label:'All time'};
+}
+/* ── Students in the chosen dates ─────────────────────────────────────────────
+   Uses DSQNumbers (admin-numbers.js), the same rules as Enquiries & Bookings, so the two screens always agree:
+   booked = paid or ✅ confirmed, each student once; booking rate = students booked ÷ enquiries in the same dates. */
+let _refSumOpen=false;
+async function _renderRefPeriodSummary(rg){
+  const box=document.getElementById('refPeriodSummary');if(!box||!window.DSQNumbers)return;
+  const N=window.DSQNumbers,today=N.ukDay(Date.now()),from=rg.s.getTime()<=0?'2000-01-01':N.ukDay(rg.s),to=rg.e.getTime()>Date.now()?today:N.ukDay(rg.e);
+  const r={from,to,label:rg.label};
+  let enq=window.DSQE_enquiries?window.DSQE_enquiries():null;
+  if(enq)N.link(enq,_refData);
+  const sum=N.summarise({range:r,enquiries:enq||[],refs:_refData});
+  const rows=_refData.filter(f=>N.inRange(f.created_at,r)).slice().sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+  const name=id=>(allInstrs.find(i=>i.id===id)||{}).full_name||'Unknown';
+  const firstBooked={};N.students(_refData).forEach(s=>{if(s.booked)firstBooked[s.key]=s.booked.id;});
+  const status=f=>{
+    if(f.is_credit)return['Credit','#a78bfa'];
+    if(f.is_cancelled&&!N.wasMovedPaid(f))return['Cancelled','#9ca3af'];
+    if(N.isBooked(f)){const k=N.studentKey(f);return firstBooked[k]===f.id?['Booked'+(f.is_paid?' · paid':''),'#4ade80']:['Booked (already counted)','#86efac'];}
+    if(firstBooked[N.studentKey(f)])return['Already booked (on another row)','#86efac'];
+    if(N.isUnconfirmedGreen(f))return['Green, not confirmed','#f59e0b'];
+    if(f.flag_color==='red'||['left','not_interested','unreachable'].includes(f.reply_status))return['Left / not going ahead','#f97316'];
+    return['Not booked yet','#fbbf24'];
+  };
+  const tile=(l,v,c,s)=>`<div style="flex:1;min-width:110px;background:var(--dk2);border:1px solid var(--bdr);border-radius:10px;padding:8px 10px"><div style="font-size:.58rem;letter-spacing:.06em;text-transform:uppercase;color:var(--txt3)">${l}</div><div style="font-family:'Oswald',sans-serif;font-size:1.25rem;color:${c||'var(--txt)'}">${v}</div>${s?`<div style="font-size:.62rem;color:var(--txt4)">${s}</div>`:''}</div>`;
+  box.innerHTML=`<div style="border:1px solid var(--bdr);border-radius:12px;padding:10px 12px;background:var(--card-bg)">
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      ${tile('Students given',sum.given,'','each student once')}
+      ${tile('Students booked',sum.booked,'#4ade80','paid or ✅ confirmed')}
+      ${tile('Not booked yet',sum.notYet,'#fbbf24')}
+      ${tile('Left',sum.left,'#f97316')}
+      ${tile('Green, not confirmed',sum.tab.unconfirmedGreen.length,'#f59e0b','press ✅ if they booked')}
+      ${tile('Enquiries',enq?sum.enquiries:'…','',enq?'booking rate '+(sum.enquiries?Math.round(sum.rate*100):0)+'%':'loading')}
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">
+      <button type="button" class="btn-s" style="font-size:.72rem;padding:4px 10px" onclick="_refSumOpen=!_refSumOpen;renderReferrals()"><i class="bi bi-list-ul me-1"></i>${_refSumOpen?'Hide':'Show'} every student (${rows.length})</button>
+      <button type="button" class="btn-s" style="font-size:.72rem;padding:4px 10px" onclick="try{switchTab('enquiries');setActiveTab&&setActiveTab('enquiries');}catch(e){}"><i class="bi bi-funnel me-1"></i>Enquiries &amp; Bookings</button>
+      <span style="font-size:.66rem;color:var(--txt4)">Same rules as Enquiries &amp; Bookings, so both screens show the same numbers for the same dates.</span>
+    </div>
+    ${_refSumOpen?`<div style="overflow:auto;max-height:420px;margin-top:8px" tabindex="0" role="region" aria-label="Students in these dates"><table style="width:100%;border-collapse:collapse;font-size:.76rem"><thead><tr style="color:var(--txt4);font-size:.62rem;text-transform:uppercase;text-align:left"><th style="padding:4px 6px">Given</th><th style="padding:4px 6px">Student</th><th style="padding:4px 6px">Instructor</th><th style="padding:4px 6px">Status</th><th style="padding:4px 6px;text-align:right">Fee</th><th style="padding:4px 6px">Enquiry</th></tr></thead><tbody>
+      ${rows.map(f=>{const st=status(f),e=f._enq;return`<tr style="border-top:1px solid var(--bdr)"><td style="padding:4px 6px;white-space:nowrap;color:var(--txt3)">${new Date(f.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</td><td style="padding:4px 6px"><a href="javascript:void(0)" onclick="openRefFull('${f.id}')" style="color:var(--txt)">${esc(f.student_name||'—')}</a></td><td style="padding:4px 6px">${esc(name(f.instructor_id))}</td><td style="padding:4px 6px;color:${st[1]};white-space:nowrap">${st[0]}</td><td style="padding:4px 6px;text-align:right">£${(parseFloat(f.amount)||0).toFixed(0)}</td><td style="padding:4px 6px;color:var(--txt4);font-size:.7rem">${e?esc(N.sourceOf(e))+' · '+new Date(e.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):(enq?'no matching enquiry':'')}</td></tr>`;}).join('')||'<tr><td colspan="6" style="padding:8px;color:var(--txt4)">No students in these dates.</td></tr>'}
+    </tbody></table></div>`:''}
+  </div>`;
+  if(!enq&&window.DSQE_reload&&!_renderRefPeriodSummary._loading){_renderRefPeriodSummary._loading=true;try{await window.DSQE_reload();}catch(e){}_renderRefPeriodSummary._loading=false;if(window.DSQE_enquiries&&window.DSQE_enquiries())_renderRefPeriodSummary(_refRange());}
 }
 function _refPeriodStart(){return _refRange().s;}
 function _refPeriodEnd(){return _refRange().e;}
@@ -12145,6 +12206,7 @@ function renderReferrals(){
   try{_renderFlagMonitor();}catch(e){console.warn('flag monitor',e);}
   const _rg=_refRange(),start=_rg.s,rows=_refData.filter(r=>{const d=new Date(r.created_at);return d>=_rg.s&&d<=_rg.e;});
   const _pl=document.getElementById('refPeriodLabel');if(_pl)_pl.innerHTML='Showing <b style="color:var(--gold)">'+esc(_rg.label)+'</b> · '+rows.length+' referral'+(rows.length===1?'':'s')+(rows.length?'':' — nothing in this period. Try <a href="javascript:void(0)" onclick="setRefPeriod(\'all\')" style="color:#60a5fa">All time</a>')+' · '+_refData.length+' in total';
+  try{_renderRefPeriodSummary(_rg);}catch(e){console.warn('ref period summary',e);}
 
   // Group by instructor — cancelled/credit rows are still shown but not counted in totals
   const byInstr={};
@@ -12361,6 +12423,7 @@ function _renderRefStats(instrId){
   const mon=new Date();mon.setHours(0,0,0,0);mon.setDate(mon.getDate()-((mon.getDay()+6)%7));
   const ms=new Date();ms.setDate(1);ms.setHours(0,0,0,0);
   const rows=[['All time',_refGroupStats(all)],['This month',_refGroupStats(all.filter(r=>new Date(r.created_at)>=ms))],['This week (Mon–Sun)',_refGroupStats(all.filter(r=>new Date(r.created_at)>=mon))]];
+  try{const g=_refRange();if(_refPeriod!=='all')rows.push([g.label+' (chosen dates)',_refGroupStats(all.filter(r=>{const d=new Date(r.created_at);return d>=g.s&&d<=g.e;}))]);}catch(e){}
   const th='font-size:.58rem;color:var(--txt4);text-transform:uppercase;letter-spacing:.5px;font-weight:600;padding:3px 6px;text-align:center';
   el.innerHTML=`<div style="border:1px solid var(--bdr);border-radius:10px;padding:8px 10px;background:var(--dk3,rgba(255,255,255,.03))">
     <div style="font-size:.66rem;font-weight:700;color:var(--txt3);margin-bottom:4px">Students given and booked</div>
@@ -19353,7 +19416,8 @@ document.addEventListener('click',e=>{
 <script id="dsqe-js">
 /* DSQE — Enquiries & bookings (admin).
    Enquiries = rows in waiting_list (website forms add them automatically; calls and WhatsApps are logged here).
-   Booked   = the learner's referral is marked paid (paid = booked a lesson with the instructor; unpaid = not booked).
+   Booked   = the same rule as the Referrals tab (admin-numbers.js): paid, or ✅ confirmed booked — counted once per student,
+              on the day the referral was created. Every number here comes from DSQNumbers so all screens agree.
    Source   = the "Source:" line the website adds to each enquiry (Google Ads, Google search, Maps, AI assistant…),
               or the source picked when logging a call/WhatsApp. */
 (function () {
@@ -19363,18 +19427,13 @@ document.addEventListener('click',e=>{
   const db = () => window.sb || (typeof sb !== "undefined" ? sb : null);
   const toast = (m, t, ms) => { try { window.showToast(m, t || "", ms); } catch (e) { console.log(m); } };
   const SOURCES = ["Google Ads", "Instagram Ads", "Facebook Ads", "Google search", "Google Maps", "Friend or family", "Instagram / TikTok / Facebook", "AI assistant (ChatGPT etc.)", "Returning learner", "Instructor referral", "Other"];
-  const S = { range: "month", from: null, to: null, rows: [], refs: [], loaded: false };
+  const S = { range: "month", from: "", to: "", rows: [], refs: [], enq: [], loaded: false, spend: { months: {} } };
+  const N = () => window.DSQNumbers;
+  const curRange = () => N().range(S.range, { from: S.from, to: S.to, since: "2026-09-01" });
 
   /* ---------- dates (UK) ---------- */
   const startOfDay = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
-  function rangeDates() {
-    const now = new Date(), t = startOfDay(now);
-    if (S.range === "7") return [new Date(t.getTime() - 6 * 864e5), now];
-    if (S.range === "30") return [new Date(t.getTime() - 29 * 864e5), now];
-    if (S.range === "last") { const a = new Date(now.getFullYear(), now.getMonth() - 1, 1); const b = new Date(now.getFullYear(), now.getMonth(), 1); return [a, new Date(b.getTime() - 1)]; }
-    if (S.range === "custom" && S.from && S.to) return [startOfDay(S.from), new Date(startOfDay(S.to).getTime() + 864e5 - 1)];
-    return [new Date(now.getFullYear(), now.getMonth(), 1), now];
-  }
+  function rangeDates() { const r = curRange(); return [new Date(r.from + "T00:00:00"), new Date(r.to + "T23:59:59")]; }
   const fmtD = d => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
   /* ---------- parsing ---------- */
@@ -19397,44 +19456,41 @@ document.addEventListener('click',e=>{
   const normPhone = p => { let d = String(p || "").replace(/\D/g, ""); if (d.indexOf("44") === 0) d = "0" + d.slice(2); return d.length >= 10 ? d : ""; };
   const normName = n => String(n || "").toLowerCase().replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
 
-  /* each enquiry → its referral (same phone, else same name), created on/after the enquiry day */
-  function matchRefs(rows, refs) {
-    const byPhone = {}, byName = {};
-    refs.forEach(f => { if (f.is_cancelled) return; const p = normPhone(f.student_phone), n = normName(f.student_name); if (p) (byPhone[p] = byPhone[p] || []).push(f); if (n) (byName[n] = byName[n] || []).push(f); });
-    rows.forEach(r => {
-      const t0 = startOfDay(r.created_at).getTime();
-      const cands = (byPhone[normPhone(r.student_phone)] || byName[normName(r.student_name)] || []).filter(f => new Date(f.created_at).getTime() >= t0 - 864e5);
-      cands.sort((a, b) => (b.is_paid ? 1 : 0) - (a.is_paid ? 1 : 0));
-      r._ref = cands[0] || null;
-      r._state = r.status === "cancelled" ? "Cancelled" : r._ref && r._ref.is_paid ? "Booked" : (r._ref || r.status === "assigned") ? "Not booked yet" : "Waiting";
-    });
+  /* One rule for every screen (admin-numbers.js): the same phone within 90 days is one enquiry; each referral is
+     linked to the latest enquiry with the same phone (or the same name only when the referral has no phone) from up to
+     120 days before; booked = paid or ✅ confirmed (_refAdminBooked), each student counted once. */
+  function stateOf(e) {
+    if ((e._refs || []).some(N().isBooked)) return "Booked";
+    if (e.status === "cancelled") return "Cancelled";
+    if ((e._refs || []).length || e.status === "assigned") return "Not booked yet";
+    return "Waiting";
   }
-
-  /* the same phone number counts as one enquiry: keep the first, note repeat contacts */
-  function dedupe(rows) {
-    const seen = {}, out = [];
-    rows.slice().sort((x, y) => new Date(x.created_at) - new Date(y.created_at)).forEach(r => {
-      const p = normPhone(r.student_phone);
-      if (p && seen[p]) { seen[p]._repeats = (seen[p]._repeats || 0) + 1; if (r.status === "assigned" && seen[p].status === "waiting") seen[p].status = "assigned"; return; }
-      if (p) seen[p] = r; out.push(r);
-    });
-    return out.sort((x, y) => new Date(y.created_at) - new Date(x.created_at));
+  /* real ad spend per month from your Google Ads / Meta bills — saved in growth_settings 'ad_spend_months' (and this browser) */
+  async function spendLoad() {
+    try { Object.assign(S.spend.months, JSON.parse(localStorage.getItem("dsqe_spend_months") || "{}")); } catch (e) {}
+    try { const r = await db().from("growth_settings").select("value").eq("key", "ad_spend_months").maybeSingle(); if (r && r.data && r.data.value) Object.assign(S.spend.months, r.data.value); } catch (e) {}
   }
-  async function load() {
+  async function spendSave() {
+    try { localStorage.setItem("dsqe_spend_months", JSON.stringify(S.spend.months)); } catch (e) {}
+    try { const r = await db().from("growth_settings").upsert({ key: "ad_spend_months", value: S.spend.months, updated_at: new Date().toISOString() }, { onConflict: "key" }); if (r && r.error) toast("Saved on this computer only: " + r.error.message, "warn", 6000); } catch (e) {}
+  }
+  const spendCfg = () => ({ months: S.spend.months, daily: { g: parseFloat(CC.cfg.g) || 0, ig: parseFloat(CC.cfg.ig) || 0 } });
+  async function load(force) {
     const c = db(); if (!c) return;
-    const [a, b] = rangeDates();
-    const q1 = c.from("waiting_list").select("*").gte("created_at", a.toISOString()).lte("created_at", b.toISOString()).order("created_at", { ascending: false });
-    const q2 = c.from("referrals").select("id,student_name,student_phone,amount,is_paid,paid_at,is_cancelled,created_at,instructor_id").gte("created_at", new Date(a.getTime() - 864e5).toISOString());
-    const [r1, r2] = await Promise.all([q1, q2]);
-    if (r1.error) { toast("Couldn't load enquiries: " + r1.error.message, "error", 6000); S.rows = []; } else S.rows = r1.data || [];
-    let refs = r2.error ? [] : (r2.data || []);
-    if (r2.error && /student_phone/.test(r2.error.message || "")) {
-      const r3 = await c.from("referrals").select("id,student_name,amount,is_paid,paid_at,is_cancelled,created_at,instructor_id").gte("created_at", new Date(a.getTime() - 864e5).toISOString());
-      refs = r3.data || [];
+    if (!S.loaded || force) {
+      try {
+        const [wl, refs] = await Promise.all([ccFetchAll("waiting_list", "created_at"), ccFetchAll("referrals", "created_at"), spendLoad(), ccCfgLoad()]);
+        S.enq = N().uniqueEnquiries(wl); N().link(S.enq, refs); S.refs = refs;
+        S.enq.forEach(e => { e._state = stateOf(e); e._ch = N().channelOf(e); e._bk = e._state === "Booked"; });
+        CC.data = S.enq; CC.refs = refs; CC.err = "";
+        try { window._refData && !window._refData.length && (window._refData = refs); } catch (e) {}
+      } catch (e) { toast("Couldn't load enquiries: " + ((e && e.message) || e), "error", 6000); CC.err = (e && e.message) || "Couldn't load"; }
+      S.loaded = true;
     }
-    S.rows = dedupe(S.rows);
-    S.refs = refs; matchRefs(S.rows, S.refs); S.loaded = true;
+    const r = curRange(); S.rows = S.enq.filter(e => N().inRange(e.created_at, r));
   }
+  window.DSQE_reload = async () => { await load(true); };
+  window.DSQE_enquiries = () => (S.loaded && S.enq.length ? S.enq : null);
 
   /* ---------- channel performance chart: enquiries & booked for Instagram Ads / Google Ads / SEO ---------- */
   const CC = { view: "week", data: null, loading: false, chart: null, err: "", cfg: { start: "2026-11-15", g: 60, ig: 13 } };
@@ -19443,7 +19499,7 @@ document.addEventListener('click',e=>{
   async function ccCfgLoad() { try { const c = db(); if (!c) return; const r = await c.from("growth_settings").select("value").eq("key", "ad_daily").maybeSingle(); if (r && r.data && r.data.value) Object.assign(CC.cfg, r.data.value); } catch (e) {} }
   async function ccCfgSave() { try { localStorage.setItem("dsqe_cc_cfg", JSON.stringify(CC.cfg)); } catch (e) {} try { const c = db(); if (c) await c.from("growth_settings").upsert({ key: "ad_daily", value: CC.cfg, updated_at: new Date().toISOString() }, { onConflict: "key" }); } catch (e) {} }
   const ccStart = () => { const d = new Date((CC.cfg.start || "2026-11-15") + "T00:00:00"); return isNaN(d) ? new Date("2026-11-15T00:00:00") : d; };
-  const CH_DEF = [["ig", "Instagram & Facebook Ads", "#e1306c"], ["g", "Google Ads", "#4285f4"], ["seo", "SEO / search", "#22c55e"], ["other", "Other", "#9ca3af"]];
+  const CH_DEF = [["ig", "Instagram & Facebook Ads", "#e1306c"], ["g", "Google Ads", "#4285f4"], ["seo", "SEO / search", "#22c55e"], ["other", "Other", "#9ca3af"], ["none", "Booked, no matching enquiry", "#6b7280"]];
   const chOf = r => { const s = sourceOf(r); if (/(instagram|facebook|meta) ads/i.test(s)) return "ig"; if (/^google ads/i.test(s)) return "g"; if (/^(google search|other search|google maps)/i.test(s)) return "seo"; return "other"; };
   const p2 = n => (n < 10 ? "0" : "") + n;
   const dk = d => d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
@@ -19461,22 +19517,8 @@ document.addEventListener('click',e=>{
     return out;
   }
   async function ccLoad() {
-    if (CC.loading) return; CC.loading = true; CC.err = "";
-    try {
-      const [wl, refs] = await Promise.all([ccFetchAll("waiting_list", "created_at"), ccFetchAll("referrals", "created_at"), ccCfgLoad()]);
-      const rows = dedupe(wl), byP = {}, byN = {};
-      refs.forEach(f => { if (f.is_cancelled) return; const ph = normPhone(f.student_phone), nm = normName(f.student_name); if (ph) (byP[ph] = byP[ph] || []).push(f); if (nm) (byN[nm] = byN[nm] || []).push(f); });
-      const bookedFn = window._refAdminBooked || (f => !!f.is_paid);
-      rows.forEach(r => {
-        const t0 = startOfDay(r.created_at).getTime();
-        const ph = normPhone(r.student_phone);
-        /* phone is the reliable link; fall back to the name only for referrals that have no phone saved, so two people with the same name are never mixed up */
-        const pool = (ph && byP[ph]) || (byN[normName(r.student_name)] || []).filter(f => !normPhone(f.student_phone));
-        const cands = pool.filter(f => new Date(f.created_at).getTime() >= t0 - 864e5);
-        r._ch = chOf(r); r._bk = r.status !== "cancelled" && cands.some(bookedFn);
-      });
-      CC.data = rows;
-    } catch (e) { CC.err = (e && e.message) || "Couldn't load"; CC.data = null; }
+    if (CC.loading) return; CC.loading = true;
+    try { await load(true); } catch (e) { CC.err = (e && e.message) || "Couldn't load"; }
     CC.loading = false;
   }
   function ccCard() {
@@ -19542,14 +19584,25 @@ document.addEventListener('click',e=>{
     /* spend = real daily spend × days counted (from the later of the start date and the window start, up to today) */
     const wStart = view === "all" ? st : view === "day" ? startOfDay(new Date(today.getTime() - 13 * 864e5)) : bk ? new Date(bk[0].k.length === 7 ? bk[0].k + "-01T00:00:00" : bk[0].k + "T00:00:00") : st;
     const spendDays = Math.max(0, Math.round((today - (wStart > st ? wStart : st)) / 864e5) + 1);
-    const spendOf = { ig: (parseFloat(CC.cfg.ig) || 0) * spendDays, g: (parseFloat(CC.cfg.g) || 0) * spendDays };
-    const keys = ["ig", "g", "seo", "other"], T = {}; keys.forEach(k => { T[k] = { n: 0, b: 0 }; });
+    const spR = spendDays ? N().spendFor({ from: N().ukDay(wStart > st ? wStart : st), to: N().ukDay(today) }, spendCfg()) : { g: 0, ig: 0, estimated: false };
+    const spendOf = { ig: spR.ig, g: spR.g };
+    const keys = ["ig", "g", "seo", "other", "none"], T = {}; keys.forEach(k => { T[k] = { n: 0, b: 0 }; });
     if (bk) bk.forEach((b, i) => { idx[b.k] = i; b.c = {}; keys.forEach(k => { b.c[k] = { n: 0, b: 0 }; }); });
     const metaSplit = { Instagram: { n: 0, b: 0 }, Facebook: { n: 0, b: 0 }, Other: { n: 0, b: 0 } };
+    const metaOf = r => /instagram/i.test(sourceOf(r)) ? "Instagram" : /facebook/i.test(sourceOf(r)) ? "Facebook" : "Other";
     rows.forEach(r => {
-      if (r._ch === "ig") { const sg = /instagram/i.test(sourceOf(r)) ? "Instagram" : /facebook/i.test(sourceOf(r)) ? "Facebook" : "Other"; metaSplit[sg].n++; if (r._bk) metaSplit[sg].b++; }
-      if (bk) { const i = idx[ccKey(view, r.created_at)]; if (i == null) return; const c = bk[i].c[r._ch]; c.n++; if (r._bk) c.b++; }
-      T[r._ch].n++; if (r._bk) T[r._ch].b++;
+      if (r._ch === "ig") metaSplit[metaOf(r)].n++;
+      if (bk) { const i = idx[ccKey(view, r.created_at)]; if (i != null) bk[i].c[r._ch].n++; }
+      T[r._ch].n++;
+    });
+    /* bookings: each booked student once, on the day of their booked referral — exactly the Referrals tab rule.
+       The channel is the one of the enquiry it links to; booked students with no matching enquiry get their own column. */
+    N().students(CC.refs || []).forEach(s => {
+      if (!s.booked || new Date(s.booked.created_at) < st) return;
+      const e = s.booked._enq || s.given._enq, k = e ? (e._ch || N().channelOf(e)) : "none";
+      if (k === "ig") metaSplit[metaOf(e)].b++;
+      if (bk) { const i = idx[ccKey(view, s.booked.created_at)]; if (i != null) bk[i].c[k].b++; }
+      T[k].b++;
     });
     const rng = $("#dsqeCCrange"); if (rng) rng.textContent = "counting from " + st.toLocaleDateString("en-GB", { day: "numeric", month: "short" }) + " · " + spendDays + " day" + (spendDays === 1 ? "" : "s");
     const tot = keys.reduce((a, k) => ({ n: a.n + T[k].n, b: a.b + T[k].b }), { n: 0, b: 0 });
@@ -19566,7 +19619,7 @@ document.addEventListener('click',e=>{
       ${keys.map(k => { const sp = spendOf[k]; const paid = sp != null; return `<tr><td><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${col(k)};margin-right:6px"></span>${label(k)}${k === "ig" && T.ig.n ? `<div style="font-size:.66rem;color:var(--txt4);margin-left:16px">${["Instagram", "Facebook", "Other"].filter(x => metaSplit[x].n).map(x => x + " " + metaSplit[x].n + " (" + metaSplit[x].b + " booked)").join(" · ")}</div>` : ""}</td><td class="num">${T[k].n}</td><td class="num">${T[k].b}</td><td class="num">${rate(T[k])}</td><td class="num">${paid ? "£" + sp.toFixed(0) : "–"}</td><td class="num">${paid ? (T[k].n ? "£" + (sp / T[k].n).toFixed(2) : "–") : "–"}</td><td class="num" style="${paid && T[k].b ? "font-weight:700;color:var(--gold)" : ""}">${paid ? (T[k].b ? "£" + (sp / T[k].b).toFixed(2) : "no bookings yet") : "–"}</td></tr>`; }).join("")}
       <tr style="font-weight:700"><td>Total</td><td class="num">${tot.n}</td><td class="num">${tot.b}</td><td class="num">${rate(tot)}</td><td class="num">£${(spendOf.ig + spendOf.g).toFixed(0)}</td><td class="num">${tot.n ? "£" + ((spendOf.ig + spendOf.g) / tot.n).toFixed(2) : "–"}</td><td class="num">${tot.b ? "£" + ((spendOf.ig + spendOf.g) / tot.b).toFixed(2) : "–"}</td></tr></tbody></table></div>
       ${advHtml}
-      <div class="muted" style="margin-top:8px;font-size:.72rem">Booked = you pressed ✅ in Referrals. Each booking is counted on the day the enquiry came in. SEO / search = Google search, other search engines and Google Maps (free, so no spend). Other = direct, friends, calls, social posts and anything not tracked. Spend = your daily spend × the days counted (including today). "Per booked" = what each confirmed booking cost you.</div>`;
+      <div class="muted" style="margin-top:8px;font-size:.72rem">Booked = the same rule as the Referrals tab: paid, or ✅ confirmed booked, each student once, counted on the day they were given to the instructor. "Booked, no matching enquiry" = booked students whose phone (or name) matches no enquiry — usually added straight into Referrals. Spend uses the real monthly bills you enter in the estimate below, and your £/day only for months you haven't entered SEO / search = Google search, other search engines and Google Maps (free, so no spend). Other = direct, friends, calls, social posts and anything not tracked. "Per booked" = what each confirmed booking cost you.</div>`;
     if (!window.Chart) { const cv = $("#dsqeCCcv"); if (cv) cv.outerHTML = `<div class="muted">Chart library didn't load — the table below has the same numbers.</div>`; return; }
     if (CC.chart) { try { CC.chart.destroy(); } catch (e) {} CC.chart = null; }
     const txt = (getComputedStyle(document.body).getPropertyValue("--txt3") || "").trim() || "#9ca3af", grid = "rgba(128,128,128,.18)";
@@ -19652,32 +19705,156 @@ document.addEventListener('click',e=>{
       ${data.map(d => `<tr><td>${h(d.k)}<div class="bar" style="width:${Math.round(d.n / max * 100)}%;margin-top:4px"></div></td><td class="num">${d.n}</td><td class="num">${d.b}</td><td class="num">${d.n ? Math.round(d.b / d.n * 100) : 0}%</td></tr>`).join("")}
       </tbody></table></div>` : `<div class="muted">No enquiries in this period.</div>`}</div>`;
   }
+  const instrName = id => { try { const i = (typeof allInstrs !== "undefined" ? allInstrs : []).find(x => x.id === id); return i ? i.full_name : "Unknown instructor"; } catch (e) { return "Unknown instructor"; } };
+  const money = v => (v < 0 ? "−£" : "£") + Math.abs(Math.round(v)).toLocaleString("en-GB");
+
+  /* ---------- "How these numbers add up": every booked student is accounted for, nothing hidden ---------- */
+  function reconCard(sum) {
+    const t = sum.tab, r = sum.range;
+    const li = f => `<li>${h(f.student_name || "—")} <span class="muted">· ${h(instrName(f.instructor_id))} · ${fmtD(f.created_at)}${f.is_paid ? " · paid" : ""}</span></li>`;
+    const list = (arr, max) => `<ul style="margin:6px 0 0 18px;padding:0;font-size:.78rem">${arr.slice(0, max).map(li).join("")}${arr.length > max ? `<li class="muted">…and ${arr.length - max} more</li>` : ""}</ul>`;
+    const row = (l, v, b) => `<tr${b ? ' style="font-weight:700"' : ""}><td>${l}</td><td class="num">${v}</td></tr>`;
+    return `<details class="dsq-card p-3" id="dsqeRecon" style="margin:12px 0">
+      <summary style="cursor:pointer;list-style:none"><div class="section-label" style="display:inline"><i class="bi bi-check2-square me-2" style="color:var(--gold)"></i>How these numbers add up</div>
+        <span class="muted" style="font-size:.74rem"> — tap to check them against Referrals${sum.unlinked.length || t.unconfirmedGreen.length ? ` · <span style="color:#f59e0b">${t.unconfirmedGreen.length ? t.unconfirmedGreen.length + " green not confirmed" : ""}${t.unconfirmedGreen.length && sum.unlinked.length ? ", " : ""}${sum.unlinked.length ? sum.unlinked.length + " with no enquiry" : ""}</span>` : ""}</span></summary>
+      <div class="dsqe-scroll" style="margin-top:8px"><table class="t4"><tbody>
+        ${row(`Referral rows in Referrals for ${h(r.label.toLowerCase())}`, t.rows)}
+        ${row("− cancelled", t.cancelled)}${row("− replacement credits", t.credits)}
+        ${row("Rows that count as booked (paid, or ✅ confirmed" + (t.moved ? `, including ${t.moved} moved to another instructor after paying` : "") + ")", t.bookedRows)}
+        ${row("− the same student on two rows (for example moved to a new instructor)", t.duplicateStudents)}
+        ${row("− students already counted as booked before these dates", t.earlier)}
+        ${row("= Students booked", sum.booked, true)}
+        ${row("… linked to an enquiry (same phone, or same name when no phone is saved)", sum.linked)}
+        ${row("… with no matching enquiry", sum.unlinked.length)}
+        ${row("Enquiries in these dates", sum.enquiries, true)}
+        ${row("Booking rate = students booked ÷ enquiries", sum.enquiries ? Math.round(sum.rate * 100) + "%" : "–", true)}
+      </tbody></table></div>
+      ${t.unconfirmedGreen.length ? `<div style="margin-top:10px;border-left:3px solid #f59e0b;padding-left:10px"><strong>${t.unconfirmedGreen.length} green in Referrals but not confirmed as booked</strong>
+        <div class="muted" style="font-size:.76rem">Usually the instructor marked them. They are <b>not</b> counted as booked until you press ✅ Booked in Referrals (or mark the fee paid). If you count greens by hand, this is the difference.</div>${list(t.unconfirmedGreen, 12)}</div>` : ""}
+      ${sum.unlinked.length ? `<div style="margin-top:10px;border-left:3px solid #60a5fa;padding-left:10px"><strong>${sum.unlinked.length} booked with no matching enquiry</strong>
+        <div class="muted" style="font-size:.76rem">They <b>are</b> counted as booked. No enquiry has the same phone (or the same name, when the referral has no phone) in the 120 days before. Usually added straight into Referrals, a call that was never logged, or a different phone number. Log calls and WhatsApps so the channel numbers stay complete.</div>${list(sum.unlinked, 12)}</div>` : ""}
+      <div style="margin-top:10px"><button class="btn-s" id="dsqeToRefs"><i class="bi bi-box-arrow-up-right me-1"></i>Open the same dates in Referrals</button></div>
+    </details>`;
+  }
+
+  /* ---------- Ads estimate: learns cost per booking from every month since September 2026 ---------- */
+  const EST = { fee: 35, frWeek: 0, q: "" };
+  try { Object.assign(EST, JSON.parse(localStorage.getItem("dsqe_est") || "{}")); } catch (e) {}
+  const estSave = () => { try { localStorage.setItem("dsqe_est", JSON.stringify({ fee: EST.fee, frWeek: EST.frWeek })); } catch (e) {} };
+  const nextMonthKey = m => { let y = +m.slice(0, 4), mo = +m.slice(5, 7) + 1; if (mo > 12) { mo = 1; y++; } return y + "-" + (mo < 10 ? "0" : "") + mo; };
+  const monthName = m => new Date(m + "-15T12:00:00Z").toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+  function history() {
+    const Nn = N(), today = Nn.ukDay(Date.now()), out = [];
+    for (let m = "2026-09"; m <= today.slice(0, 7); m = nextMonthKey(m)) {
+      const end = Nn.addDays(nextMonthKey(m) + "-01", -1), r = { from: m + "-01", to: end < today ? end : today, label: monthName(m) };
+      const s = Nn.summarise({ range: r, enquiries: S.enq, refs: S.refs }), sp = Nn.spendFor(r, spendCfg());
+      out.push({ month: m, label: monthName(m), days: Nn.daysIn(r), partial: r.to < end, enquiries: s.enquiries, booked: s.booked, rate: s.enquiries ? Math.round(s.booked / s.enquiries * 1000) / 10 : 0, g: sp.g, ig: sp.ig, spend: sp.total, estimated: sp.estimated });
+    }
+    return out;
+  }
+  /* share of booked students whose fee actually got paid — learned from bookings older than 3 weeks */
+  function payShare() {
+    const cut = Date.now() - 21 * 864e5, st = N().students(S.refs).filter(s => s.booked && new Date(s.booked.created_at) < cut && new Date(s.booked.created_at) >= new Date("2026-09-01T00:00:00"));
+    if (st.length < 10) return { v: 0.9, n: st.length, learned: false };
+    return { v: st.filter(s => s.refs.some(f => f.is_paid)).length / st.length, n: st.length, learned: true };
+  }
+  function estimate() {
+    const hist = history(), ps = payShare(), ig = parseFloat(CC.cfg.ig) || 0, cur = parseFloat(CC.cfg.g) || 0;
+    const nm = nextMonthKey(N().ukDay(Date.now()).slice(0, 7)), days = N().daysIn({ from: nm + "-01", to: N().addDays(nextMonthKey(nm) + "-01", -1) });
+    const budgets = Array.from(new Set([40, 53, 60, 70, 80, 100, cur].filter(x => x > 0))).sort((a, b) => a - b);
+    const fc = N().forecast(hist.filter(x => x.days >= 10), { fee: EST.fee, payShare: ps.v, days, budgets: budgets.map(b => b + ig), fixedIncome: (parseFloat(EST.frWeek) || 0) * days / 7 });
+    return { hist, ps, ig, cur, nm, days, budgets, fc };
+  }
+  function adsCard() {
+    const E = estimate(), { hist, ps, ig, cur, nm, days, fc } = E;
+    const cell = (m, k) => { const v = (S.spend.months[m.month] || {})[k]; return `<input type="number" min="0" step="0.01" class="dsq-inp" data-sp="${m.month}" data-k="${k}" value="${v == null ? "" : h(v)}" placeholder="${(k === "g" ? m.g : m.ig).toFixed(0)}" title="Real ${k === "g" ? "Google Ads" : "Instagram & Facebook"} spend for ${h(m.label)} from your bill. Empty = estimated from your £/day." style="width:92px;padding:3px 6px;display:inline-block">`; };
+    const histRows = hist.map(m => `<tr><td>${h(m.label)}${m.partial ? ` <span class="muted">(so far)</span>` : ""}</td><td class="num">${m.enquiries}</td><td class="num">${m.booked}</td><td class="num">${m.rate}%</td><td class="num">${cell(m, "g")}</td><td class="num">${cell(m, "ig")}</td><td class="num">${m.booked ? "£" + (m.spend / m.booked).toFixed(2) : "–"}${m.estimated ? ` <span class="muted" title="Uses your £/day for missing months">est.</span>` : ""}</td></tr>`).join("");
+    const plan = fc ? fc.plans.map((p, i) => { const g = E.budgets[i], isCur = g === cur, isBest = p === fc.best;
+      return `<tr${isBest ? ' style="background:rgba(74,222,128,.08)"' : ""}><td>£${g}/day${isCur ? ' <span class="muted">(now)</span>' : ""}${isBest ? ' <span style="color:#4ade80;font-size:.68rem">best profit</span>' : ""}</td><td class="num">${money(p.spend)}</td><td class="num">${p.low}–${p.high} <span class="muted">(${p.bookings})</span></td><td class="num">£${p.costPerBooking}</td><td class="num">${money(p.profitLow)} to ${money(p.profitHigh)}</td><td class="num">${p.breakEven}</td></tr>`; }).join("") : "";
+    return `<div class="dsq-card p-3" id="dsqeAds" style="margin:12px 0">
+      <div class="section-label"><i class="bi bi-graph-up-arrow me-2" style="color:var(--gold)"></i>Google Ads estimate — learned from your numbers since September 2026</div>
+      <p class="muted" style="font-size:.76rem;margin:0 0 8px">Type the real spend from your Google Ads and Meta bills for each month (it's saved). Empty months use your £/day from the chart settings. Every time you open this page it re-learns cost per booking from all months, with recent months counting more.</p>
+      <div class="dsqe-scroll"><table class="t4"><thead><tr><th>Month</th><th class="num">Enquiries</th><th class="num">Booked</th><th class="num">Rate</th><th class="num">Google £</th><th class="num">Insta/FB £</th><th class="num">Ad cost per booking</th></tr></thead><tbody>${histRows}</tbody></table></div>
+      <div class="dsqe-row" style="margin:10px 0 6px;font-size:.76rem;gap:12px">
+        <label class="muted">Referral fee £ <input type="number" min="0" step="1" class="dsq-inp" id="dsqeFee" value="${h(EST.fee)}" style="display:inline-block;width:70px;padding:3px 6px"></label>
+        <label class="muted">Franchise income £/week <input type="number" min="0" step="1" class="dsq-inp" id="dsqeFr" value="${h(EST.frWeek)}" style="display:inline-block;width:80px;padding:3px 6px"></label>
+        <span class="muted">Instagram & Facebook £${ig}/day included · fees actually paid: <b>${Math.round(ps.v * 100)}%</b> ${ps.learned ? `(learned from ${ps.n} booked students)` : "(assumed — not enough history yet)"}</span>
+      </div>
+      ${fc ? `<div style="margin:8px 0;font-size:.82rem">Learned from ${fc.months} month${fc.months === 1 ? "" : "s"}: <b>£${fc.costPerBooking}</b> of ads per booked student (best month £${fc.cpbMin}, worst £${fc.cpbMax}), <b>£${fc.costPerEnquiry}</b> per enquiry, ${Math.round(fc.bookingRate * 100)}% of enquiries book. Last month ran at about £${fc.baseDaily}/day in total.</div>
+      <div class="section-label" style="margin-top:8px">${h(monthName(nm))} (${days} days) — what each Google budget would likely bring</div>
+      <div class="dsqe-scroll"><table class="t4"><thead><tr><th>Google budget</th><th class="num">Total ad spend</th><th class="num">Bookings (likely)</th><th class="num">Per booking</th><th class="num">Profit after ads</th><th class="num">Bookings to break even</th></tr></thead><tbody>${plan}</tbody></table></div>
+      <div class="muted" style="font-size:.72rem;margin-top:6px">Profit after ads = bookings × ${Math.round(ps.v * 100)}% paid × £${h(EST.fee)} + franchise − Google − Instagram/Facebook. It leaves out every other cost (website, phone, your time). Assumes each extra £1 brings a little less than the last, and that next month behaves like the months above — a seasonal rush (for example January) would push bookings up. The range uses your best and worst month.</div>` : `<div class="muted">Not enough data yet: a month needs ad spend and at least one booked student before the estimate can learn from it.</div>`}
+      <div style="margin-top:12px;border-top:1px solid var(--bdr);padding-top:10px">
+        <div class="section-label"><i class="bi bi-stars me-2" style="color:var(--gold)"></i>Ask AI about these numbers</div>
+        <div class="muted" style="font-size:.74rem;margin-bottom:6px">Sends only the totals above (no names or phone numbers) to the DriveSQ <code>growth-ai</code> server function, which asks Claude. The API key lives in Supabase, never in this page.</div>
+        <textarea class="dsq-inp" id="dsqeAiQ" rows="2" placeholder="e.g. Should Google Ads be £53 or £60 in January with a £35 referral fee?">${h(EST.q)}</textarea>
+        <div class="dsqe-row" style="margin-top:6px"><button class="btn-p" id="dsqeAiGo"><i class="bi bi-stars me-1"></i>Ask AI</button></div>
+        <div id="dsqeAiOut" style="margin-top:8px;white-space:pre-wrap;font-size:.84rem"></div>
+      </div>
+    </div>`;
+  }
+  async function askAi() {
+    const out = $("#dsqeAiOut"), btn = $("#dsqeAiGo"), q = ($("#dsqeAiQ") || {}).value || ""; EST.q = q;
+    let key = ""; try { key = JSON.parse(localStorage.getItem("dsqm_key") || '""'); } catch (e) {}
+    if (!key) { out.innerHTML = `<span style="color:#f59e0b">Finish Email → Settings first: the AI uses the same admin key as the email service.</span>`; return; }
+    const E = estimate(), sum = N().summarise({ range: curRange(), enquiries: S.enq, refs: S.refs });
+    const numbers = { today: N().ukDay(Date.now()), referralFee: EST.fee, franchisePerWeek: EST.frWeek, payShare: Math.round(E.ps.v * 100) / 100, googleDailyNow: E.cur, instagramDaily: E.ig,
+      months: E.hist.map(m => ({ month: m.month, days: m.days, partial: m.partial, enquiries: m.enquiries, booked: m.booked, googleSpend: m.g, metaSpend: m.ig, spendEstimated: m.estimated })),
+      selectedPeriod: { label: sum.range.label, enquiries: sum.enquiries, booked: sum.booked, given: sum.given, notBookedYet: sum.notYet, left: sum.left, bookedWithNoEnquiry: sum.unlinked.length },
+      byChannel: sum.byChannel, forecastFor: E.nm, forecast: E.fc && { costPerBooking: E.fc.costPerBooking, plans: E.fc.plans.map((p, i) => ({ googleDaily: E.budgets[i], spend: p.spend, bookings: p.bookings, low: p.low, high: p.high, profitLow: p.profitLow, profitHigh: p.profitHigh })) } };
+    btn.disabled = true; out.innerHTML = `<span class="muted"><i class="bi bi-hourglass-split me-1"></i>Thinking… this can take up to a minute.</span>`;
+    try {
+      const r = await fetch(SB_URL + "/functions/v1/growth-ai", { method: "POST", headers: { "Content-Type": "application/json", "x-admin-key": key, Authorization: "Bearer " + SB_KEY }, body: JSON.stringify({ question: q, numbers }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 404) out.innerHTML = `<span style="color:#f59e0b">The AI function isn't deployed yet. In Supabase add the secret ANTHROPIC_API_KEY, then deploy <code>growth-ai</code>.</span>`;
+      else if (!r.ok || !j.ok) out.innerHTML = `<span style="color:#f87171">${h(j.error || "AI service returned " + r.status)}</span>`;
+      else out.textContent = j.answer;
+    } catch (e) { out.innerHTML = `<span style="color:#f87171">Couldn't reach the AI function: ${h(e.message || e)}</span>`; }
+    btn.disabled = false;
+  }
+  function adsInit() {
+    const card = $("#dsqeAds"); if (!card) return;
+    card.querySelectorAll("input[data-sp]").forEach(el => el.addEventListener("change", async () => {
+      const m = el.dataset.sp, k = el.dataset.k, v = el.value.trim(); S.spend.months[m] = S.spend.months[m] || {};
+      if (v === "") delete S.spend.months[m][k]; else S.spend.months[m][k] = Math.round((parseFloat(v) || 0) * 100) / 100;
+      await spendSave(); render(); toast("Saved " + monthName(m) + " spend", "success");
+    }));
+    const fee = $("#dsqeFee", card), fr = $("#dsqeFr", card);
+    if (fee) fee.addEventListener("change", () => { EST.fee = parseFloat(fee.value) || 0; estSave(); render(); });
+    if (fr) fr.addEventListener("change", () => { EST.frWeek = parseFloat(fr.value) || 0; estSave(); render(); });
+    const go = $("#dsqeAiGo", card); if (go) go.addEventListener("click", askAi);
+  }
+
   function render() {
     const p = $("#panel-enquiries"); if (!p) return;
-    const [a, b] = rangeDates(), rows = S.rows;
-    const booked = rows.filter(r => r._state === "Booked").length;
-    const paidRefs = S.refs.filter(f => f.is_paid && !f.is_cancelled && f.paid_at && new Date(f.paid_at) >= a && new Date(f.paid_at) <= b);
+    const keepOpen = { recon: !!($("#dsqeRecon") && $("#dsqeRecon").open) };
+    const r = curRange(), rows = S.rows, sum = N().summarise({ range: r, enquiries: S.enq, refs: S.refs });
+    const paidRefs = S.refs.filter(f => f.is_paid && !f.is_credit && f.paid_at && N().inRange(f.paid_at, r));
     const income = paidRefs.reduce((s, f) => s + (parseFloat(f.amount) || 0), 0);
-    const waiting = rows.filter(r => r._state === "Waiting").length, notYet = rows.filter(r => r._state === "Not booked yet").length;
-    const chips = [["month", "This month"], ["last", "Last month"], ["7", "Last 7 days"], ["30", "Last 30 days"], ["custom", "Custom"]];
-    const iso = d => d ? new Date(d).toISOString().slice(0, 10) : "";
+    const sp = N().spendFor(r.from < "2026-09-01" ? { from: "2026-09-01", to: r.to } : r, spendCfg());
+    const chips = [["week", "This week"], ["lastweek", "Last week"], ["month", "This month"], ["last", "Last month"], ["30", "Last 30 days"], ["since", "Since 1 Sep 2026"], ["all", "All time"], ["custom", "Pick dates"]];
     const stCls = s => s === "Booked" ? "b" : s === "Waiting" ? "w" : s === "Cancelled" ? "c" : "a";
     p.innerHTML = `
       <div class="page-title mb-2"><i class="bi bi-funnel-fill me-2" style="color:var(--gold)"></i>Enquiries &amp; Bookings</div>
-      <p class="muted" style="margin:-4px 0 12px">Every enquiry, where it came from, and whether it booked. <strong>Booked</strong> = the referral is marked paid. The same phone number counts as one enquiry. Website enquiries are tracked automatically — log calls and WhatsApps with the button so they count too.</p>
+      <p class="muted" style="margin:-4px 0 12px">Every enquiry, where it came from, and whether it booked. <strong>Booked</strong> = the same rule as Referrals: the fee is paid or you pressed ✅ Booked, each student counted once, on the day they were given to an instructor. The same phone number within 90 days counts as one enquiry. Log calls and WhatsApps with the button so they count too.</p>
       <div class="dsqe-row">
         ${chips.map(([k, l]) => `<button class="dsqe-chip${S.range === k ? " on" : ""}" data-r="${k}">${l}</button>`).join("")}
         <span style="flex:1"></span>
+        <button class="btn-s" id="dsqeRefresh" title="Load the latest enquiries and referrals"><i class="bi bi-arrow-clockwise"></i></button>
         <button class="btn-p" id="dsqeLogBtn" style="min-height:40px"><i class="bi bi-telephone-plus me-1"></i>Log call / WhatsApp</button>
       </div>
-      ${S.range === "custom" ? `<div class="dsqe-row"><input type="date" class="dsq-inp" id="dsqeFrom" value="${iso(S.from)}" style="max-width:170px"><span class="muted">to</span><input type="date" class="dsq-inp" id="dsqeTo" value="${iso(S.to)}" style="max-width:170px"><button class="btn-s" id="dsqeApply">Apply</button></div>` : ""}
-      <div class="muted" style="margin-bottom:10px">${fmtD(a)} – ${fmtD(b)}</div>
+      ${S.range === "custom" ? `<div class="dsqe-row"><input type="date" class="dsq-inp" id="dsqeFrom" value="${h(S.from)}" style="max-width:170px"><span class="muted">to</span><input type="date" class="dsq-inp" id="dsqeTo" value="${h(S.to)}" style="max-width:170px"><button class="btn-s" id="dsqeApply">Show</button></div>` : ""}
+      <div class="muted" style="margin-bottom:10px"><b style="color:var(--gold)">${h(r.label)}</b> · ${h(N().niceDay(r.from))} – ${h(N().niceDay(r.to))}</div>
       <div class="dsqe-grid">
-        <div class="dsqe-kpi"><div class="l">Enquiries</div><div class="n">${rows.length}</div><div class="s">${waiting} still waiting</div></div>
-        <div class="dsqe-kpi"><div class="l">Booked</div><div class="n" style="color:#4ade80">${booked}</div><div class="s">${notYet} assigned, not booked yet</div></div>
-        <div class="dsqe-kpi"><div class="l">Booking rate</div><div class="n">${rows.length ? Math.round(booked / rows.length * 100) : 0}%</div><div class="s">of enquiries booked</div></div>
-        <div class="dsqe-kpi"><div class="l">Referrals paid</div><div class="n">${paidRefs.length}</div><div class="s">£${income.toFixed(0)} paid in this period</div></div>
+        <div class="dsqe-kpi"><div class="l">Enquiries</div><div class="n">${sum.enquiries}</div><div class="s">${sum.waiting} still waiting · ${sum.enquiriesThatBooked} of them booked so far</div></div>
+        <div class="dsqe-kpi"><div class="l">Students booked</div><div class="n" style="color:#4ade80">${sum.booked}</div><div class="s">matches Referrals · ${sum.unlinked.length} with no enquiry</div></div>
+        <div class="dsqe-kpi"><div class="l">Booking rate</div><div class="n">${sum.enquiries ? Math.round(sum.rate * 100) : 0}%</div><div class="s">students booked ÷ enquiries</div></div>
+        <div class="dsqe-kpi"><div class="l">Given to instructors</div><div class="n">${sum.given}</div><div class="s">${sum.notYet} not booked yet · ${sum.left} left</div></div>
+        <div class="dsqe-kpi"><div class="l">Fees paid</div><div class="n">${paidRefs.length}</div><div class="s">£${income.toFixed(0)} paid in these dates</div></div>
+        <div class="dsqe-kpi"><div class="l">Ad spend</div><div class="n">${money(sp.total)}</div><div class="s">${sum.booked && sp.total ? "£" + (sp.total / sum.booked).toFixed(2) + " per booked student" : "–"}${sp.estimated ? " · partly estimated" : ""}</div></div>
       </div>
+      ${reconCard(sum)}
+      ${adsCard()}
       ${ccCard()}
       ${nuCard()}
       <div class="dsqe-two">
@@ -19692,9 +19869,12 @@ document.addEventListener('click',e=>{
           </tbody></table></div>` : `<div class="muted">No enquiries in this period.</div>`}
         </div>
       </div>`;
-    ccInit();nuInit();
-    p.querySelectorAll(".dsqe-chip[data-r]").forEach(b => b.addEventListener("click", async () => { S.range = b.dataset.r; if (S.range !== "custom") { await load(); } render(); }));
-    const ap = $("#dsqeApply"); if (ap) ap.addEventListener("click", async () => { S.from = $("#dsqeFrom").value ? new Date($("#dsqeFrom").value) : null; S.to = $("#dsqeTo").value ? new Date($("#dsqeTo").value) : null; if (!S.from || !S.to) { toast("Pick both dates", "warn"); return; } await load(); render(); });
+    ccInit();nuInit();adsInit();
+    if (keepOpen.recon && $("#dsqeRecon")) $("#dsqeRecon").open = true;
+    p.querySelectorAll(".dsqe-chip[data-r]").forEach(b => b.addEventListener("click", async () => { S.range = b.dataset.r; if (S.range === "custom" && !S.from) { const m = N().range("month"); S.from = m.from; S.to = m.to; } await load(); render(); }));
+    const ap = $("#dsqeApply"); if (ap) ap.addEventListener("click", async () => { S.from = $("#dsqeFrom").value; S.to = $("#dsqeTo").value; if (!S.from || !S.to) { toast("Pick both dates", "warn"); return; } await load(); render(); });
+    const rf = $("#dsqeRefresh"); if (rf) rf.addEventListener("click", async () => { rf.disabled = true; await load(true); render(); toast("Up to date", "success"); });
+    const tr = $("#dsqeToRefs"); if (tr) tr.addEventListener("click", () => { try { window.setRefRange && window.setRefRange(r.from, r.to); switchTab("referrals"); window.setActiveTab && setActiveTab("referrals"); } catch (e) {} });
     $("#dsqeLogBtn").addEventListener("click", openLog);
   }
 
@@ -19798,7 +19978,7 @@ document.addEventListener('click',e=>{
 .dsqmon-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
 .dsqmon-item{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;background:var(--card-bg);border:1px solid var(--bdr);border-left:4px solid var(--gold);border-radius:12px;padding:13px 14px;cursor:pointer;color:var(--txt);min-height:64px;touch-action:manipulation;transition:border-color .15s,background .15s}
 .dsqmon-item:hover,.dsqmon-item:focus-visible{background:var(--dk2);outline:none;border-color:var(--bdr2)}
-.dsqmon-item.red{border-left-color:#ef4444}.dsqmon-item.amber{border-left-color:var(--gold)}.dsqmon-item.blue{border-left-color:#3b82f6}
+.dsqmon-item.red{border-left-color:#ef4444}.dsqmon-item.amber{border-left-color:var(--gold)}.dsqmon-item.blue{border-left-color:#3b82f6}.dsqmon-item.green{border-left-color:#22c55e}.dsqmon-item.green .cnt{color:#4ade80}
 .dsqmon-item .cnt{font-family:'Oswald',sans-serif;font-size:1.55rem;line-height:1;min-width:34px;text-align:center}
 .dsqmon-item.red .cnt{color:#f87171}.dsqmon-item.amber .cnt{color:var(--gold)}.dsqmon-item.blue .cnt{color:#60a5fa}
 .dsqmon-item .t{font-weight:700;font-size:.85rem}
@@ -19924,12 +20104,16 @@ document.addEventListener('click',e=>{
       q(c.from("transfer_requests").select("id,created_at").eq("status", "pending")),
       q(c.from("instructor_change_requests").select("id,created_at").eq("status", "pending")),
       q(c.from("instructors").select("id,full_name,created_at").eq("status", "pending")),
-      q(c.from("waiting_list").select("id,created_at,status,student_phone").gte("created_at", since7)),
+      q(c.from("waiting_list").select("id,created_at,status,student_phone,student_name,notes").gte("created_at", new Date(Date.now() - 130 * 864e5).toISOString()).order("created_at", { ascending: true }).range(0, 9999)),
       S.logMissing ? Promise.resolve([]) : q(c.from("admin_activity").select("*").order("created_at", { ascending: false }).limit(6))
     ]);
-    const paidWeek = await q(c.from("referrals").select("id").eq("is_paid", true).gte("paid_at", since7));
+    /* booked = the same rule as Referrals and Enquiries & Bookings (admin-numbers.js): paid or ✅ confirmed, each student once */
+    const refsRecent = await q(c.from("referrals").select("id,student_name,student_phone,created_at,is_paid,paid_at,is_cancelled,is_credit,flag_color,admin_notes,reply_status,instructor_id,amount").gte("created_at", new Date(Date.now() - 400 * 864e5).toISOString()).range(0, 9999));
+    let nums = null;
+    try { const NN = window.DSQNumbers, enqU = NN.uniqueEnquiries(enqWeek); nums = { week: NN.summarise({ range: NN.range("week"), enquiries: enqU, refs: refsRecent }), month: NN.summarise({ range: NN.range("month"), enquiries: enqU, refs: refsRecent }), today: NN.summarise({ range: NN.range("today"), enquiries: enqU, refs: refsRecent }) }; } catch (e) { console.warn("dashboard numbers", e); }
+    const paidWeek = refsRecent.filter(f => f.is_paid && f.paid_at && new Date(f.paid_at) >= new Date(since7));
     const uniq = rows => { const seen = new Set(); return rows.filter(r => { let p = String(r.student_phone || "").replace(/\D/g, ""); if (p.indexOf("44") === 0) p = "0" + p.slice(2); if (p.length < 10) return true; if (seen.has(p)) return false; seen.add(p); return true; }); };
-    return { waiting: uniq(waiting), enqWeek: uniq(enqWeek.slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at))), unpaid: refs.filter(r => window._refAwaiting ? window._refAwaiting(r) : (parseFloat(r.amount) || 0) > 0) /* not confirmed booked yet */, sreq, resch, transf, chg, pend, paidWeek, logs, today0 };
+    return { nums, waiting: uniq(waiting), enqWeek: uniq(enqWeek.filter(r => new Date(r.created_at) >= new Date(since7)).sort((a, b) => new Date(a.created_at) - new Date(b.created_at))), unpaid: refs.filter(r => window._refAwaiting ? window._refAwaiting(r) : (parseFloat(r.amount) || 0) > 0) /* not confirmed booked yet */, sreq, resch, transf, chg, pend, paidWeek, logs, today0 };
   }
   function items(d) {
     const out = [];
@@ -19974,11 +20158,12 @@ document.addEventListener('click',e=>{
       ${list.length ? `<div class="dsqmon-list">${list.map(i => `<button class="dsqmon-item ${i.cls}" data-tab="${i.tab}"><span class="cnt">${i.n}</span><span style="min-width:0"><div class="t">${h(i.t)}</div><div class="d">${h(i.dsc)}</div></span><i class="bi bi-chevron-right go"></i></button>`).join("")}</div>`
         : `<div class="dsqmon-allclear"><i class="bi bi-check-circle-fill" style="font-size:1.2rem"></i>All clear — nothing waiting for you right now.</div>`}
       <div class="dsqmon-stats">
-        <div class="dsqmon-stat"><div class="l">Enquiries today</div><div class="n">${todayEnq}</div></div>
-        <div class="dsqmon-stat"><div class="l">Enquiries · 7 days</div><div class="n">${d.enqWeek.length}</div></div>
-        <div class="dsqmon-stat"><div class="l">Booked · 7 days</div><div class="n" style="color:#4ade80">${d.paidWeek.length}</div></div>
+        <div class="dsqmon-stat"><div class="l">Enquiries today</div><div class="n">${d.nums ? d.nums.today.enquiries : todayEnq}</div></div>
+        <div class="dsqmon-stat"><div class="l">Enquiries · this week</div><div class="n">${d.nums ? d.nums.week.enquiries : d.enqWeek.length}</div></div>
+        <div class="dsqmon-stat"><div class="l">Booked · this week</div><div class="n" style="color:#4ade80">${d.nums ? d.nums.week.booked : "–"}</div></div>
         <div class="dsqmon-stat"><div class="l">Waiting now</div><div class="n">${d.waiting.length}</div></div>
       </div>
+      ${d.nums ? `<button class="dsqmon-item green" data-tab="enquiries" style="margin-top:8px;width:100%"><span class="cnt">${d.nums.month.enquiries ? Math.round(d.nums.month.rate * 100) : 0}%</span><span style="min-width:0"><div class="t">Enquiries &amp; Bookings — this month</div><div class="d">${d.nums.month.enquiries} enquiries · ${d.nums.month.booked} students booked · ${d.nums.month.given} given to instructors · fees paid this week: ${d.paidWeek.length} — same numbers as Referrals</div></span><i class="bi bi-chevron-right go"></i></button>` : ""}
       ${tcard}
       <div class="dsqmon-notif">
         <span class="dot" style="background:${nOk ? "#4ade80" : ns.perm === "denied" ? "#ef4444" : "var(--gold)"}"></span>
@@ -20023,12 +20208,12 @@ document.addEventListener('click',e=>{
     box.innerHTML = `<div class="section-label"><i class="bi bi-heart-pulse me-2" style="color:var(--gold)"></i>Instructor health — last 30 days</div><div style="font-size:.8rem;color:var(--txt3)">Loading…</div>`;
     const c = db(); const since = new Date(Date.now() - 30 * 864e5).toISOString();
     const [refs30, unpaidAll, ins] = await Promise.all([
-      q(c.from("referrals").select("*").gte("created_at", since)),
-      q(c.from("referrals").select("*").eq("is_paid", false).eq("is_cancelled", false)),
+      q(c.from("referrals").select("*").gte("created_at", since).range(0, 9999)),
+      q(c.from("referrals").select("*").eq("is_paid", false).eq("is_cancelled", false).range(0, 9999)),
       q(c.from("instructors").select("id,full_name,status,last_login,instructor_model").eq("status", "approved"))
     ]);
     const list = (ins.length ? ins : instrs().filter(i => i.status === "approved")).map(i => {
-      const g = refs30.filter(r => r.instructor_id === i.id && !r.is_cancelled);
+      const g = refs30.filter(r => r.instructor_id === i.id && !r.is_cancelled && !r.is_credit);
       const b = g.filter(r => window._refAdminBooked ? window._refAdminBooked(r) : r.is_paid).length;   // booked = confirmed by admin (or paid)
       const u = unpaidAll.filter(r => r.instructor_id === i.id && (window._refOwes ? window._refOwes(r) : (parseFloat(r.amount) || 0) > 0));   // fees owed
       const oldest = u.reduce((a, r) => Math.max(a, days(r.created_at)), 0);
@@ -20040,7 +20225,7 @@ document.addEventListener('click',e=>{
       return { i, given: g.length, booked: b, rate: g.length ? Math.round(b / g.length * 100) : null, unpaid: u.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0), oldest, flags, score: flags.filter(f => f[0] === "r").length * 10 + flags.filter(f => f[0] === "a").length };
     }).sort((a, z) => z.score - a.score || z.given - a.given);
     box.innerHTML = `<div class="section-label"><i class="bi bi-heart-pulse me-2" style="color:var(--gold)"></i>Instructor health — last 30 days</div>
-      <div style="font-size:.74rem;color:var(--txt3);margin:-4px 0 10px">Given = students assigned · Booked = referral paid · problems shown first</div>
+      <div style="font-size:.74rem;color:var(--txt3);margin:-4px 0 10px">Given = students assigned · Booked = paid or ✅ confirmed (the same rule as Referrals) · problems shown first</div>
       <div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><table class="dsqmon-health"><thead><tr><th>Instructor</th><th class="n">Given</th><th class="n">Booked</th><th class="n">Rate</th><th class="n hide-s">Unpaid</th><th class="hide-s">Status</th></tr></thead><tbody>
       ${list.map(r => `<tr><td><div style="font-weight:600">${h(r.i.full_name || r.i.name || "—")}</div><div style="font-size:.68rem;color:var(--txt3)">${h(r.i.instructor_model ? r.i.instructor_model[0].toUpperCase() + r.i.instructor_model.slice(1) : "")}${r.i.last_login ? (r.i.model ? " · " : "") + "last login " + ago(r.i.last_login) + " ago" : ""}</div><div class="show-s">${r.flags.map(f => `<span class="dsqmon-flag ${f[0]}">${h(f[1])}</span>`).join("")}</div></td><td class="n">${r.given}</td><td class="n">${r.booked}</td><td class="n">${r.rate == null ? "—" : r.rate + "%"}</td><td class="n hide-s">${r.unpaid ? "£" + r.unpaid.toFixed(0) : "—"}</td><td class="hide-s">${r.flags.map(f => `<span class="dsqmon-flag ${f[0]}">${h(f[1])}</span>`).join("")}</td></tr>`).join("") || `<tr><td colspan="6" style="color:var(--txt3)">No approved instructors.</td></tr>`}
       </tbody></table></div>`;
