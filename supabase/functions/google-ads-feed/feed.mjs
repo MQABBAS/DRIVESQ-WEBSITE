@@ -62,6 +62,20 @@ export function rows(wl, refs, { now = Date.now(), franchise = new Set(), fee = 
   return out.sort((a, b) => a.at - b.at).filter(r => !seen.has(r.gclid) && seen.add(r.gclid));
 }
 
+/* "2027-01-05 12:00:00+00:00" (UK time, with its offset): for Google Ads Data Manager, which has no time-zone line */
+export function ukTimeOffset(ms) {
+  const off = (new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", timeZoneName: "longOffset" }).formatToParts(new Date(ms)).find(x => x.type === "timeZoneName") || {}).value || "GMT";
+  const m = /GMT([+-]\d{2}):?(\d{2})?/.exec(off);
+  return ukTime(ms) + (m ? m[1] + ":" + (m[2] || "00") : "+00:00");
+}
+
+/* Data Manager (scheduled HTTPS import): the first line must be the column names. */
+export function csvDataManager(list) {
+  const lines = ["Google Click ID,Conversion Time,Conversion Value,Conversion Currency"];
+  list.forEach(r => lines.push([r.gclid, ukTimeOffset(r.at), r.value.toFixed(2), "GBP"].join(",")));
+  return lines.join("\n") + "\n";
+}
+
 export function csv(list) {
   const lines = ["Parameters:TimeZone=Europe/London", "Google Click ID,Conversion Name,Conversion Time,Conversion Value,Conversion Currency"];
   list.forEach(r => lines.push([r.gclid, CONVERSION_NAME, ukTime(r.at), r.value.toFixed(2), "GBP"].join(",")));
