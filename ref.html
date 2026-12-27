@@ -81,10 +81,12 @@ textarea::placeholder{color:var(--txt3)}
   async function init(){
     if(!id||!/^[0-9a-f-]{20,}$/i.test(id))return fail('This link isn\'t complete. Please open it straight from the message we sent you.');
     try{
-      var rows=await get('referrals?id=eq.'+encodeURIComponent(id)+'&select=*');
-      if(!rows||!rows.length)return fail('We couldn\'t find this student. It may have been removed.');
-      ref=rows[0];
-      try{var ins=await get('instructors?id=eq.'+encodeURIComponent(ref.instructor_id)+'&select=id,full_name');instr=ins&&ins[0];}catch(e){}
+      // read through dsq_ref_get: only this one referral, only the fields this page needs (the referrals table is closed to the public)
+      var rr=await fetch(SB_URL+'/rest/v1/rpc/dsq_ref_get',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},H),body:JSON.stringify({p_id:id})});
+      if(!rr.ok)throw new Error(rr.status);
+      ref=await rr.json();
+      if(!ref||!ref.id)return fail('We couldn\'t find this student. It may have been removed.');
+      instr={id:ref.instructor_id,full_name:ref.instructor_name||''};
     }catch(e){return fail('Connection problem — check your signal and try again.');}
     if(ref.is_cancelled)return showDone('ℹ️','No update needed','This student was taken off your list, so there\'s nothing to do. Thanks!');
     if(ref.is_paid&&!pre)return showDone('✅','All sorted','We already have '+esc(ref.student_name||'this student')+' down as booked. Thanks!');
@@ -123,7 +125,10 @@ textarea::placeholder{color:var(--txt3)}
     var note=((document.getElementById('note')||{}).value||'').trim();
     var now=new Date().toISOString(), ok=false;
     try{
-      var r=await fetch(SB_URL+'/rest/v1/referrals?id=eq.'+encodeURIComponent(id),{method:'PATCH',headers:Object.assign({},H,{'Prefer':'return=minimal'}),body:JSON.stringify((function(){var b=window.DSQMarks&&DSQMarks.build(ref,KEY[choice],{note:note,name:((instr&&instr.full_name)||'').split(' ')[0]});return b?b.patch:Object.assign({reply_status:choice,reply_note:note||null,replied_at:now},flagFor(choice));})())});
+      var b=window.DSQMarks&&DSQMarks.build(Object.assign({},ref,{admin_notes:''}),KEY[choice],{note:note,name:((instr&&instr.full_name)||'').split(' ')[0]});
+      var pt=b?b.patch:Object.assign({reply_status:choice,reply_note:note||null},flagFor(choice));
+      var r=await fetch(SB_URL+'/rest/v1/rpc/dsq_ref_update',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},H),body:JSON.stringify({p_id:id,p_reply:pt.reply_status||choice,p_note:note||null,p_line:(b&&b.line)||null,p_flag:pt.flag_color||null})});
+      if(r.ok){var okv=await r.json().catch(function(){return false;});if(okv!==true)r={ok:false};}
       ok=r.ok;
     }catch(e){}
     if(!ok){ // database not upgraded yet → leave it as an instructor report instead
