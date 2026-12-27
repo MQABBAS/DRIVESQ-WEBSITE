@@ -34,6 +34,9 @@ ok(refs.every(x => ctx.b(x) === F.booked(x)) && [{ flag_color: "green", reply_st
 const dm = F.csvDataManager(r).trim().split("\n");
 ok(dm[0] === "Google Click ID,Conversion Time,Conversion Value,Conversion Currency" && dm[1] === "AAA111,2027-01-05 12:00:00+00:00,30.00,GBP", "Data Manager file: column names first, time with offset: " + dm[1]);
 ok(F.ukTimeOffset(Date.parse("2027-07-05T11:00:00Z")) === "2027-07-05 12:00:00+01:00", "summer time shows +01:00");
+const twice = F.rows([wl[0], { student_name: "", student_phone: wl[0].student_phone, created_at: wl[0].created_at, notes: "Google click: gclid:AAA111 @ " + iso(now - 10 * D) }], refs, { now });
+ok(twice.length === 1, "a click in both the waiting list and the kept copy is counted once");
+ok(F.rows([{ student_name: "Ali Khan", student_phone: "07700900111", created_at: iso(now - 10 * D), notes: "Google click: gclid:AAA111 @ " + iso(now - 10 * D) }], refs, { now }).length === 1, "booking removed from the list: the kept click still matches");
 const idx = fs.readFileSync("supabase/functions/google-ads-feed/index.ts", "utf8");
 ok(/same\(given\(req\), KEY\)/.test(idx) && /KEY\.length < 20/.test(idx), "the link needs the secret password");
 console.log(f ? f + " FAILED" : "ALL PASS"); process.exit(f ? 1 : 0);

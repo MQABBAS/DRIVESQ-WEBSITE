@@ -32,15 +32,18 @@ serve(async (req) => {
   if (!same(given(req), KEY)) return new Response("Unauthorised", { status: 401, headers: { "WWW-Authenticate": 'Basic realm="DriveSQ"' } });
   const db = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
   const since = new Date(Date.now() - 92 * 864e5).toISOString();
-  const [wl, refs, instrs] = await Promise.all([
+  const [wl, kept, refs, instrs] = await Promise.all([
     db.from("waiting_list").select("student_name,student_phone,notes,created_at").gte("created_at", since).ilike("notes", "%Google click: %").limit(5000),
+    // clicks kept by the keep_google_ad_click trigger, so a booking removed from the list still counts
+    db.from("google_ad_clicks").select("student_name,student_phone,click_line,created_at").gte("created_at", since).limit(5000),
     db.from("referrals").select("student_name,student_phone,amount,instructor_id,is_paid,is_cancelled,is_credit,flag_color,admin_notes,reply_status,created_at").gte("created_at", since).limit(10000),
     db.from("instructors").select("id,instructor_model")
   ]);
   if (wl.error || refs.error) return new Response("Database error", { status: 500 });
   const franchise = new Set((instrs.data || []).filter(i => String(i.instructor_model || "").toLowerCase() === "franchise").map(i => String(i.id)));
   const fee = Date.now() >= Date.parse("2027-01-01T00:00:00Z") ? 30 : 25;
-  const list = rows(wl.data, refs.data, { franchise, fee });
+  const clicks = [...(wl.data || []), ...((kept.data || []).map(k => ({ student_name: k.student_name, student_phone: k.student_phone, notes: k.click_line, created_at: k.created_at })))];
+  const list = rows(clicks, refs.data, { franchise, fee });
   // Data Manager format (column names on the first line). ?format=classic gives the manual-upload format.
   const body = new URL(req.url).searchParams.get("format") === "classic" ? csv(list) : csvDataManager(list);
   return new Response(body, {
