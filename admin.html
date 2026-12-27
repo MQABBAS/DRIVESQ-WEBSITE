@@ -3453,7 +3453,7 @@ alter table lessons add column if not exists instructor_pay_settled boolean defa
       <div class="col-12 col-sm-6"><label class="dsq-lbl">Badge Type</label><select class="dsq-inp" id="edit-type"><option value="ADI">ADI</option><option value="PDI">PDI</option></select></div>
       <div class="col-12 col-sm-6"><label class="dsq-lbl">Instructor Model</label><select class="dsq-inp" id="edit-model"><option value="referral">Referral</option><option value="franchise">Franchise</option><option value="unsure">Unsure</option></select></div>
       <div class="col-12 col-sm-6" id="edit-frfee-wrap" style="display:none"><label class="dsq-lbl">Weekly franchise fee (£)</label><input type="number" min="0" step="1" class="dsq-inp" id="edit-frfee" placeholder="Default"/><div style="font-size:.66rem;color:var(--txt4);margin-top:3px">Used in their Monday 7am fee reminder. Leave blank for the default (Growth → settings).</div></div>
-      <div class="col-12 col-sm-6" id="edit-reffee-wrap" style="display:none"><label class="dsq-lbl">Referral fee per student (£)</label><input type="number" min="0" step="1" class="dsq-inp" id="edit-reffee" placeholder="Default £25"/><div style="font-size:.66rem;color:var(--txt4);margin-top:3px">Recorded each time a student is given to them, by auto-assign or by hand. Leave blank for the default £25. Franchise instructors pay no referral fee.</div></div>
+      <div class="col-12 col-sm-6" id="edit-reffee-wrap" style="display:none"><label class="dsq-lbl">Referral fee per student (£)</label><input type="number" min="0" step="1" class="dsq-inp" id="edit-reffee" placeholder="Default £30 from 1 Jan"/><div style="font-size:.66rem;color:var(--txt4);margin-top:3px">Recorded each time a student is given to them, by auto-assign or by hand. Leave blank for the default (£25, or £30 from 1 January 2027; a £25 fee becomes £30 from then). Franchise instructors pay no referral fee.</div></div>
       <div class="col-12 col-sm-6"><label class="dsq-lbl">Badge Expiry Date</label><input class="dsq-inp" id="edit-badge-expiry" type="date" oninput="updateBadgeExpiryStatus(this.value)"/></div>
       <div class="col-12 col-sm-6 d-flex align-items-end"><div id="edit-badge-expiry-status" style="font-size:.74rem;padding:6px 10px;border-radius:6px;width:100%;text-align:center"></div></div>
       <div class="col-12 col-sm-6"><label class="dsq-lbl">Lesson Types</label>
@@ -3636,7 +3636,7 @@ alter table lessons add column if not exists instructor_pay_settled boolean defa
           <option value="paid">Already paid</option>
         </select>
       </div>
-      <div style="font-size:.62rem;color:var(--txt4);margin-top:5px"><i class="bi bi-info-circle me-1"></i>Filled in from the instructor's own fee (Edit instructor; default £25, franchise £0). You can change it. Unpaid referrals are tracked in the Referrals tab.</div>
+      <div style="font-size:.62rem;color:var(--txt4);margin-top:5px"><i class="bi bi-info-circle me-1"></i>Filled in from the instructor's own fee (Edit instructor; default £25, £30 from 1 January 2027; franchise £0). You can change it. Unpaid referrals are tracked in the Referrals tab.</div>
     </div>
     <button class="btn-p w-100 mb-2" onclick="confirmAssign()"><i class="bi bi-check-lg me-1"></i>Assign Student</button>
     <button class="btn-s w-100" onclick="closeModal('assignModal')">Cancel</button>
@@ -8454,12 +8454,16 @@ async function _frCfg(force){
 }
 /* New-instructor terms: instructors who joined on or after c.newFrom (16 Nov 2026) default to £60 a week; earlier ones keep franchiseDef. A fee set on the profile (franchiseBy) always wins. */
 function _frFeeOf(id){const c=_frCfgCache;if(!c)return null;const v=parseFloat((c.franchiseBy||{})[id]);if(!isNaN(v))return v;const i=(typeof allInstrs!=='undefined'?allInstrs:[]).find(x=>x.id===id);const nf=c.newFrom||'2026-11-16';return(i&&i.created_at&&String(i.created_at).slice(0,10)>=nf)?(parseFloat(c.franchiseNew)||60):(parseFloat(c.franchiseDef)||0);}
-/* Referral fee for one instructor: franchise = £0; else the fee set on their profile (refFeeBy), else the default (Auto-assign settings, £25). */
-function _refFeeDefault(){try{const v=parseFloat(window.DSQAA&&DSQAA._cfg&&DSQAA._cfg().refFee);if(!isNaN(v))return v;}catch(e){}return 25;}
+/* Referral fee for one instructor: franchise = £0; else the fee set on their profile (refFeeBy), else the default (Auto-assign settings).
+   From 1 Jan 2027 the standard fee is £30: a fee of £25 (the old standard) or none set is recorded as £30. Referrals already recorded keep their amount. */
+const REF_FEE_RISE_ON='2027-01-01',REF_FEE_NEW=30,REF_FEE_OLD=25;
+function _ukToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London'}).format(new Date());}
+function _refFeeNow(v){if(_ukToday()<REF_FEE_RISE_ON)return isNaN(v)?REF_FEE_OLD:v;return(isNaN(v)||v===REF_FEE_OLD)?REF_FEE_NEW:v;}
+function _refFeeDefault(){let v=NaN;try{v=parseFloat(window.DSQAA&&DSQAA._cfg&&DSQAA._cfg().refFee);}catch(e){}return _refFeeNow(v);}
 function _refFeeOf(id){
   const i=(typeof allInstrs!=='undefined'?allInstrs:[]).find(x=>String(x.id)===String(id));
   if(i&&String(i.instructor_model||'').toLowerCase()==='franchise')return 0;
-  const v=parseFloat(((_frCfgCache||{}).refFeeBy||{})[id]);return isNaN(v)?_refFeeDefault():v;
+  const v=parseFloat(((_frCfgCache||{}).refFeeBy||{})[id]);return isNaN(v)?_refFeeDefault():_refFeeNow(v);
 }
 async function _refFeePrefill(inputId,instrId){
   const el=document.getElementById(inputId);if(!el)return;

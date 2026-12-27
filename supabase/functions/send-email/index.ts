@@ -304,7 +304,7 @@ function statementDesign(ins, ws, rows, paid) {
       (paid.length ? `\n\n**Paid since last week — thank you**\n` + paid.map((r) => `- ${r.student_name || "Student"} · ${money(r._amt)}`).join("\n") : "") +
       `\n\n**How your total is worked out**\n` +
       `- **Who is on the list:** students we referred to you who we've confirmed have booked a lesson with you (we check with you and with the student), and whose fee hasn't been paid yet\n` +
-      `- **The fee for each student:** the referral fee recorded for that student in our referral records — it's shown next to each name (usually £25)\n` +
+      `- **The fee for each student:** the referral fee recorded for that student in our referral records — it's shown next to each name (usually £25, or £30 for students referred from 1 January 2027)\n` +
       `- **The total:** those fees added together — ${rows.map((r) => money(r._amt)).join(" + ")} = **${money(total)}**\n` +
       `- **Not included:** students who haven't booked, students who cancelled or didn't go ahead, students moved to another instructor, replacement students we owe you, and any fee you've already paid\n` +
       `- **When it's made:** automatically every Monday from our records at that moment — so a payment made over the weekend may not show yet. If you've paid, please ignore this email`,

@@ -670,7 +670,10 @@ async function assign(sb: any, cfg: any, b: any, c: any, agreed = false, via = "
     let feeBy: any = {};   // per-instructor referral fee set on their profile (admin › Edit instructor)
     try { const { data: gc } = await sb.from("growth_settings").select("value").eq("key", "config").maybeSingle(); feeBy = (gc && gc.value && gc.value.refFeeBy) || {}; } catch (_) { /* default fee */ }
     const ownFee = parseFloat(feeBy[c.id]);
-    const amount0 = c.model === "franchise" ? 0 : (!isNaN(ownFee) ? ownFee : (parseFloat(cfg.refFee) || 0));   // franchise never pays a referral fee
+    // From 1 Jan 2027 the standard fee is £30: a £25 fee (the old standard) or none set is recorded as £30.
+    const ukToday = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date());
+    const feeNow = (v: number) => ukToday < "2027-01-01" ? v : (isNaN(v) || v === 25 ? 30 : v);
+    const amount0 = c.model === "franchise" ? 0 : feeNow(!isNaN(ownFee) ? ownFee : parseFloat(cfg.refFee));   // franchise never pays a referral fee
     const { data: ref0, error: rerr } = await sb.from("referrals").insert([{ instructor_id: c.id, student_name: b.name, student_phone: b.phone || null, amount: amount0, is_paid: false, paid_at: null, is_cancelled: false, is_credit: false, credit_fulfilled: false, notes: ["Auto-assigned (website booking)", b.postcode ? "Postcode: " + b.postcode : "", pickup ? "Address: " + pickup : "", b.avail ? "Availability: " + b.avail : "", b.ref ? "Ref: " + b.ref : ""].filter(Boolean).join("\n"), admin_notes: `${today()} · 🤖 Auto-assigned to ${c.name} (${c.dist} miles)${via ? " — " + via : direct ? " — details sent straight away, no Accept needed" : ""}`, created_at: now }]).select().single();
     if (rerr || !ref0) { if (claimedWl) { try { await sb.from("waiting_list").update({ status: "waiting", assigned_instructor_id: null }).eq("id", b.id).eq("status", "assigned"); } catch (_) { /* attention below says assign by hand */ } } throw new Error("referral not saved: " + (rerr ? rerr.message : "no row returned")); }
     ref = ref0;

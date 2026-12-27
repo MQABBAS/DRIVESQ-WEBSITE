@@ -66,7 +66,7 @@
     const c = db(); const local = ls.get("cfg", null);
     if (local) Object.assign(G.cfg, local);
     // referral fee rose from £20 to £25 on 2 November 2026 — lift an old saved default once
-    const _lift = () => { if (Number(G.cfg.refFee) === 20 && !ls.get("fee25", false)) { G.cfg.refFee = 25; ls.set("fee25", true); } };
+    const _lift = () => { if (Number(G.cfg.refFee) === 20 && !ls.get("fee25", false)) { G.cfg.refFee = 25; ls.set("fee25", true); } if (Number(G.cfg.refFee) === 25 && new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date()) >= "2027-01-01") G.cfg.refFee = 30; };
     _lift();
     if (!c) return;
     try { const r = await c.from("growth_settings").select("value").eq("key", "config").maybeSingle(); if (r.error) { G.hasCfg = !missingTable(r.error) ? true : false; return; } G.hasCfg = true; if (r.data && r.data.value) { Object.assign(G.cfg, r.data.value); if (Number(G.cfg.refFee) === 20) G.cfg.refFee = 25; } } catch (e) {}
