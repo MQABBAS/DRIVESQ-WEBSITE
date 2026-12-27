@@ -6871,6 +6871,21 @@ async function adminDeleteStudent(skipConfirm){
   }
 }
 
+/* Extras (admin only): everything the student sent with their website booking (full message, where they came from,
+   Google click, consent). Kept in student_booking_extras, which only admin can read. Never sent to instructors. */
+async function _adminStudentExtras(content,studentName,phone){
+  try{
+    const p10=String(phone||'').replace(/\D/g,'').slice(-10);
+    let q=sb.from('student_booking_extras').select('details,created_at').order('created_at',{ascending:false}).limit(5);
+    q=p10.length>=9?q.ilike('student_phone','%'+p10.slice(-9)+'%'):q.ilike('student_name',String(studentName||'').trim()||'-');
+    const{data,error}=await q;if(error||!data||!data.length)return;
+    const box=document.createElement('details');
+    box.style.cssText='margin-top:14px;border:1px solid var(--bdr);border-radius:12px;padding:10px 12px;background:var(--bg2,rgba(255,255,255,.02))';
+    box.innerHTML='<summary style="cursor:pointer;font-weight:600;font-size:.85rem"><i class="bi bi-lock-fill me-1" style="color:var(--txt3)"></i>Extras <span style="font-weight:400;color:var(--txt3);font-size:.74rem">— full booking details, admin only (not sent to instructors)</span></summary>'+
+      data.map(r=>'<div style="margin-top:10px"><div style="font-size:.7rem;color:var(--txt3)">Booking · '+esc(new Date(r.created_at).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}))+'</div><div style="white-space:pre-wrap;font-size:.78rem;line-height:1.45;margin-top:4px;word-break:break-word">'+esc(r.details)+'</div></div>').join('');
+    content.appendChild(box);
+  }catch(e){console.warn('extras',e);}
+}
 async function openAdminStudentProfile(studentName,phone,instrId){
   const modal=document.getElementById('adminStudentProfileModal');
   if(!modal)return;
@@ -7043,6 +7058,7 @@ async function openAdminStudentProfile(studentName,phone,instrId){
     </div>`:''}
   `;
   content.innerHTML=html;
+  _adminStudentExtras(content,studentName,phone);
 }
 
 async function loadAdminChatHistory(acctId,instrId){
@@ -7296,7 +7312,7 @@ function instrNewStudentMsg(d,opts){
   const fmtP=p=>{const x=String(p||'').replace(/\D/g,'');return x.length===11&&x[0]==='0'?x.slice(0,5)+' '+x.slice(5):String(p||'').trim();};
   const notes=String(d.notes||'');
   const get=k=>{const m=notes.match(new RegExp('(?:^|\\n)\\s*'+k+':\\s*([^\\n]+)','i'));return m?m[1].trim():'';};
-  const cleanNotes=_fcCleanNotes(notes).split('\n').join(' · ');
+  const cleanNotes=_instrNotes(notes);
   const pcRaw=String(d.postcode||get('Postcode')||'').trim().toUpperCase().replace(/\s+/g,' ');
   const pcm=String(d.addr||'').toUpperCase().match(/\b([A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2})\b/);
   const postcode=pcRaw||(pcm?pcm[1].replace(/\s+/,' '):'');
@@ -7318,7 +7334,7 @@ function instrNewStudentMsg(d,opts){
               ['🎯',  'Test booked',    d.testDate||get('Test date')],
               ['🏁',  'Test centre',    d.testCentre||get('Test centre')],
               ['🎫',  'Booking ref',    d.ref||get('Ref')],
-              ['📝',  'Notes',          d.extraNotes||cleanNotes]].filter(r=>r[2]);
+              ['📝',  'Notes',          d.extraNotes?_instrNotes(d.extraNotes):cleanNotes]].filter(r=>r[2]);
   const src=d.source||(/\[WEB\]/i.test(notes)?'website booking':'');
   return `Hi ${first} 👋\n\n${b('New student assigned to you'+(src?' — from a '+src:''))}\n\n`+
     rows.map(r=>`${r[0]} ${b(r[1]+':')} ${r[2]}`).join('\n')+
@@ -9736,7 +9752,7 @@ async function confirmAssign(){
     const fp=_reassignContext.fromProfile;
     _reassignContext=null;
     closeModal('assignModal');
-    const ov={phone:s.phone||'',address:_pickup||'',lesson_type:s.type||'',notes:s.notes||''};
+    const ov={phone:s.phone||'',address:_pickup||'',lesson_type:s.type||'',notes:_instrNotes(s.notes||'')};
     const ok=await _adminMoveStudent({accId:fp.accId,profileId:fp.profileId,rosterId:fp.profileId,instrId:fp.instrId,name:fp.name,phone:s.phone||fp.phone,address:_pickup||fp.address},instrId,'Reassigned via Find & Assign',ov);
     if(ok){try{localStorage.removeItem('dsq_fc_draft');}catch(e){}}
     return;
@@ -9784,7 +9800,7 @@ async function confirmAssign(){
   // 2. Add to instructor roster (student_profiles) — CRITICAL, try 3 fallbacks
   let profInserted=false;
   const profBase={instructor_id:instrId,name:s.name,phone:s.phone||null,address:_pickup||null,created_at:new Date().toISOString()};
-  const notesStr=[s.notes,s.avail?'Availability: '+s.avail:'',s.postcode?'Postcode: '+s.postcode:''].filter(Boolean).join('\n')||null;
+  const notesStr=[_instrNotes(s.notes||''),s.avail?'Availability: '+s.avail:'',s.postcode?'Postcode: '+s.postcode:''].filter(Boolean).join('\n')||null;
   let _profNotesDropped=false;
   for(const [pi,payload] of [
     {...profBase,lesson_type:s.type||'Manual',notes:notesStr,availability:s.avail||null},
@@ -9812,7 +9828,7 @@ async function confirmAssign(){
   await sb.from('student_requests').insert([{
     instructor_id:instrId,student_name:s.name,student_phone:s.phone||null,
     pickup_address:null,postcode:s.postcode||null,lesson_type:s.type||'Manual',
-    notes:[s.notes,s.avail?'Availability: '+s.avail:'',_pickup?'Address: '+_pickup:''].filter(Boolean).join('\n')||null,status:'approved',created_at:new Date().toISOString()
+    notes:[_instrNotes(s.notes||''),s.avail?'Availability: '+s.avail:'',_pickup?'Address: '+_pickup:''].filter(Boolean).join('\n')||null,status:'approved',created_at:new Date().toISOString()
   }]).catch(()=>{});
 
   // 3b. Record referral fee
@@ -9824,7 +9840,7 @@ async function confirmAssign(){
     amount:_refAmt,is_paid:_refPaid,
     paid_at:_refPaid?_refNow:null,
     is_cancelled:false,is_credit:false,credit_fulfilled:false,
-    notes:['Assigned via Find & Assign',s.postcode?'Postcode: '+s.postcode:'',_pickup?'Address: '+_pickup:'',s.avail?'Availability: '+s.avail:'',s.notes?'Notes: '+s.notes:''].filter(Boolean).join('\n'),created_at:_refNow
+    notes:['Assigned via Find & Assign',s.postcode?'Postcode: '+s.postcode:'',_pickup?'Address: '+_pickup:'',s.avail?'Availability: '+s.avail:'',_instrNotes(s.notes||'')?'Notes: '+_instrNotes(s.notes||''):''].filter(Boolean).join('\n'),created_at:_refNow
   };
   const{data:_assignRefData,error:_assignRefErr}=await sb.from('referrals').insert([_refRow]).select().single();
   if(_assignRefErr){
@@ -11738,11 +11754,27 @@ function _fcCleanNotes(raw){
     if(/📧|📣|email sent|reminder sent/i.test(l)){if(/welcome email sent|booked email sent|booking received|booking email/i.test(l))sent=true;continue;}
     if(/🎟️|free hour draw/i.test(l)||/^Nervous learner:\s*no\b/i.test(l))continue;   // admin-only draw line / nothing to tell the instructor
     m=l.match(/^Page:\s*(.+)$/i);if(m){if(!path)path=m[1].trim();continue;}
-    if(/^(Email|Ref|Package|Gearbox|Transmission|Service|Postcode|Address|Pick-?up street|Pick-up|Start|Start date|Availability|Source|Landing|Ad campaign|Campaign|Experience|Test date|Test centre|Admin notes|Reassigning from)\s*:/i.test(l))continue;
+    if(/^(Email|Ref|Package|Gearbox|Transmission|Service|Postcode|Address|Pick-?up street|Pick-up|Start|Start date|Availability|Source|Landing|Ad campaign|Campaign|Experience|Test date|Test centre|Admin notes|Reassigning from|Google click|Google ads OK|Referral|Referrer|gclid|gbraid|wbraid|utm_[a-z]+|Device|Browser|IP|Consent|Cookie consent)\s*:/i.test(l))continue;
     const t=l.replace(/^Notes:\s*/i,'').trim();if(!t||seen.has(t.toLowerCase()))continue;seen.add(t.toLowerCase());keep.push(t);
   }
   if(!page&&path){page=path.replace(/^\/+|\.html$/g,'').replace(/[-_\/]+/g,' ').trim();page=page?page.charAt(0).toUpperCase()+page.slice(1):'';}
   return [page?'Booked via: '+page:'',sent?'📧 Booking email sent successfully':'',...keep].filter(Boolean).join('\n');
+}
+/* What an instructor sees in "Notes": only the student's own words, kept short. Everything else from the booking
+   (Google click, source, page, consent, full message) stays admin-only in the student profile's Extras. */
+function _instrNotes(raw,max){
+  max=max||200;
+  const lines=_fcCleanNotes(raw).split('\n').filter(l=>l&&!/^(Booked via:|📧)/.test(l)&&!/\b(gclid|gbraid|wbraid|Google click|Google ads OK)\b/i.test(l));
+  const text=lines.join(' ').replace(/\s+/g,' ').trim();
+  if(text.length<=max)return text;
+  // long message: keep the sentences an instructor needs (nerves, female/male instructor, experience, tests, times, needs)
+  const KEY=/nerv|anxi|scared|confiden|female|male|woman|lady|man\b|lesson|experience|before|refresher|test|exam|pass|automatic|manual|auto\b|evening|morning|weekend|saturday|sunday|weekday|shift|work|school|college|uni|available|asap|urgent|start|soon|dyslex|autis|adhd|disab|medical|deaf|hearing|anxiety|language|english|motorway|intensive|crash|pick ?up|drop/i;
+  const sents=text.match(/[^.!?]+[.!?]*/g)||[text];
+  let picked=sents.map(x=>x.trim()).filter(x=>x&&KEY.test(x)&&!/^(hi|hello|thanks|thank you)\b[^a-z]*$/i.test(x));
+  if(!picked.length)picked=[sents[0].trim()];
+  let out='';
+  for(const x of picked){if((out+' '+x).trim().length>max){if(!out)out=x.slice(0,max).replace(/\s+\S*$/,'');break;}out=(out+' '+x).trim();}
+  return out+(out.length<text.length?' …':'');
 }
 function _extractEmailFromNotes(notes){
   // Parses "Email: xxx@xxx.com" from the notes string saved by the website booking form
