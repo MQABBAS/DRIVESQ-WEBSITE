@@ -20502,7 +20502,7 @@ document.addEventListener('keydown',function(e){ if(e.altKey&&!e.ctrlKey&&!e.met
 <script src="admin-ledger.js?v=20261023a"></script>
 <script src="admin-gads-upload.js?v=20261227a"></script>
 <script src="admin-gads-customers.js?v=20261227a"></script>
-<script src="admin-pro.js?v=20261115c"></script>
+<script src="admin-pro.js?v=20261227a"></script>
 <script src="admin-shell.js?v=20261130a"></script>
 <!-- DSQ-REFMSG START -->
 <script id="dsq-refmsg">
@@ -21084,7 +21084,11 @@ document.addEventListener('keydown',function(e){ if(e.altKey&&!e.ctrlKey&&!e.met
     let last = null; try { last = JSON.parse(localStorage.getItem("dsq_am_last") || "null"); } catch (e) {}
     let waiting = null, escal = [];
     if (ready) { try { waiting = (await plan({})).length; } catch (e) {} escal = REFS.filter(r => !r.is_cancelled && !isBooked(r) && !isCancelled(r) && instrOf(r).instructor_model !== "franchise" && (isUnsure(r) || isUnreach(r)) && ageDays(r.created_at) >= 10 && ageDays(r.created_at) <= 60).slice(0, 12); }
-    c.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start">
+    // Referrals stays simple: one short line; the email settings open only when asked for
+    const open = localStorage.getItem("dsq_am_open") === "1";
+    c.style.padding = open ? "14px 16px" : "8px 12px";
+    const bar = `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:.78rem"><i class="bi bi-envelope-heart" style="color:#60a5fa"></i><span>Automatic emails ${ready ? "are on" : "are off (Email not set up)"}</span>${escal.length ? `<span style="color:#f87171">· ⚠️ ${escal.length} need${escal.length === 1 ? "s" : ""} your call</span>` : ""}<button type="button" class="btn-s" data-amtoggle style="font-size:.72rem;padding:3px 10px;margin-left:auto">${open ? "Hide" : "Email settings"}</button></div>`;
+    c.innerHTML = open ? bar + `<div style="margin-top:10px">` + `<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start">
       <div style="flex:1;min-width:240px"><b style="font-family:Oswald,sans-serif;font-size:1rem"><i class="bi bi-envelope-heart me-1" style="color:#60a5fa"></i>Automatic emails &amp; instructor reminders</b>
         <div style="font-size:.74rem;color:var(--txt3);margin-top:2px">${ready ? "Checked every 10 minutes while admin is open. <b>Only new students</b> (referred or booked from " + AUTOMAIL_START.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) + ") are emailed automatically — older students only by hand. Each email goes once per student and is logged in their notes." : "Connect Email first (Email → Setup) to switch these on."}
         ${last ? `<br>Last run ${new Date(last.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}: ${last.sent} student email(s), ${last.instr || 0} instructor reminder(s), ${last.weekly || 0} weekly bulletin(s)${last.failed ? ", " + last.failed + " failed" : ""}.` : ""}${waiting != null ? `<br><b>${waiting}</b> student email(s) waiting.` : ""}${last && last.held ? `<br><b style="color:#f5c518">First run is waiting for you:</b> preview the emails, untick any type you don't want, then press <b>Send now</b>. After that it runs automatically.` : ""}</div>
@@ -21094,7 +21098,7 @@ document.addEventListener('keydown',function(e){ if(e.altKey&&!e.ctrlKey&&!e.met
         ${ready ? mondayHTML() : ""}
         ${escal.length ? `<div style="margin-top:10px;padding:8px 10px;border-radius:10px;background:rgba(248,113,113,.08);border:1px solid rgba(248,113,113,.3);font-size:.76rem"><b style="color:#f87171">⚠️ Needs your call</b> — not booked 10+ days after referral: ${escal.map(r => `<a href="#" data-amref="${r.instructor_id}" style="color:var(--txt);text-decoration:underline">${(r.student_name || "Student").replace(/[<>&"]/g, "")}</a> (${(first(instrOf(r).full_name) || "—").replace(/[<>&"]/g, "")}, ${ageDays(r.created_at)}d)`).join(" · ")}</div>` : ""}
       </div>
-      ${ready ? `<div style="display:flex;flex-wrap:wrap;gap:6px"><button type="button" class="btn-s" id="amPrev" style="font-size:.76rem"><i class="bi bi-eye me-1"></i>Preview</button><button type="button" class="btn-p" id="amNow" style="font-size:.76rem"><i class="bi bi-send me-1"></i>Send now</button><button type="button" class="btn-s" id="amAll" style="font-size:.76rem">Older bookings…</button></div>` : ""}</div>`;
+      ${ready ? `<div style="display:flex;flex-wrap:wrap;gap:6px"><button type="button" class="btn-s" id="amPrev" style="font-size:.76rem"><i class="bi bi-eye me-1"></i>Preview</button><button type="button" class="btn-p" id="amNow" style="font-size:.76rem"><i class="bi bi-send me-1"></i>Send now</button><button type="button" class="btn-s" id="amAll" style="font-size:.76rem">Older bookings…</button></div>` : ""}</div>` + `</div>` : bar;
   }
   function preview() {
     const P = [["web", "Booking received"], ["A", "A · Booked"], ["AB", "A · Welcome back"], ["Anew", "A · New instructor"], ["B", "B · Unsure"], ["B2", "B · Reminder"], ["C", "C · Can't reach"], ["D", "D · Cancelled"], ["I", "Instructor reminder"], ["W", "Weekly bulletin"]];
@@ -21113,6 +21117,7 @@ document.addEventListener('keydown',function(e){ if(e.altKey&&!e.ctrlKey&&!e.met
   }
   document.addEventListener("click", async e => {
     const a = e.target.closest("[data-amref]"); if (a) { e.preventDefault(); try { await openInstrReferrals(a.getAttribute("data-amref")); } catch (er) {} return; }
+    if (e.target.closest("[data-amtoggle]")) { try { localStorage.setItem("dsq_am_open", localStorage.getItem("dsq_am_open") === "1" ? "0" : "1"); } catch (er) {} return card(); }
     const t = e.target.closest("#amPrev,#amNow,#amAll"); if (!t) return;
     if (t.id === "amPrev") return preview();
     t.disabled = true;

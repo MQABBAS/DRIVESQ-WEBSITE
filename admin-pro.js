@@ -15,13 +15,14 @@
 
   /* ───── 1. referral fee ───── */
   const isNewJoiner = i => !!(i && i.created_at && String(i.created_at).slice(0, 10) >= NEW_FROM);
-  function feeFor(id) { const i = instrs().find(x => x.id === id); return i && i.instructor_model === "franchise" ? 0 : (isNewJoiner(i) ? REF_FEE_NEW : REF_FEE); }
+  // admin.html's _refFeeOf is the one fee rule (franchise £0, the instructor's own fee, else the default: £30 from 1 Jan 2027)
+  function feeFor(id) { if (typeof window._refFeeOf === "function") return window._refFeeOf(id); const i = instrs().find(x => x.id === id); return i && i.instructor_model === "franchise" ? 0 : (isNewJoiner(i) ? REF_FEE_NEW : REF_FEE); }
   function fillFee(inputId, instrId) {
     const el = document.getElementById(inputId); if (!el || el.dataset.touched) return;
     el.value = feeFor(instrId);
     let hint = document.getElementById(inputId + "-hint");
     if (!hint) { hint = document.createElement("div"); hint.id = inputId + "-hint"; hint.style.cssText = "font-size:.68rem;color:var(--txt3);margin-top:6px"; el.closest("div[style*='display:flex']")?.after(hint); }
-    if (hint) { const ii = instrs().find(x => x.id === instrId); hint.textContent = feeFor(instrId) ? (isNewJoiner(ii) ? `New instructor (joined from 16 November 2026): referral fee is £${REF_FEE_NEW} — change it here if this one is different.` : `Referral fee is £${REF_FEE} from ${FEE_FROM} — change it here if this one is different.`) : "Franchise instructor — no referral fee."; }
+    if (hint) { const f = feeFor(instrId); hint.textContent = f ? `Referral fee £${f} — change it here if this one is different.` : "Franchise instructor: no referral fee."; }
   }
   document.addEventListener("input", e => { if (/^(assign|cs)-referral-amount$/.test(e.target.id)) e.target.dataset.touched = "1"; });
   document.addEventListener("change", e => { if (e.target.id === "cs-instr") fillFee("cs-referral-amount", e.target.value); });
