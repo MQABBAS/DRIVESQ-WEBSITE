@@ -4420,7 +4420,7 @@ async function loadRoster(){
 
   // Load student accounts — wrapped in try/catch so missing table doesn't break roster
   try{
-    const{data:accounts}=await sb.from('student_accounts').select('id,full_name,student_code,pin,last_login,email,notes').eq('instructor_id',instr.id);
+    const{data:accounts}=await sb.from('student_accounts').select('id,full_name,student_code,pin,last_login,email').eq('instructor_id',instr.id);
     studentAccountMap={};
     (accounts||[]).forEach(a=>{
       if(a.student_code)studentAccountMap[a.student_code]=a;
@@ -8888,6 +8888,94 @@ async function loadMyFeedback(){
 })();
 </script>
 
+<!-- ═══ STUDENT QUICK DETAILS (tap any student name) ═══ -->
+<div class="dsq-overlay" id="stuQuickModal">
+  <div class="dsq-modal">
+    <button class="modal-x" onclick="closeModal('stuQuickModal')" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+    <div id="stuQuickBody"></div>
+  </div>
+</div>
+<script>
+/* Tap a student's name anywhere in the portal: their main details (name, phone, postcode, pick-up, availability, lessons, notes).
+   Phone numbers anywhere in the portal become tap-to-call links. */
+(function(){
+  const lc=v=>String(v||'').toLowerCase().trim();
+  function findStu(name){
+    const k=lc(name);if(!k)return null;
+    let p=(typeof rosterMap!=='undefined'&&rosterMap[k])||null;
+    if(!p&&typeof allStudentsArr!=='undefined')p=(allStudentsArr||[]).find(x=>lc(x.name)===k)||null;
+    return p;
+  }
+  // only what an instructor needs: drop admin / ad-tracking lines that older bookings may still carry
+  function cleanNotes(n){
+    return String(n||'').split('\n').map(l=>l.trim()).filter(l=>l&&!/^(Google click|Google ads OK|Source|Landing|Referral|Referrer|Campaign|Ad campaign|Page|Booked via|Ref)\s*:/i.test(l)&&!/gclid|gbraid|wbraid|📧|\[(WEB|CALL|WHATSAPP|OTHER)\]/i.test(l));
+  }
+  const pick=(lines,k)=>{const re=new RegExp('^'+k+'\\s*:\\s*(.+)$','i');for(const l of lines){const m=l.match(re);if(m)return m[1].trim();}return '';};
+  const _full={};
+  window.openStuQuick=function(name){
+    const k=lc(name);draw(name,Object.assign({},findStu(name)||{},_full[k]||{}),!!(findStu(name)||_full[k]));openModal('stuQuickModal');
+    // always load the saved profile, so every screen shows the same full details
+    try{if(typeof sb!=='undefined'&&typeof instr!=='undefined'&&instr&&instr.id)sb.from('student_profiles').select('*').eq('instructor_id',instr.id).ilike('name',String(name).replace(/[%_]/g,'').trim()).limit(1).then(r=>{
+      const row=r&&r.data&&r.data[0];if(!row)return;_full[k]=row;
+      if(document.getElementById('stuQuickModal').classList.contains('open'))draw(name,Object.assign({},findStu(name)||{},row),true);
+    },()=>{});}catch(e){}
+  };
+  function draw(name,p,known){
+    p=Object.assign({name:name},p);
+    const lines=cleanNotes(p.notes);
+    const addr=p.address||p.addr||pick(lines,'Address')||pick(lines,'Pick-?up street');
+    const pcm=String(addr+' '+(p.postcode||'')+' '+pick(lines,'Postcode')).toUpperCase().match(/\b([A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2})\b/);
+    const postcode=p.postcode||pick(lines,'Postcode')||(pcm?pcm[1]:'');
+    const avail=p.availability||p.avail||pick(lines,'Availability');
+    const type=p.lesson_type||p.type||pick(lines,'Gearbox');
+    const testDate=pick(lines,'Test date'),testCentre=pick(lines,'Test centre'),start=pick(lines,'Start')||pick(lines,'Start date');
+    const shown=/^(Address|Pick-?up street|Postcode|Availability|Gearbox|Test date|Test centre|Start|Start date|Email|Package)\s*:/i;
+    const otherNotes=lines.filter(l=>!shown.test(l)).map(l=>l.replace(/^Notes:\s*/i,'')).join('\n');
+    const phone=p.phone||'';const tel=String(phone).replace(/[^\d+]/g,'');
+    const row=(ic,lab,val,html)=>val?`<div style="display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--bdr)"><span style="width:22px;text-align:center">${ic}</span><div style="flex:1;min-width:0"><div style="font-size:.66rem;color:var(--txt4);text-transform:uppercase;letter-spacing:.5px">${lab}</div><div style="font-size:.86rem;word-break:break-word;white-space:pre-wrap">${html||esc(val)}</div></div></div>`:'';
+    const wa=phone&&typeof waLink==='function'?waLink(phone,''):'';
+    const sn=String(p.name||name).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+    document.getElementById('stuQuickBody').innerHTML=
+      `<h5 style="margin-bottom:4px"><i class="bi bi-person-fill me-2" style="color:var(--red)"></i>${esc(p.name||name)}</h5><div class="modal-sub">Student details</div>`+
+      row('📞','Phone',phone,`<a href="tel:${esc(tel)}" style="color:var(--gold,#f5c518);font-weight:600;text-decoration:none">${esc(phone)}</a>`)+
+      row('📮','Postcode',postcode)+row('📍','Pick-up',addr)+row('🕒','Availability',avail)+row('🚗','Lessons',type)+
+      row('📅','Wants to start',start)+row('🎯','Test date',testDate)+row('🏁','Test centre',testCentre)+row('📧','Email',p.email||'')+
+      row('📝','Notes',otherNotes)+
+      (known?'':`<div style="font-size:.78rem;color:var(--txt4);padding:10px 0">This student isn't on your list yet, so there are no saved details.</div>`)+
+      `<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">`+
+      (tel?`<a class="btn-blue" style="flex:1;text-align:center;text-decoration:none;padding:9px" href="tel:${esc(tel)}"><i class="bi bi-telephone-fill me-1"></i>Call</a>`:'')+
+      (wa?`<a class="btn-wa-sm" style="flex:1;text-align:center;padding:9px" target="_blank" href="${esc(wa)}"><i class="bi bi-whatsapp me-1"></i>WhatsApp</a>`:'')+
+      (known&&typeof openStudentMgmt==='function'?`<button class="btn-gold-sm" style="flex:1;padding:9px" onclick="closeModal('stuQuickModal');openStudentMgmt('${sn}','profile')"><i class="bi bi-person-lines-fill me-1"></i>Full profile</button>`:'')+
+      `</div>`;
+  }
+  /* ---- make names and phone numbers tappable everywhere ---- */
+  const SKIP='input,textarea,select,option,a,button,script,style,[contenteditable],#stuQuickModal,#loginOverlay,svg';
+  const PHONE=/(?:\+44\s?7\d{3}|\b07\d{3})[\s-]?\d{3}[\s-]?\d{3}\b/g;
+  function names(){const m={};try{Object.values(rosterMap||{}).forEach(p=>{if(p&&p.name)m[lc(p.name)]=p.name;});}catch(e){}try{(allStudentsArr||[]).forEach(p=>{if(p&&p.name)m[lc(p.name)]=p.name;});}catch(e){}return m;}
+  function scan(root){
+    if(!root||!root.querySelectorAll)return;
+    const nm=names();
+    // names: small elements whose whole text is a student's name
+    if(Object.keys(nm).length)root.querySelectorAll('div,span,strong,b,td,h5,h6,p,small,li').forEach(el=>{
+      if(el.dataset.stuq||el.children.length||el.closest(SKIP))return;
+      const t=lc(el.textContent);if(!t||t.length>60||!nm[t])return;
+      el.dataset.stuq='1';el.style.cursor='pointer';el.style.textDecoration='underline dotted';el.style.textUnderlineOffset='3px';el.title='Tap for student details';
+      el.addEventListener('click',ev=>{ev.stopPropagation();ev.preventDefault();openStuQuick(nm[t]);});
+    });
+    // phones: plain-text UK numbers become tap-to-call
+    const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>{PHONE.lastIndex=0;return PHONE.test(n.nodeValue)&&!(n.parentElement&&n.parentElement.closest(SKIP))?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT;}});
+    const todo=[];while(w.nextNode())todo.push(w.currentNode);
+    todo.forEach(n=>{
+      const frag=document.createDocumentFragment();let last=0;const v=n.nodeValue;PHONE.lastIndex=0;let m;
+      while((m=PHONE.exec(v))){frag.appendChild(document.createTextNode(v.slice(last,m.index)));const a=document.createElement('a');a.href='tel:'+m[0].replace(/[^\d+]/g,'');a.textContent=m[0];a.style.color='inherit';a.style.textDecoration='underline';a.addEventListener('click',e=>e.stopPropagation());frag.appendChild(a);last=m.index+m[0].length;}
+      frag.appendChild(document.createTextNode(v.slice(last)));n.parentNode.replaceChild(frag,n);
+    });
+  }
+  let t=null;const run=()=>{t=null;try{scan(document.body);}catch(e){console.warn('stuq',e);}};
+  new MutationObserver(()=>{if(!t)t=setTimeout(run,400);}).observe(document.documentElement,{childList:true,subtree:true});
+  document.addEventListener('DOMContentLoaded',run);
+})();
+</script>
 <script src="/dsq-fx.js?v=20261129" defer></script>
 <script src="/dsq-adi.js?v=20261129" defer></script>
 </body>
