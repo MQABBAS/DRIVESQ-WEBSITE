@@ -420,7 +420,7 @@ def gifts():
 <label class="mt-3" style="display:block;font-size:.85rem">Who's it for? (optional)<input id="gvFor" class="form-control" maxlength="40" placeholder="e.g. Amira, for her 17th"></label>
 <p class="mt-3"><a id="gvWa" class="dsqx-btn dsqx-btn--wa" target="_blank" rel="noopener" href="#"><i class="bi bi-whatsapp"></i>Request this voucher on WhatsApp</a></p>
 <p class="sol-note mb-0">We confirm payment and send the voucher. Lessons are booked once the learner has a provisional licence.</p></div>
-<script>(function(){var O=[[40,'Single 1-hour lesson'],[70,'One 2-hour lesson'],[140,'Two 2-hour lessons'],[350,'10-hour block']],sel=1,box=document.getElementById('gvOpts');
+<script>(function(){var O=[[70,'One 2-hour lesson'],[140,'Two 2-hour lessons'],[350,'10-hour block']],sel=1,box=document.getElementById('gvOpts');
 O.forEach(function(o,i){var b=document.createElement('button');b.type='button';b.className='dsqx-btn dsqx-btn--ghost';b.textContent='£'+o[0];b.onclick=function(){sel=i;u();};box.appendChild(b);});
 function u(){var o=O[sel],w=document.getElementById('gvFor').value.trim();document.getElementById('gvVal').textContent='£'+o[0];document.getElementById('gvDesc').textContent=o[1];
 [].forEach.call(box.children,function(b,i){b.style.outline=i===sel?'2px solid #D10A11':'';});

@@ -14,7 +14,7 @@ faq = [
  ("Why are so many learners choosing DriveSQ?",
   "Three things come up again and again in our reviews: one fair price (£35 an hour for manual and automatic), instructors who are patient and calm, and a quick reply on WhatsApp. New learners also get their first 10 hours for £330, paid in advance."),
  ("How much do driving lessons cost with DriveSQ?",
-  "£35 per hour for manual or automatic, with a 2-hour standard lesson at £70. New learners get their first 10 hours for £330 in every area we cover. Intensive courses are £40 an hour."),
+  "£35 per hour for manual or automatic, with a 2-hour standard lesson at £70. New learners get their first 10 hours for £330 in every area we cover. Intensive courses are £35 an hour."),
  ("Are DriveSQ instructors qualified?",
   "DriveSQ instructors are DVSA-approved driving instructors (ADI) or trainee instructors (PDI) working under DVSA's rules. Ask your instructor for their badge at the first lesson."),
  ("How quickly can I start lessons?",

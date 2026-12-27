@@ -191,7 +191,7 @@ def cheap(p):
     n, b, dist, by, s0, r = base(p)
     story = (f"<p>{where(p)} The cheapest hourly rate is not always the cheapest way to a licence. What matters is the total: lessons, the theory test, the driving test, and how many attempts it takes. "
              f"Here is every DriveSQ price and every official fee, so you can add it up before you book.</p>")
-    pt = table(["What", "Price", "Works out at"], [("Single 1-hour lesson", "£40", "£40 an hour"), ("Lessons of 2 hours or more", "£35 an hour", "£70 for 2 hours"), ("10-hour block", "£350", "£35 an hour"),
+    pt = table(["What", "Price", "Works out at"], [("Lessons of 2 hours or more", "£35 an hour", "£70 for 2 hours"), ("10-hour block", "£350", "£35 an hour"),
                                                  ("First 10 hours, new learners", "£330", "£33 an hour"), ("First 10 hours, students and NHS staff", "£320", "£32 an hour")], "Manual and automatic are the same price. Prices are the same in every part of Greater Manchester.")
     ft = table(["Official fee", "Cost", "Paid to"], [("Provisional licence, online", "£34", "DVLA"), ("Theory test", "£23", "DVSA"), ("Driving test, weekday", "£62", "DVSA"), ("Driving test, evening, weekend or bank holiday", "£75", "DVSA")], "Fees from GOV.UK.")
     tt = table(["Hours of lessons", "Lessons (new learner)", "With licence, theory and one weekday test"], [(str(h), f"£{330 + 35 * (h - 10):,}", f"£{330 + 35 * (h - 10) + 34 + 23 + 62:,}") for h in (20, 30, 40, 45)],
