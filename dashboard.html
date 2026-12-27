@@ -2774,7 +2774,7 @@ button:focus:not(:focus-visible) { outline: none !important }
 const SB_URL='https://vwvbfqrlumvoabzkjxoa.supabase.co';
 const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZ3dmJmcXJsdW12b2FiemtqeG9hIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODExNzQ4MzgsImV4cCI6MjA5Njc1MDgzOH0.c5UNle-sh1DYuyqaNYvG9r9ru74EMP89uhdteQu2qho';
 let sb;
-try{sb=supabase.createClient(SB_URL,SB_KEY);}catch(e){document.body.innerHTML='<div style="padding:40px;text-align:center;color:#f87171;font-family:Inter,sans-serif"><h2>Connection Error</h2><p>Could not connect to the database. Please refresh the page.</p></div>';throw e;}
+try{sb=supabase.createClient(SB_URL,SB_KEY,{auth:{storageKey:'dsq-instr-auth'}});}catch(e){document.body.innerHTML='<div style="padding:40px;text-align:center;color:#f87171;font-family:Inter,sans-serif"><h2>Connection Error</h2><p>Could not connect to the database. Please refresh the page.</p></div>';throw e;}
 
 /* ── STATE (declared before auth guard so TDZ never blocks button clicks) ── */
 let weekStart=getMonday(new Date());
@@ -2799,6 +2799,14 @@ let suggestIdx=-1,suggestOpen=false,pickerMode='existing';
 /* ── AUTH ── */
 let instr=null;
 try{instr=JSON.parse(localStorage.getItem('dsq_instructor')||'null');}catch(e){instr=null;}
+/* The database only shows an instructor their own data when they hold a secure session from the sign-in server (instructor-login).
+   Anyone saved as signed in without one (signed in before 27 Dec 2026) is asked to sign in once more. */
+var _dsqNeedsReLogin=false;
+if(instr&&instr.id){
+  let _ok=false;
+  try{const s=JSON.parse(localStorage.getItem('dsq-instr-auth')||'null');const am=s&&s.user&&s.user.app_metadata;_ok=!!(s&&s.refresh_token&&am&&am.role==='instructor'&&String(am.instructor_id)===String(instr.id));}catch(e){}
+  if(!_ok){localStorage.removeItem('dsq_instructor');localStorage.removeItem('dsq_instr_sbsess');instr=null;_dsqNeedsReLogin=true;}
+}
 if(instr&&instr.id){
   // Already logged in — hide overlay immediately so dashboard shows without flash
   const _ov=document.getElementById('loginOverlay');
@@ -2812,6 +2820,7 @@ function logout(){localStorage.removeItem('dsq_instructor');localStorage.removeI
 function showLoginOverlay(){
   document.getElementById('loginOverlay').style.display='block';
   document.body.style.overflow='hidden';
+  if(typeof _dsqNeedsReLogin!=='undefined'&&_dsqNeedsReLogin){const m=document.getElementById('lo-loginMsg');if(m){m.style.display='block';m.style.background='rgba(245,197,24,.06)';m.style.border='1px solid rgba(245,197,24,.18)';m.style.color='#F5C518';m.textContent='🔒 We\'ve made the portal more secure. Please sign in once more with your badge number and password.';}}
   // ping Supabase
   (async function(){
     try{
