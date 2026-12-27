@@ -631,6 +631,41 @@
   }
   currentClick();
 
+  /* Optional "Google ads" consent tickbox, added under the phone box of every learner booking form.
+     Unticked by default. Ticked = the learner agrees DriveSQ may share their name, phone and postcode with Google
+     (Customer Match) to show them DriveSQ ads and measure them. Recorded in the enquiry notes; nothing else uses it. */
+  var ADS_TXT = 'Optional: use my details to show me DriveSQ offers on Google (you can say no, or change your mind any time)';
+  function phoneDigits(v) { var d = String(v || '').replace(/\D/g, ''); if (d.indexOf('44') === 0) d = d.slice(2); return d.replace(/^0+/, '').slice(-10); }
+  function addAdsBoxes(root) {
+    try {
+      var tels = (root || document).querySelectorAll('input[type="tel"]');
+      Array.prototype.forEach.call(tels, function (tel) {
+        if (tel.__dsqAds || tel.closest('#joinForm,#pfForm,[data-no-ads-consent]') || /admin|portal|instructor/i.test(location.pathname)) return;
+        if (tel.id === 'j_p') return;   // instructor recruitment form on the homepage
+        tel.__dsqAds = true;
+        var lab = document.createElement('label');
+        lab.className = 'dsq-adsok-wrap';
+        lab.style.cssText = 'display:flex;gap:8px;align-items:flex-start;font-size:.74rem;line-height:1.35;opacity:.85;margin:6px 0 2px;cursor:pointer;text-align:left;font-weight:400;color:inherit';
+        var box = document.createElement('input');
+        box.type = 'checkbox'; box.className = 'dsq-adsok'; box.style.cssText = 'margin-top:2px;flex:0 0 auto;width:auto';
+        box.__tel = tel;
+        var sp = document.createElement('span');
+        sp.innerHTML = ADS_TXT + '. <a href="/privacy.html#google-ads" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">How</a>';
+        lab.appendChild(box); lab.appendChild(sp);
+        var anchor = tel.parentElement && tel.parentElement.tagName !== 'FORM' && tel.parentElement.children.length <= 3 ? tel.parentElement : tel;
+        anchor.parentNode.insertBefore(lab, anchor.nextSibling);
+      });
+    } catch (e) {}
+  }
+  function adsOkFor(phone) {
+    var want = phoneDigits(phone); if (!want) return false;
+    var boxes = document.querySelectorAll('input.dsq-adsok:checked');
+    for (var i = 0; i < boxes.length; i++) if (boxes[i].__tel && phoneDigits(boxes[i].__tel.value) === want) return true;
+    return false;
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { addAdsBoxes(); }); else addAdsBoxes();
+  var adsT = 0; try { new MutationObserver(function () { if (!adsT) adsT = setTimeout(function () { adsT = 0; addAdsBoxes(); }, 400); }).observe(document.documentElement, { childList: true, subtree: true }); } catch (e) {}
+
   /* add Source/Landing lines to any enquiry posted to the waiting list */
   if (!window.fetch || window.fetch.__dsqSrc) return;
   var orig = window.fetch;
@@ -646,6 +681,9 @@
           var gclick = currentClick();
           if (gclick && r && typeof r === 'object' && !/(^|\n)Google click: /.test(r.notes || '')) {
             r.notes = (r.notes ? r.notes + '\n' : '') + 'Google click: ' + gclick.k + ':' + gclick.v + ' @ ' + new Date(gclick.t).toISOString();
+          }
+          if (r && typeof r === 'object' && !/(^|\n)Google ads OK: /.test(r.notes || '') && adsOkFor(r.student_phone)) {
+            r.notes = (r.notes ? r.notes + '\n' : '') + 'Google ads OK: yes, ticked on the booking form @ ' + new Date().toISOString();
           }
         });
         init = Object.assign({}, init, { body: JSON.stringify(body) });
