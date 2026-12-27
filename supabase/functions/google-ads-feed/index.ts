@@ -1,7 +1,7 @@
 // @ts-nocheck — plain JavaScript in a .ts file
 // DriveSQ — google-ads-feed: the "Learner booked (DriveSQ)" file for Google Ads, fetched by Google on a schedule.
 // Google Ads › Goals › Uploads › Schedules › + › Source: HTTPS › this function's URL, with
-//   …/functions/v1/google-ads-feed/learners-booked.csv  (Data Manager needs .csv)
+//   …/functions/v1/google-ads-feed/learners-booked.csv  (Data Manager needs .csv; ?format=classic = manual-upload format)
 //   username: drivesq   password: the GADS_FEED_KEY secret.        (or add ?key=… to the URL)
 // The file holds only Google click IDs, the date booked and the referral fee: no names, phone numbers or emails.
 // Secrets (Supabase → Edge Functions → Secrets):  GADS_FEED_KEY  a long random password (e.g. 40 letters and digits)
@@ -41,8 +41,8 @@ serve(async (req) => {
   const franchise = new Set((instrs.data || []).filter(i => String(i.instructor_model || "").toLowerCase() === "franchise").map(i => String(i.id)));
   const fee = Date.now() >= Date.parse("2027-01-01T00:00:00Z") ? 30 : 25;
   const list = rows(wl.data, refs.data, { franchise, fee });
-  // …/google-ads-feed/anything.csv → Data Manager format (column names first); …/google-ads-feed → classic upload format.
-  const body = new URL(req.url).pathname.endsWith(".csv") ? csvDataManager(list) : csv(list);
+  // Data Manager format (column names on the first line). ?format=classic gives the manual-upload format.
+  const body = new URL(req.url).searchParams.get("format") === "classic" ? csv(list) : csvDataManager(list);
   return new Response(body, {
     headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="drivesq-learners-booked.csv"', "cache-control": "no-store" }
   });
