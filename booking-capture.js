@@ -601,6 +601,36 @@
   var current = store();
   window.DSQSource = function () { return current; };
 
+  /* Google Ads click ID (gclid, or gbraid/wbraid on iPhone), kept 90 days, the time Google lets a conversion be
+     uploaded against it. Admin → Referrals → "Google Ads upload" sends the ones that became booked learners back
+     to Google, so the campaign learns which searches bring learners who actually book. Latest click wins. */
+  var GKEY = 'dsq_gclick_v1', GDAYS = 90;
+  function clickId() {
+    var q; try { q = new URLSearchParams(location.search); } catch (e) { return null; }
+    var keys = ['gclid', 'gbraid', 'wbraid'];
+    for (var i = 0; i < keys.length; i++) {
+      var v = q.get(keys[i]);
+      if (v && /^[A-Za-z0-9_\-.]{10,200}$/.test(v)) return { k: keys[i], v: v, t: Date.now() };
+    }
+    return null;
+  }
+  /* Only with the visitor's consent (cookie banner "Accept", dsq-analytics.js): Google's rules for UK visitors.
+     Before they choose, the click ID still travels page to page in the address (gtag url_passthrough), so a visitor
+     who accepts later in the visit is still counted. */
+  function consented() { try { return localStorage.getItem('dsq_consent') === 'granted'; } catch (e) { return false; } }
+  var seenClick = clickId();
+  function currentClick() {
+    try {
+      if (!consented()) return null;
+      if (seenClick) { localStorage.setItem(GKEY, JSON.stringify(seenClick)); return seenClick; }
+      var kept = JSON.parse(localStorage.getItem(GKEY) || 'null');
+      if (kept && kept.v && kept.t && Date.now() - kept.t < GDAYS * 864e5) return kept;
+      if (kept) localStorage.removeItem(GKEY);
+    } catch (e) {}
+    return null;
+  }
+  currentClick();
+
   /* add Source/Landing lines to any enquiry posted to the waiting list */
   if (!window.fetch || window.fetch.__dsqSrc) return;
   var orig = window.fetch;
@@ -612,6 +642,10 @@
         rows.forEach(function (r) {
           if (r && typeof r === 'object' && !/(^|\n)Source: /.test(r.notes || '')) {
             r.notes = (r.notes ? r.notes + '\n' : '') + 'Source: ' + current.s + (current.c ? '\nAd campaign: ' + current.c : '') + '\nLanding: ' + current.l;
+          }
+          var gclick = currentClick();
+          if (gclick && r && typeof r === 'object' && !/(^|\n)Google click: /.test(r.notes || '')) {
+            r.notes = (r.notes ? r.notes + '\n' : '') + 'Google click: ' + gclick.k + ':' + gclick.v + ' @ ' + new Date(gclick.t).toISOString();
           }
         });
         init = Object.assign({}, init, { body: JSON.stringify(body) });
