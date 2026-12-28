@@ -77,6 +77,7 @@ for(const t of ['sources','gads','money','list','overview']){await p.evaluate(t=
  if(process.env.SHOT){await p.evaluate(()=>{document.getElementById('mainPage').style.setProperty('display','block','important');});await (await p.$('#panel-enquiries')).screenshot({path:process.env.SHOT.replace('.png','-'+t+'.png')});}
  if(t==='gads')assert.ok(await p.evaluate(()=>{const c=document.getElementById('dsqeGDcv');return c&&c.width>100;}),'daily Google Ads graph is drawn');
  if(t==='sources')assert.ok(await p.evaluate(()=>/WhatsApp \(source not known\)/.test(document.getElementById('dsqeSRCbody').textContent)&&/\d+ enquir(y has|ies have) no known source/.test(document.querySelector('[data-pane="sources"]').textContent)),'sources tab');
+ if(t==='sources'){const c=await p.evaluate(()=>document.getElementById('dsqeSRCbody').textContent.replace(/\s+/g,' '));console.log('COMPARE:',c.slice(0,900));assert.ok(/Paid ads against free routes/i.test(c)&&/Result: of \d+ students booked/.test(c)&&/came free/.test(c)&&/Google search/.test(c),'ads against free comparison');}
  if(t==='money')assert.ok(await p.evaluate(()=>/Left after ads/i.test(document.getElementById('dsqeMoney').textContent)),'money table');}
 assert.strictEqual(await p.evaluate(()=>document.querySelectorAll('#panel-enquiries .dsqe-tab').length),5,'five tabs');assert.ok(await p.evaluate(()=>TABS.includes('enquiries')),'the admin still knows the Enquiries screen');
 // enquiry list: filter to unknown sources, search, and label one with a tap

@@ -71,4 +71,11 @@ assert.deepStrictEqual((({ g, estimated }) => ({ g, estimated }))(N.spendFor({ f
 assert.strictEqual(N.channelOf({ created_at: '2026-12-20T10:00:00Z', notes: 'Source: WhatsApp chat (details read by Claude)' }), 'g');
 assert.strictEqual(N.channelOf({ created_at: '2027-01-01T09:00:00Z', notes: 'Source: WhatsApp chat (details read by Claude)' }), 'wa');
 assert.strictEqual(N.channelOf({ created_at: '2026-12-20T10:00:00Z', notes: 'Source: Friend or family (set by admin)\nSource before: WhatsApp chat (details read by Claude)' }), 'other');
+// free group: search, Maps, AI assistants, direct and the SQ Driving School website; an ad click still wins
+assert.strictEqual(N.channelOf({ notes: '[WEB]\nSource: AI assistant: ChatGPT' }), 'seo');
+assert.strictEqual(N.channelOf({ notes: '[WEB]\nSource: Direct' }), 'seo');
+assert.strictEqual(N.channelOf({ notes: '[SQ DRIVING SCHOOL]\nSource: Friend or family' }), 'seo');
+assert.strictEqual(N.channelOf({ notes: '[SQ DRIVING SCHOOL]\nSource: Google Ads' }), 'g');
+assert.strictEqual(N.channelOf({ notes: '[WEB]\nSource: Friend or family' }), 'other');
+assert.strictEqual(N.freeKindOf({ notes: '[WEB]\nSource: AI assistant: ChatGPT' }), 'AI assistants (ChatGPT etc.)');
 console.log('numbers_rules: all passed');

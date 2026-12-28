@@ -85,15 +85,26 @@
   }
   /** Channel group used for spend: g = Google Ads, ig = Instagram & Facebook Ads, seo = free search,
       wa = came in on WhatsApp and nobody recorded how they found DriveSQ (so it may be an ad, search or a friend), other. */
+  /** Which free route: used to break the free group down. */
+  function freeKindOf(r) {
+    const s = sourceOf(r);
+    if (/^google search/i.test(s)) return "Google search";
+    if (/^google maps/i.test(s)) return "Google Maps";
+    if (/^other search/i.test(s)) return "Other search engines";
+    if (/^ai assistant/i.test(s)) return "AI assistants (ChatGPT etc.)";
+    if (/^direct/i.test(s)) return "Direct (typed the address or a saved link)";
+    return "SQ Driving School website (other)";
+  }
   function channelOf(r) {
     const s = sourceOf(r);
     if (/(instagram|facebook|meta) ads/i.test(s)) return "ig";
     if (/^google ads/i.test(s)) return "g";
-    if (/^(google search|other search|google maps)/i.test(s)) return "seo";
+    /* free (no ad cost): search, Maps, AI assistants, people who came direct, and anyone from the SQ Driving School website */
+    if (/^(google search|other search|google maps|ai assistant|direct)/i.test(s) || /\[SQ DRIVING SCHOOL\]/i.test((r && r.notes) || "")) return "seo";
     if (/^whatsapp/i.test(s)) return "wa";
     return "other";
   }
-  const CHANNELS = [["g", "Google Ads"], ["ig", "Instagram & Facebook Ads"], ["seo", "Free search & Maps"], ["wa", "WhatsApp (how they found us not known)"], ["other", "Other (calls, friends, direct…)"], ["none", "Not linked to an enquiry"]];
+  const CHANNELS = [["g", "Google Ads"], ["ig", "Instagram & Facebook Ads"], ["seo", "Free: search, Maps, AI, direct, SQ site"], ["wa", "WhatsApp (how they found us not known)"], ["other", "Other (calls, friends, direct…)"], ["none", "Not linked to an enquiry"]];
 
   /* ---------- the rules ---------- */
   /** A paid referral that was cancelled because the student moved to another instructor: the student did book. */
@@ -254,7 +265,7 @@
     return { costPerBooking: Math.round(cpb * 100) / 100, costPerEnquiry: Math.round(cpe * 100) / 100, bookingRate: rate, months: hist.length, cpbMin: Math.round(cpbMin * 100) / 100, cpbMax: Math.round(cpbMax * 100) / 100, baseDaily: Math.round(baseDaily * 100) / 100, plans, best };
   }
 
-  const api = { range, ukDay, addDays, inRange, daysIn, niceDay, normPhone, normName, sourceOf, channelOf, CHANNELS, isGiven, isBooked, isUnconfirmedGreen, wasMovedPaid, studentKey, students, uniqueEnquiries, link, summarise, spendFor, forecast };
+  const api = { range, ukDay, addDays, inRange, daysIn, niceDay, normPhone, normName, sourceOf, channelOf, freeKindOf, CHANNELS, isGiven, isBooked, isUnconfirmedGreen, wasMovedPaid, studentKey, students, uniqueEnquiries, link, summarise, spendFor, forecast };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root) root.DSQNumbers = api;
 })(typeof window !== "undefined" ? window : null);
