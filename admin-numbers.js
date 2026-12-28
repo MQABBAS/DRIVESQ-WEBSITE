@@ -67,6 +67,7 @@
 
   /* ---------- where an enquiry came from ---------- */
   const line = (n, k) => { const m = String(n || "").match(new RegExp("(?:^|\\n)\\s*" + k + ":\\s*([^\\n]+)", "i")); return m ? m[1].trim() : ""; };
+  const waAssumeUntil = () => { try { if (typeof window !== "undefined" && window.DSQ_WA_ASSUME_UNTIL != null) return String(window.DSQ_WA_ASSUME_UNTIL); } catch (e) {} return "2027-01-01"; };
   /** Where an enquiry came from. A Google ad is recognised even when it is not the first "Source:" line:
       a WhatsApp enquiry that later gets "Source: Google Ads (…WhatsApp button…)" or a saved "Google click:" is a Google Ads enquiry. */
   function sourceOf(r) {
@@ -75,6 +76,9 @@
     const ga = all.find((v) => /^google ads/i.test(v));
     if (ga) return ga;
     if (/(?:^|\n)\s*Google click:\s*\S/i.test(n)) return "Google Ads (ad click saved)";
+    /* Owner's rule for 2026: a WhatsApp enquiry where nobody recorded how they found DriveSQ is counted as Google Ads.
+       From 1 January 2027 these are counted separately again, so the figures are exact from then on. */
+    if (all[0] && /^whatsapp/i.test(all[0]) && r && r.created_at) { const until = waAssumeUntil(); if (until && ukDay(r.created_at) < until) return "Google Ads (assumed: came by WhatsApp, source not asked)"; }
     if (all[0]) return all[0].replace(/^Referral: /, "Website link: ");
     if (/\[WEB\]/i.test(n)) return "Website (before tracking)";
     return "Not recorded";

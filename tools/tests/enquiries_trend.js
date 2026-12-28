@@ -26,9 +26,16 @@ await p.route('**/*',async r=>{const req=r.request(),u=new URL(req.url());
    const off=+(u.searchParams.get('offset')||0),lim=Math.min(+(u.searchParams.get('limit')||1000),1000);return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(rows.slice(off,off+lim))});}
  if(u.href.includes('/functions/v1/growth-ai'))return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,answer:'Test answer from the AI'})});
  if(u.href.includes('/functions/'))return r.fulfill({status:200,contentType:'application/json',body:'{}'});return u.hostname==='localhost'?r.continue():r.fulfill({status:200,body:''});});
-await p.addInitScript(()=>{localStorage.setItem('dsqm_key',JSON.stringify('k'));localStorage.setItem('dsq_admin_session',JSON.stringify({ok:true,ts:Date.now(),email:'t@t'}));});
+await p.addInitScript(()=>{window.DSQ_WA_ASSUME_UNTIL='';localStorage.setItem('dsqm_key',JSON.stringify('k'));localStorage.setItem('dsq_admin_session',JSON.stringify({ok:true,ts:Date.now(),email:'t@t'}));});
 await p.goto('http://localhost:8765/admin.html',{waitUntil:'domcontentloaded'});await p.waitForTimeout(8000);
 await p.evaluate(()=>switchTab('enquiries'));await p.waitForTimeout(3500);
+// the graph, the figures above it and the channel table all follow the dates picked at the top
+const tot=()=>p.evaluate(()=>+document.getElementById('dsqeCCbody').textContent.match(/Enquiries(\d+)all channels/)[1]);
+const monthN=await tot();await p.evaluate(()=>document.querySelector('#panel-enquiries .dsqe-chip[data-r="since"]').click());await p.waitForTimeout(1200);
+const sinceN=await tot();console.log('enquiries: this month',monthN,'since Sep',sinceN);assert.ok(sinceN>monthN,'figures follow the date range');assert.strictEqual(sinceN,170);
+for(const [v,min] of [['day',60],['week',10],['month',3]]){await p.evaluate(v=>document.querySelector('#dsqeCC [data-v="'+v+'"]').click(),v);await p.waitForTimeout(400);
+ const n=await p.evaluate(()=>Chart.getChart('dsqeCCcv').data.labels.length);assert.ok(n>=min,v+' view has '+n+' groups');assert.strictEqual(await tot(),170,'grouping does not change the totals');}
+await p.evaluate(()=>document.querySelector('#dsqeCC [data-v="week"]').click());await p.waitForTimeout(400);
 const txt=await p.evaluate(()=>document.getElementById('panel-enquiries').textContent.replace(/\s+/g,' '));
 console.log('CHART:',txt.slice(0,900));
 assert.ok(/Google Ads: cost per booked/i.test(txt),'Google Ads cost tile');assert.ok(/Ad spend ÷ all bookings/i.test(txt),'blended tile');
@@ -51,7 +58,7 @@ assert.ok(await p.evaluate(()=>!!document.getElementById('dsqeTRcv')),'trend cha
 const trm=await p.evaluate(()=>[...document.querySelectorAll('#dsqeCCbody table')][0].innerText.replace(/[ \t]+/g,' '));console.log('MONTHS:\n'+trm);
 assert.ok(/£1500/.test(trm),'last month uses the bill');
 await p.evaluate(()=>document.querySelector('#dsqeCC [data-v="all"]').click());await p.waitForTimeout(400);
-assert.ok(await p.evaluate(()=>!document.getElementById('dsqeTRcv')&&/Choose Week or Month/.test(document.getElementById('dsqeCCbody').innerText)),'all-time view explains');
+assert.ok(await p.evaluate(()=>!document.getElementById('dsqeTRcv')&&/Choose Week or Month/.test(document.getElementById('dsqeCCbody').textContent)),'totals view explains');
 await p.evaluate(()=>document.querySelector('#dsqeCC [data-v="week"]').click());await p.waitForTimeout(700);
 if(process.env.SHOT){const bx=await p.evaluate(()=>{const e=document.getElementById('dsqeCC');const hid=[];for(let x=e;x&&x!==document.body;x=x.parentElement){if(x.tagName==='DETAILS')x.open=true;if(getComputedStyle(x).display==='none'){hid.push(x.id||x.className);x.style.setProperty('display','block','important');x.classList.remove('hidden');}}console.log('hidden ancestors',hid.join(','));e.scrollIntoView();const r=e.getBoundingClientRect();return{x:r.x,y:r.y+scrollY,w:r.width,h:r.height};});console.log('box',JSON.stringify(bx));await p.waitForTimeout(500);const el=await p.$('#dsqeCC');await el.screenshot({path:process.env.SHOT});}
 // typing this month's spend remembers the day it covers
@@ -83,6 +90,13 @@ assert.strictEqual(await p.evaluate(()=>window.DSQE_enquiries().filter(e=>e._ch=
 assert.strictEqual(await p.evaluate(id=>window.DSQE_enquiries().find(e=>e.id===id)._ch,pid),'seo');
 await p.evaluate(()=>{document.getElementById('dsqeFch').value='';document.getElementById('dsqeFch').dispatchEvent(new Event('change'));const q=document.getElementById('dsqeQ');q.value='S12';q.dispatchEvent(new Event('input'));});await p.waitForTimeout(300);
 assert.ok(await p.evaluate(()=>{const n=document.querySelectorAll('#dsqeList .dsqe-item').length;return n>0&&n<30;}),'search narrows the list');
+// website bookings show where each one came from, at the top of the card
+const wb=await p.evaluate(()=>{let el=document.getElementById('wbList');if(!el){el=document.createElement('div');el.id='wbList';document.body.appendChild(el);}
+ _webBookingsData=[{id:'x1',student_name:'T One',student_phone:'07700000111',postcode:'BL1 1AA',status:'waiting',created_at:new Date().toISOString(),notes:'[WEB]\nSource: Google search\nGoogle click: gclid:zz @ t'},{id:'x2',student_name:'T Two',student_phone:'07700000112',postcode:'BL1 1AB',status:'waiting',created_at:new Date().toISOString(),notes:'[WEB]\nSource: Google Maps'}];renderWebBookings();return el.textContent.replace(/\s+/g,' ');});
+assert.ok(/Came from: Google Ads \(ad click saved\)/.test(wb)&&/Came from: Google Maps/.test(wb),'website bookings show the source: '+wb.slice(0,200));
+// the 2026 rule: with it switched on, WhatsApp enquiries with no source count as Google Ads
+assert.strictEqual(await p.evaluate(()=>{window.DSQ_WA_ASSUME_UNTIL='2999-01-01';const r=window.DSQE_enquiries().filter(e=>window.DSQNumbers.channelOf(e)==='wa').length;window.DSQ_WA_ASSUME_UNTIL='';return r;}),0);
+assert.ok(await p.evaluate(()=>/Referral fee£\d+/.test(document.getElementById('dsqeCCbody').textContent)&&/Left per booked student/.test(document.getElementById('dsqeCCbody').textContent)),'referral fee shown beside ad cost');
 // phone width: no sideways page scroll
 await p.setViewportSize({width:390,height:800});await p.waitForTimeout(500);
 assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'no sideways scroll on a phone');

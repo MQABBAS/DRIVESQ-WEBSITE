@@ -67,4 +67,8 @@ assert.strictEqual(N.spendFor({ from: '2026-12-01', to: '2026-12-28' }, { months
 assert.strictEqual(N.spendFor({ from: '2026-11-01', to: '2026-11-30' }, { months: { '2026-11': { g: 1929 } }, daily: { g: 40 } }).g, 1929);
 // real daily Google Ads spend wins over the typed month figure for the days it covers
 assert.deepStrictEqual((({ g, estimated }) => ({ g, estimated }))(N.spendFor({ from: '2026-11-29', to: '2026-12-02' }, { months: { '2026-11': { g: 3000 }, '2026-12': { g: 310 } }, daily: { g: 40 }, days: { '2026-11-29': [50, 9, 99, 1], '2026-11-30': [60, 9, 99, 1], '2026-12-01': [70, 9, 99, 1] } })), { g: 190, estimated: false });
+// 2026 rule: a WhatsApp enquiry with no recorded source counts as Google Ads; from 1 Jan 2027 it is its own channel again; a source set by admin always wins
+assert.strictEqual(N.channelOf({ created_at: '2026-12-20T10:00:00Z', notes: 'Source: WhatsApp chat (details read by Claude)' }), 'g');
+assert.strictEqual(N.channelOf({ created_at: '2027-01-01T09:00:00Z', notes: 'Source: WhatsApp chat (details read by Claude)' }), 'wa');
+assert.strictEqual(N.channelOf({ created_at: '2026-12-20T10:00:00Z', notes: 'Source: Friend or family (set by admin)\nSource before: WhatsApp chat (details read by Claude)' }), 'other');
 console.log('numbers_rules: all passed');
