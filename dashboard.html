@@ -8142,11 +8142,13 @@ async function pollStudentUpdates(){
   // Update unread message counts on all students + push when new ones arrive
   let unreadByAcc={};
   try{
-    const{data:unreadData}=await sb.from('student_messages').select('student_account_id,id,created_at').eq('instructor_id',instr.id).eq('sender','student').eq('is_read',false).order('created_at',{ascending:false});
+    const{data:unreadData}=await sb.from('student_messages').select('student_account_id,id,sent_at').eq('instructor_id',instr.id).eq('sender','student').eq('is_read',false).order('sent_at',{ascending:false});
     (unreadData||[]).forEach(m=>{unreadByAcc[m.student_account_id]=(unreadByAcc[m.student_account_id]||0)+1;});
     // Fire local push for newly arrived messages (dedup by message ID)
     const _msgKey='dsq_notified_msgs_'+(instr?.id||'x');
     let _notifiedMsgs;try{_notifiedMsgs=new Set(JSON.parse(localStorage.getItem(_msgKey)||'[]'));}catch(e){_notifiedMsgs=new Set();}
+    // first run on this device: messages already waiting are shown as unread counts, not announced one by one
+    if(localStorage.getItem(_msgKey)===null){try{localStorage.setItem(_msgKey,JSON.stringify((unreadData||[]).map(m=>m.id).slice(-200)));}catch(e){}_notifiedMsgs=new Set((unreadData||[]).map(m=>m.id));}
     let _changed=false;
     (unreadData||[]).forEach(m=>{
       if(!_notifiedMsgs.has(m.id)){

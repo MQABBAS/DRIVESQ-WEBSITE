@@ -1629,7 +1629,7 @@ async function loadTheoryTicks(){
 }
 
 async function loadNotifications(){
-  const{data}=await sb.from('student_messages').select('*').eq('student_account_id',currentStudent.id).eq('is_read',false).order('created_at',{ascending:false}).limit(10);
+  const{data}=await sb.from('student_messages').select('*').eq('student_account_id',currentStudent.id).eq('is_read',false).neq('sender','student').order('sent_at',{ascending:false}).limit(10);
   const msgs=data||[];
   const unread=msgs.length;
   const dot=document.getElementById('notifDot');
@@ -1639,7 +1639,7 @@ async function loadNotifications(){
   list.innerHTML=msgs.map(m=>`<div style="padding:10px 13px;border-bottom:1px solid var(--bdr);cursor:pointer" onclick="markNotifRead('${m.id}')">
     <div style="font-size:.78rem;font-weight:600;color:var(--txt2);margin-bottom:1px">${esc(m.subject||'Notification')}</div>
     <div style="font-size:.7rem;color:var(--txt3);line-height:1.4">${esc(String(m.message||'').replace(/\s*\[req:[^\]]*\]/,''))}</div>
-    <div style="font-size:.6rem;color:var(--txt5);margin-top:3px">${new Date(m.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</div>
+    <div style="font-size:.6rem;color:var(--txt5);margin-top:3px">${new Date(m.sent_at||m.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</div>
   </div>`).join('');
 }
 async function markNotifRead(id){await sb.from('student_messages').update({is_read:true}).eq('id',id);loadNotifications();}
