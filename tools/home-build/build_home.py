@@ -45,6 +45,7 @@ exec(open(os.path.join(HERE, 'parts_seo.py'), encoding='utf-8').read())
 exec(open(os.path.join(HERE, 'parts_app.py'), encoding='utf-8').read())
 exec(open(os.path.join(HERE, 'parts_unique.py'), encoding='utf-8').read())
 exec(open(os.path.join(HERE, 'parts_inline.py'), encoding='utf-8').read())
+exec(open(os.path.join(HERE, 'parts_steady.py'), encoding='utf-8').read())
 
 css = open(os.path.join(HERE, 'white.css'), encoding='utf-8').read()
 js = open(os.path.join(HERE, 'home.js'), encoding='utf-8').read()

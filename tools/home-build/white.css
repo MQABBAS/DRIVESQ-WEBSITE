@@ -321,3 +321,41 @@ html.dsqx-js .hw-rise.is-in { opacity:1; transform:none; }
 .hw-verdict b { display:block; color:var(--hw-ink); } .hw-verdict span { font-size:.9rem; color:#3d3d46; }
 .hw-verdict--b { background:#fff8e6; border-color:#f1cf5b; } .hw-verdict--c { background:#fdecec; border-color:rgba(209,10,17,.35); }
 .hw-plan .dsqx-btn--red { margin-top:6px; }
+
+/* ==========================================================
+   Keeping the page steady while it is scrolled
+   ========================================================== */
+/* the app strip above the booking form is in the page from the start (it used to arrive late and push the form down).
+   Base look copied from dsq-appbar.js, which adds nothing here once it sees the strip. */
+.dsq-appbar { box-sizing:border-box; display:flex; align-items:center; gap:12px; margin:0 0 12px; padding:11px 14px; border-radius:14px; text-align:left; font-family:inherit; }
+.dsq-appbar * { box-sizing:border-box; }
+.dsq-appbar img { width:42px; height:42px; border-radius:11px; flex:none; box-shadow:0 0 0 1px rgba(20,20,40,.1); }
+.dsq-appbar .t { flex:1; min-width:0; line-height:1.3; }
+.dsq-appbar .t b { display:block; font-size:.9rem; font-weight:700; margin:0; }
+.dsq-appbar .t span { display:block; font-size:.74rem; margin-top:1px; }
+.dsq-appbar a.bdg { flex:none; display:inline-flex; align-items:center; gap:7px; background:#000; color:#fff !important; text-decoration:none; border:1px solid #a6a6a6; border-radius:10px; padding:5px 12px 5px 9px; transition:transform .15s; }
+.dsq-appbar a.bdg:hover { transform:scale(1.05); }
+.dsq-appbar a.bdg svg { width:20px; height:20px; fill:#fff; flex:none; }
+.dsq-appbar a.bdg i { display:block; font-style:normal; line-height:1.05; text-align:left; }
+.dsq-appbar a.bdg small { display:block; font-size:.52rem; }
+.dsq-appbar a.bdg strong { display:block; font-size:1rem; font-weight:600; letter-spacing:-.2px; font-family:-apple-system,"SF Pro Display","Helvetica Neue",Arial,sans-serif; }
+@media (max-width:520px) { .dsq-appbar { flex-wrap:wrap; padding:10px 12px; } .dsq-appbar .t { flex:1 1 calc(100% - 56px); } .dsq-appbar a.bdg { margin-left:54px; } }
+
+/* the booking card is no longer a section with a guide hanging in it, so it must not keep the 150px the old
+   "#book-60" rule reserved at the top on phones and tablets */
+@media (max-width:991px) { .hw-hero #book-60.dsqx-wiz { padding-top:clamp(16px,2.6vw,28px) !important; } }
+@media (max-width:767px) { .hw-hero #book-60.dsqx-wiz { padding:18px 14px 16px !important; } }
+
+/* phones and tablets have no empty margin for the hanging guide: it swung over the page and its speech bubble
+   sat on top of buttons (the Next button in the booking form included). It only hangs where there is room. */
+@media (max-width:991px) { .sqa-hang { display:none !important; } }
+
+/* the little car on the progress line shows while the page is moving, then drives out of the way,
+   so it never sits on top of a heading or a button */
+.dsqx-pcar.is-on { opacity:0; transition:opacity .45s ease .7s; }
+.dsqx-pcar.is-on.is-moving { opacity:1; transition:opacity .15s ease 0s; }
+
+/* "More inside the DriveSQ app": the list must never stay invisible if the page is slow to finish loading */
+.app-feat-item.is-shown { opacity:1 !important; transform:none !important; }
+.app-feat-item.is-shown .app-tick { background:#D10A11; }
+.app-feat-item.is-shown .app-tick svg { opacity:1; }

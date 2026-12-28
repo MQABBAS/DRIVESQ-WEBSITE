@@ -36,6 +36,15 @@
     if (reduce || !("IntersectionObserver" in window)) rise.forEach(function (x) { x.classList.add("is-in"); });
     else { var io = new IntersectionObserver(function (es) { es.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add("is-in"); io.unobserve(en.target); } }); }, { rootMargin: "0px 0px -8% 0px", threshold: 0.08 }); rise.forEach(function (x) { io.observe(x); }); }
   }
+  /* "More inside the DriveSQ app": tick the list in as it comes into view. The older code waits for the whole page
+     (every image and outside script) to finish loading, so on a slow connection the card could sit empty. */
+  var feats = Array.prototype.slice.call(document.querySelectorAll(".app-feat-item"));
+  if (feats.length) {
+    var tick = function () { feats.forEach(function (x, i) { setTimeout(function () { x.classList.add("is-shown", "ticked"); }, reduce ? 0 : 120 * i); }); };
+    var card = feats[0].closest(".dsqx-more") || feats[0].parentNode;
+    if (reduce || !("IntersectionObserver" in window)) tick();
+    else { var fo = new IntersectionObserver(function (es) { if (es.some(function (en) { return en.isIntersecting; })) { fo.disconnect(); tick(); } }, { threshold: 0.15 }); fo.observe(card); }
+  }
   /* app links: count taps so the App Store button can be judged */
   document.addEventListener("click", function (e) { var a = e.target.closest && e.target.closest("[data-app-link]"); if (!a) return; try { if (window.gtag) gtag("event", "app_link_click", { location: a.getAttribute("data-app-link") }); } catch (er) {} });
 })();
