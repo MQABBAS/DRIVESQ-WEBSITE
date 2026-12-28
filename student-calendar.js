@@ -113,7 +113,7 @@
     st.busy = {};
     try {
       if (CS() && CS().instructor_id) {
-        var r = await sb.from('lessons').select('lesson_date,start_time,duration_hours').eq('instructor_id', CS().instructor_id).gte('lesson_date', a).lte('lesson_date', b);
+        var r = await sb.rpc('dsq_student_busy', { p_from: a, p_to: b });
         (r.data || []).forEach(function (l) { var s = mins(l.start_time); if (s === null) return; (st.busy[l.lesson_date] = st.busy[l.lesson_date] || []).push([s, s + (+l.duration_hours || 1) * 60]); });
       }
     } catch (e) { }

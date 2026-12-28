@@ -1239,7 +1239,34 @@ function sfxBooking(){}
 <script>
 const SB_URL='https://vwvbfqrlumvoabzkjxoa.supabase.co';
 const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZ3dmJmcXJsdW12b2FiemtqeG9hIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODExNzQ4MzgsImV4cCI6MjA5Njc1MDgzOH0.c5UNle-sh1DYuyqaNYvG9r9ru74EMP89uhdteQu2qho';
-const sb=supabase.createClient(SB_URL,SB_KEY);
+const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{storageKey:'dsq-stu-auth',persistSession:true,autoRefreshToken:true}});
+/* Secure sign-in (28 Dec 2026): the server checks the phone number and gives this learner their own session,
+   so the database only shows them their own data. Sign-in is still phone number only. */
+const STU_FN=SB_URL+'/functions/v1/student-login';
+async function dsqStuFn(body,token){
+  const r=await fetch(STU_FN,{method:'POST',headers:{'Content-Type':'application/json','apikey':SB_KEY,'Authorization':'Bearer '+(token||SB_KEY)},body:JSON.stringify(body)});
+  let j={};try{j=await r.json();}catch(e){}
+  return j;
+}
+async function dsqStuSetSession(j){
+  if(!j||!j.session)throw new Error(j&&j.sessionError?'Could not start your secure session. Please try again.':'Something went wrong. Please try again.');
+  const{error}=await sb.auth.setSession({access_token:j.session.access_token,refresh_token:j.session.refresh_token});
+  if(error)throw error;
+}
+/* true when this device holds a secure session for this learner; if not, sign them in again quietly with the phone number they used */
+async function dsqStuEnsureSession(){
+  if(!currentStudent||!currentStudent.id)return false;
+  try{
+    const{data}=await sb.auth.getSession();const s=data&&data.session;
+    const m=s&&s.user&&s.user.app_metadata||{};
+    if(s&&m.role==='student'&&m.student_account_id===currentStudent.id)return true;
+    if(s)await sb.auth.signOut().catch(()=>{});
+    if(!currentStudent.phone)return false;
+    const j=await dsqStuFn({action:'login',phone:currentStudent.phone});
+    if(!j.ok||!j.account||j.account.id!==currentStudent.id||!j.session)return false;
+    await dsqStuSetSession(j);return true;
+  }catch(e){console.warn('Secure session:',e);return false;}
+}
 
 
 
@@ -1352,61 +1379,10 @@ async function doRegister(){
   const phone=normalizePhone(rawPhone);
   const btn=document.getElementById('regSubmitBtn');btn.innerHTML='<i class="bi bi-hourglass-split me-1"></i>Creating…';btn.disabled=true;
   try{
-    // Build phone variants for lookup
-    const variants=[phone];
-    if(phone.startsWith('0'))variants.push('+44'+phone.slice(1));
-    if(phone.startsWith('+44'))variants.push('0'+phone.slice(3));
-    variants.push(rawPhone);
-    const phones=[...new Set(variants)];
-    // Look up in student_accounts by phone
-    let sa=null;
-    for(const p of phones){
-      const{data:rows}=await sb.from('student_accounts').select('*').eq('phone',p).order('last_login',{ascending:false,nullsFirst:false}).order('created_at',{ascending:false}).limit(1);
-      if(rows&&rows.length){sa=rows[0];break;}
-    }
-    // Any other way the number may have been typed in admin (spaces, +44, 0044…)
-    if(!sa&&phoneCore(rawPhone).length>=7){
-      const{data:flex}=await sb.from('student_accounts').select('*').ilike('phone',phoneLikePat(phoneCore(rawPhone))).order('last_login',{ascending:false,nullsFirst:false}).order('created_at',{ascending:false}).limit(60);
-      sa=(flex||[]).find(r=>samePhone(r.phone,rawPhone))||null;
-    }
-    if(!sa&&phoneCore(rawPhone).length>=7){
-      const{data:fp}=await sb.from('student_profiles').select('name,instructor_id,phone').ilike('phone',phoneLikePat(phoneCore(rawPhone))).limit(60);
-      const hit=(fp||[]).find(r=>samePhone(r.phone,rawPhone));
-      if(hit){const{data:accs}=await sb.from('student_accounts').select('*').eq('instructor_id',hit.instructor_id).ilike('full_name',hit.name).limit(1);if(accs&&accs[0])sa=accs[0];}
-    }
-    // Try student_profiles if not found
-    if(!sa){
-      for(const p of phones){
-        const{data:profiles}=await sb.from('student_profiles').select('name,instructor_id').eq('phone',p).limit(1);
-        if(profiles&&profiles[0]){
-          const pr=profiles[0];
-          const{data:accs}=await sb.from('student_accounts').select('*').eq('instructor_id',pr.instructor_id).ilike('full_name',pr.name).limit(1);
-          if(accs&&accs[0]){sa=accs[0];break;}
-          const code=Math.random().toString(36).substring(2,7).toUpperCase();
-          const{data:newAcc}=await sb.from('student_accounts').insert([{
-            instructor_id:pr.instructor_id,full_name:pr.name,phone:phone,
-            student_code:code,pin:'',password_hash:'',status:'active',
-            created_at:new Date().toISOString(),updated_at:new Date().toISOString()
-          }]).select('*').single();
-          if(newAcc){sa=newAcc;break;}
-        }
-      }
-    }
-    if(!sa){showRegErr('Your phone number isn\'t registered yet. Ask your instructor to add you first.');btn.innerHTML='<i class="bi bi-check-lg me-1"></i>Create Account';btn.disabled=false;return;}
-    // Update account with registration details
-    const addressStr=[addr,city,postcode].filter(Boolean).join(', ');
-    const corePayload={
-      full_name:name,phone,email,
-      address:addressStr||null,
-      status:'active',
-      last_login:new Date().toISOString(),
-      updated_at:new Date().toISOString()
-    };
-    const{error:updErr}=await sb.from('student_accounts').update(corePayload).eq('id',sa.id);
-    if(updErr)throw updErr;
-    await sb.rpc('seed_student_progress',{p_student_id:sa.id,p_instructor_id:sa.instructor_id,p_target_hours:20}).then(()=>{},()=>{});
-    await sb.rpc('seed_student_topics',{p_student_id:sa.id,p_instructor_id:sa.instructor_id}).then(()=>{},()=>{});
-    await sb.from('lessons').update({student_account_id:sa.id}).eq('instructor_id',sa.instructor_id).ilike('student_name',name).is('student_account_id',null).then(()=>{},()=>{});
+    const res=await dsqStuFn({action:'register',phone:rawPhone,name,email,addr,city,postcode});
+    if(!res.ok){showRegErr(res.error||'Something went wrong. Please try again.');return;}
+    await dsqStuSetSession(res);
+    const sa=res.account;
     currentStudent={id:sa.id,name,phone,instructor_id:sa.instructor_id,profile_photo_url:sa.profile_photo_url};
     localStorage.setItem('dsq_student',JSON.stringify(currentStudent));sessionStorage.setItem('dsq_student',JSON.stringify(currentStudent));
     showToast('Account created ✓','success');
@@ -1419,102 +1395,18 @@ async function doLogin(){
   const phone=document.getElementById('loginPhone').value.trim();
   const errEl=document.getElementById('loginErr');errEl.classList.add('hidden');
   if(!phone){errEl.textContent='Please enter your phone number.';errEl.classList.remove('hidden');return;}
-  const normPhone=normalizePhone(phone);
+  const lb=document.getElementById('st-loginBtn');const lbH=lb?lb.innerHTML:'';if(lb){lb.disabled=true;}
   let data=null;
-  // Build every format the DB might have stored the number in
-  const digits=phone.replace(/\D/g,'');
-  // Core national digits: strip leading 44 or 0 to get 10-digit base (e.g. 7700123456)
-  const core=digits.startsWith('44')&&digits.length===12?digits.slice(2):digits.startsWith('0')&&digits.length===11?digits.slice(1):digits;
-  const phones=[...new Set([
-    phone,normPhone,
-    // UK formats
-    '0'+core,'07'+core.slice(1),'0'+core,
-    // International formats
-    '+44'+core,'+44 '+core,'44'+core,
-    '0044'+core,'+44(0)'+core,
-    // Spaced variants (common storage formats)
-    '0'+core.slice(0,3)+' '+core.slice(3,6)+' '+core.slice(6),
-    '0'+core.slice(0,3)+' '+core.slice(3),
-    '+44'+core.slice(0,3)+' '+core.slice(3),
-  ].filter(p=>p&&p.length>=7))];
-  // Last 9 digits used for ilike fallback — enough to uniquely identify a UK mobile
-  const tail9=core.slice(-9),pc=phoneCore(phone);
   try{
-    // 1. Check student_accounts — exact match on all known formats
-    const{data:exactRows}=await sb.from('student_accounts').select('*').in('phone',phones).order('last_login',{ascending:false,nullsFirst:false}).order('created_at',{ascending:false}).limit(5);   // newest / most recently used account first (an admin move can leave older rows for the same phone)
-    if(exactRows&&exactRows.length){
-      // Prefer active accounts; pick one whose digits match
-      data=exactRows.find(r=>r.status!=='suspended'&&r.phone&&r.phone.replace(/\D/g,'').endsWith(core.slice(-9)))||exactRows[0];
-    }
-    // 1b. Fallback: ilike on last 9 digits (catches any spacing/formatting variant)
-    if(!data&&pc.length>=7){
-      const{data:ilikeRows}=await sb.from('student_accounts').select('*').ilike('phone',phoneLikePat(pc)).order('last_login',{ascending:false,nullsFirst:false}).order('created_at',{ascending:false}).limit(60);
-      if(ilikeRows&&ilikeRows.length){
-        const hits=ilikeRows.filter(r=>samePhone(r.phone,phone));
-        data=hits.find(r=>r.status!=='suspended')||hits[0]||null;
-      }
-    }
-    // 2. Check lessons table — the phone the instructor typed when adding lessons
-    if(!data){
-      let lesson=null;
-      const{data:exactLessons}=await sb.from('lessons').select('student_name,instructor_id').in('student_phone',phones).limit(1);
-      if(exactLessons&&exactLessons[0]){lesson=exactLessons[0];}
-      if(!lesson&&pc.length>=7){
-        const{data:ilikeLessons}=await sb.from('lessons').select('student_name,instructor_id,student_phone').ilike('student_phone',phoneLikePat(pc)).limit(60);
-        const l2=(ilikeLessons||[]).find(r=>samePhone(r.student_phone,phone));if(l2)lesson=l2;
-      }
-      if(lesson){
-        const p=normPhone;
-        const{data:accs}=await sb.from('student_accounts').select('*').eq('instructor_id',lesson.instructor_id).ilike('full_name',lesson.student_name).limit(1);
-        if(accs&&accs[0]){
-          await sb.from('student_accounts').update({phone:p}).eq('id',accs[0].id);
-          accs[0].phone=p;data=accs[0];
-        } else {
-          const code=Math.random().toString(36).substring(2,7).toUpperCase();
-          const{data:newAcc}=await sb.from('student_accounts').insert([{
-            instructor_id:lesson.instructor_id,full_name:lesson.student_name,phone:p,
-            student_code:code,pin:'',password_hash:'',status:'active',
-            created_at:new Date().toISOString(),updated_at:new Date().toISOString()
-          }]).select('*').single();
-          if(newAcc)data=newAcc;
-        }
-      }
-    }
-    // 3. Check student_profiles (instructor roster) by phone
-    if(!data){
-      let profile=null;
-      const{data:exactProfs}=await sb.from('student_profiles').select('name,instructor_id').in('phone',phones).limit(1);
-      if(exactProfs&&exactProfs[0]){profile=exactProfs[0];}
-      if(!profile&&pc.length>=7){
-        const{data:ilikeProfs}=await sb.from('student_profiles').select('name,instructor_id,phone').ilike('phone',phoneLikePat(pc)).limit(60);
-        const p2=(ilikeProfs||[]).find(r=>samePhone(r.phone,phone));if(p2)profile=p2;
-      }
-      if(profile){
-        const p=normPhone;
-        const{data:accs}=await sb.from('student_accounts').select('*').eq('instructor_id',profile.instructor_id).ilike('full_name',profile.name).limit(1);
-        if(accs&&accs[0]){
-          await sb.from('student_accounts').update({phone:p}).eq('id',accs[0].id);
-          accs[0].phone=p;data=accs[0];
-        } else {
-          const code=Math.random().toString(36).substring(2,7).toUpperCase();
-          const{data:newAcc}=await sb.from('student_accounts').insert([{
-            instructor_id:profile.instructor_id,full_name:profile.name,phone:p,
-            student_code:code,pin:'',password_hash:'',status:'active',
-            created_at:new Date().toISOString(),updated_at:new Date().toISOString()
-          }]).select('*').single();
-          if(newAcc)data=newAcc;
-        }
-      }
-    }
+    const res=await dsqStuFn({action:'login',phone});
+    if(!res.ok){errEl.textContent=res.error||'Something went wrong. Please try again.';errEl.classList.remove('hidden');return;}
+    await dsqStuSetSession(res);
+    data=res.account;
   }catch(err){
     console.error('Login error:',err);
     errEl.textContent='Error: '+(err.message||'Something went wrong. Please try again.');
     errEl.classList.remove('hidden');return;
-  }
-  if(!data){errEl.textContent='No account found with this phone number. Ask your instructor to add you first.';errEl.classList.remove('hidden');return;}
-  if(data.status==='suspended'){errEl.textContent='Your account has been suspended. Please contact DriveSQ.';errEl.classList.remove('hidden');return;}
-  await sb.from('student_accounts').update({last_login:new Date().toISOString()}).eq('id',data.id).then(()=>{},()=>{});
-  await sb.from('lessons').update({student_account_id:data.id}).eq('instructor_id',data.instructor_id).ilike('student_name',data.full_name).is('student_account_id',null).then(()=>{},()=>{});
+  }finally{if(lb){lb.disabled=false;lb.innerHTML=lbH;}}
   currentStudent={id:data.id,name:data.full_name,phone:data.phone||phone,email:data.email,instructor_id:data.instructor_id,profile_photo_url:data.profile_photo_url};
   localStorage.setItem('dsq_student',JSON.stringify(currentStudent));sessionStorage.setItem('dsq_student',JSON.stringify(currentStudent));
   window._dsqFresh=true;initApp();
@@ -1523,6 +1415,7 @@ async function doLogin(){
 function signOut(){
   clearInterval(window._msgPoll);clearInterval(window._notifPoll);window._pollsStarted=false;
   localStorage.removeItem('dsq_student');sessionStorage.removeItem('dsq_student');
+  try{sb.auth.signOut();}catch(e){}
   currentStudent=null;
   document.getElementById('appScreen').classList.add('hidden');
   document.getElementById('mainNav').style.display='none';
@@ -1555,6 +1448,9 @@ function maybeWelcome(){
 
 /* ── INIT APP ── */
 async function initApp(){
+  if(currentStudent&&currentStudent.id&&!(await dsqStuEnsureSession())){
+    signOut();showToast('Please sign in again with your phone number.');return;
+  }
   // Validate session is still valid
   if(currentStudent&&currentStudent.id){
     const{data:check,error:checkErr}=await sb.from('student_accounts').select('id,status,instructor_id').eq('id',currentStudent.id).maybeSingle();
@@ -1661,13 +1557,7 @@ async function loadTopics(){
 /* Lessons booked or moved before the student's account was linked (reassign, name mismatch) have no student_account_id and would be invisible.
    Claim the unlinked ones that carry this student's phone number, or this instructor's lessons under this name. */
 async function claimUnlinkedLessons(){
-  try{
-    const me=currentStudent,core=phoneCore(me.phone);
-    const rows=new Map();
-    if(core.length>=7){const{data}=await sb.from('lessons').select('id,student_phone').is('student_account_id',null).ilike('student_phone',phoneLikePat(core)).limit(200);(data||[]).filter(l=>samePhone(l.student_phone,me.phone)).forEach(l=>rows.set(l.id,1));}
-    const nmv=String(me.full_name||me.name||'').trim();if(me.instructor_id&&nmv){const{data}=await sb.from('lessons').select('id').is('student_account_id',null).eq('instructor_id',me.instructor_id).ilike('student_name',nmv).limit(200);(data||[]).forEach(l=>rows.set(l.id,1));}
-    if(rows.size)await sb.from('lessons').update({student_account_id:me.id}).in('id',[...rows.keys()]);
-  }catch(e){}
+  try{const{data}=await sb.auth.getSession();const t=data&&data.session&&data.session.access_token;if(t)await dsqStuFn({action:'claim'},t);}catch(e){}
 }
 async function loadLessons(){
   await claimUnlinkedLessons();
@@ -1690,7 +1580,7 @@ async function loadFeedback(){
 async function loadInstructor(){
   if(!currentStudent.instructor_id)return;
   const _wantId=currentStudent.instructor_id;
-  const{data}=await sb.from('instructors').select('id,full_name,phone,profile_photo_url').eq('id',_wantId).single();
+  const{data}=await sb.rpc('dsq_student_instructor');
   if(_wantId!==currentStudent.instructor_id)return;   // the instructor changed while this was loading: a newer call fills the screen
   instrData=data;
   if(!data)return;
@@ -1879,7 +1769,6 @@ async function loadCredit(){
   try{
     const st=await sb.from('student_credit_settings').select('show_on_portal').eq('student_key',currentStudent.id).maybeSingle();
     if(st.error||!st.data||!st.data.show_on_portal){bkAsk(card);return;}
-    try{if(window.DSQBlock)await DSQBlock.syncFor({sb,st:{name:currentStudent.name,accId:currentStudent.id,profId:null,instrId:currentStudent.instructor_id},role:'student',actor:currentStudent.name||'Student'});}catch(e){}
     const r=await sb.from('student_credit_ledger').select('kind,hours,amount,reference,entry_date,created_at,public_note,edited_at,lesson_date,lesson_id,excluded').eq('student_account_id',currentStudent.id).order('entry_date',{ascending:true}).order('created_at',{ascending:true});
     if(r.error||!r.data||!r.data.length){bkAsk(card);return;}
     const E=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
