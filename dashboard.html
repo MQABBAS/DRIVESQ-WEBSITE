@@ -5713,8 +5713,8 @@ async function saveProfile(){
 }
 
 async function populateInstrDropdowns(){
-  const{data}=await sb.from('instructors').select('id,full_name').eq('status','approved').neq('id',instr.id);
-  const opts=(data||[]).map(i=>`<option value="${i.id}">${esc(i.full_name)}</option>`).join('');
+  if(!instr)return;const{data}=await sb.rpc('dsq_instructor_names');   // names only (other instructors' details stay private)
+  const opts=(data||[]).filter(i=>i.id!==instr.id).map(i=>`<option value="${i.id}">${esc(i.full_name)}</option>`).join('');
   document.getElementById('trToInstr').innerHTML='<option value="">Let admin decide</option>'+opts;
 }
 
