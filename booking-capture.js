@@ -14,6 +14,7 @@
   var SB_URL = 'https://vwvbfqrlumvoabzkjxoa.supabase.co';
   var SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZ3dmJmcXJsdW12b2FiemtqeG9hIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODExNzQ4MzgsImV4cCI6MjA5Njc1MDgzOH0.c5UNle-sh1DYuyqaNYvG9r9ru74EMP89uhdteQu2qho';
   var FORMSPREE = 'https://formspree.io/f/xvgjdapp';
+  window.__dsqSb = { u: SB_URL, k: SB_KEY };   // for the WhatsApp ad-reference code further down
 
   /* ---------- instructor preference (female only / female preferred) ----------
      Remembered for the visit. Set by the "Instructor preference" box in any booking form, by landing on a female-instructor page, or by clicking a link to one.
@@ -212,7 +213,7 @@
   }
 
   function waLink(d) {
-    var msg = "Hi DriveSQ! I'd like to book lessons." + (d.ref ? '\nRef: ' + d.ref : '') + (d.name ? '\nName: ' + d.name : '') + (d.postcode ? '\nPostcode: ' + d.postcode : '') + (d.service ? '\nLessons: ' + d.service : '');
+    var msg = "Hi DriveSQ! I'd like to book lessons." + (d.ref ? '\nRef: ' + d.ref : '') + (d.name ? '\nName: ' + d.name : '') + (d.postcode ? '\nPostcode: ' + d.postcode : '') + (d.service ? '\nLessons: ' + d.service : '') + (window.DSQAdRefLine ? window.DSQAdRefLine() : '');
     return 'https://wa.me/' + WA + '?text=' + encodeURIComponent(msg);
   }
 
@@ -474,7 +475,7 @@
       c.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
-    var f = bookForm(); if (!f) { location.href = 'https://wa.me/' + WA + '?text=' + encodeURIComponent("Hi DriveSQ! I'd like to book lessons. My postcode is " + pc + '.'); return; }
+    var f = bookForm(); if (!f) { location.href = 'https://wa.me/' + WA + '?text=' + encodeURIComponent("Hi DriveSQ! I'd like to book lessons. My postcode is " + pc + '.' + (window.DSQAdRefLine ? window.DSQAdRefLine() : '')); return; }
     var el = f.querySelector('[name="postcode"]');
     if (el && pc) { el.value = pc; el.dispatchEvent(new Event('input', { bubbles: true })); }
     f.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -630,6 +631,58 @@
     return null;
   }
   currentClick();
+
+  /* WhatsApp enquiries from a Google ad. A visitor who came from an ad (and accepted cookies) and taps a WhatsApp
+     button gets a short code added to the pre-filled message ("Ad ref: G-7K2QXM"). The code is saved with their
+     Google click (save_wa_click_ref), so when that chat becomes an enquiry the database gives it the same
+     "Google click:" line a website booking has, and Google Ads hears about it once the learner is booked.
+     Everyone else's WhatsApp links are left exactly as they are. */
+  var WREF = 'dsq_gref_v1', WA_NUM = '447352932003';
+  function waRef() {
+    var c = currentClick(); if (!c) return null;
+    try {
+      var k = JSON.parse(localStorage.getItem(WREF) || 'null');
+      if (k && k.v === c.v && /^G-[A-HJ-NP-Z2-9]{6}$/.test(k.r)) return k.r;
+      var A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = 'G-', b = new Uint8Array(6);
+      (window.crypto || window.msCrypto).getRandomValues(b);
+      for (var i = 0; i < 6; i++) r += A.charAt(b[i] % 32);
+      localStorage.setItem(WREF, JSON.stringify({ v: c.v, r: r }));
+      return r;
+    } catch (e) { return null; }
+  }
+  var waSaved = {};
+  function saveWaRef(r) {
+    var c = currentClick(), sb = window.__dsqSb; if (!c || !r || !sb || waSaved[r]) return;
+    waSaved[r] = 1;
+    try {
+      fetch(sb.u + '/rest/v1/rpc/save_wa_click_ref', {
+        method: 'POST', keepalive: true,
+        headers: { 'Content-Type': 'application/json', apikey: sb.k, Authorization: 'Bearer ' + sb.k },
+        body: JSON.stringify({ p_ref: r, p_kind: c.k, p_value: c.v, p_at: new Date(c.t).toISOString() })
+      }).catch(function () { waSaved[r] = 0; });
+    } catch (e) { waSaved[r] = 0; }
+  }
+  /* the line to add to a WhatsApp message built in code ('' for visitors with no ad click) */
+  function adRefLine() { var r = waRef(); if (!r) return ''; saveWaRef(r); return '\nAd ref: ' + r; }
+  window.DSQAdRefLine = function () { try { return adRefLine(); } catch (err) { return ''; } };
+  function tagWaUrl(href) {
+    try {
+      if (!/^https:\/\/(wa\.me\/|api\.whatsapp\.com\/send)/i.test(href) || href.indexOf(WA_NUM) < 0) return href;
+      var u = new URL(href), t = u.searchParams.get('text') || '';
+      if (/Ad ref: G-/.test(t)) return href;
+      var line = adRefLine(); if (!line) return href;
+      u.searchParams.set('text', (t || "Hi DriveSQ! I'd like to book driving lessons.") + line);
+      return u.toString();
+    } catch (e) { return href; }
+  }
+  document.addEventListener('click', function (e) {
+    try {
+      var a = e.target && e.target.closest && e.target.closest('a[href*="wa.me/"],a[href*="api.whatsapp.com/send"]');
+      if (!a) return;
+      var h = a.getAttribute('href') || '', n = tagWaUrl(h);
+      if (n !== h) a.setAttribute('href', n);
+    } catch (err) {}
+  }, true);
 
   /* Optional "Google ads" consent tickbox, added under the phone box of every learner booking form.
      Unticked by default. Ticked = the learner agrees DriveSQ may share their name, phone and postcode with Google
