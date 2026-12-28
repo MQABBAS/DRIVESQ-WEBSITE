@@ -1953,15 +1953,15 @@ button:focus:not(:focus-visible) { outline: none !important }
         <div style="padding:12px 16px;border-right:1px solid var(--bdr)">
           <div style="font-size:.6rem;text-transform:uppercase;letter-spacing:.07em;color:var(--txt4);font-weight:600;margin-bottom:4px">Account No.</div>
           <div style="display:flex;align-items:center;gap:8px">
-            <span style="font-size:.95rem;font-weight:700;color:var(--txt1);font-variant-numeric:tabular-nums;font-family:'Oswald',sans-serif" id="refAccNum">36786217</span>
-            <button onclick="navigator.clipboard?.writeText('36786217').then(()=>showToast('Copied!','success'))" style="background:rgba(74,222,128,.1);border:1px solid rgba(74,222,128,.25);color:#4ade80;border-radius:5px;padding:2px 6px;font-size:.6rem;cursor:pointer" title="Copy account number"><i class="bi bi-copy"></i></button>
+            <span style="font-size:.95rem;font-weight:700;color:var(--txt1);font-variant-numeric:tabular-nums;font-family:'Oswald',sans-serif" id="refAccNum">••••••••</span>
+            <button onclick="navigator.clipboard?.writeText(document.getElementById('refAccNum').textContent).then(()=>showToast('Copied!','success'))" style="background:rgba(74,222,128,.1);border:1px solid rgba(74,222,128,.25);color:#4ade80;border-radius:5px;padding:2px 6px;font-size:.6rem;cursor:pointer" title="Copy account number"><i class="bi bi-copy"></i></button>
           </div>
         </div>
         <div style="padding:12px 16px">
           <div style="font-size:.6rem;text-transform:uppercase;letter-spacing:.07em;color:var(--txt4);font-weight:600;margin-bottom:4px">Sort Code</div>
           <div style="display:flex;align-items:center;gap:8px">
-            <span style="font-size:.95rem;font-weight:700;color:var(--txt1);font-variant-numeric:tabular-nums;font-family:'Oswald',sans-serif">01-05-11</span>
-            <button onclick="navigator.clipboard?.writeText('010511').then(()=>showToast('Copied!','success'))" style="background:rgba(74,222,128,.1);border:1px solid rgba(74,222,128,.25);color:#4ade80;border-radius:5px;padding:2px 6px;font-size:.6rem;cursor:pointer" title="Copy sort code"><i class="bi bi-copy"></i></button>
+            <span style="font-size:.95rem;font-weight:700;color:var(--txt1);font-variant-numeric:tabular-nums;font-family:'Oswald',sans-serif" id="refSortCode">••-••-••</span>
+            <button onclick="navigator.clipboard?.writeText(document.getElementById('refSortCode').textContent.replace(/-/g,'')).then(()=>showToast('Copied!','success'))" style="background:rgba(74,222,128,.1);border:1px solid rgba(74,222,128,.25);color:#4ade80;border-radius:5px;padding:2px 6px;font-size:.6rem;cursor:pointer" title="Copy sort code"><i class="bi bi-copy"></i></button>
           </div>
         </div>
       </div>
@@ -8987,5 +8987,10 @@ async function loadMyFeedback(){
 </script>
 <script src="/dsq-fx.js?v=20261129" defer></script>
 <script src="/dsq-adi.js?v=20261129" defer></script>
+<script>
+/* DriveSQ LTD payment details come from the database (dsq_payment_details: signed-in instructors and admin only), not from this page's code. */
+(function(){function go(n){try{if(typeof sb==='undefined'||!sb.rpc||!instr)return;sb.rpc('dsq_payment_details').then(function(r){var b=r&&r.data;if(b&&b.acc){var a=document.getElementById('refAccNum'),s=document.getElementById('refSortCode');if(a)a.textContent=b.acc;if(s)s.textContent=b.sort;}else if(n<3)setTimeout(function(){go(n+1)},4000);});}catch(e){}}
+document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){go(0)},1500);});})();
+</script>
 </body>
 </html>

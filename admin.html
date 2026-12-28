@@ -12612,8 +12612,8 @@ async function openRefDetail(instrId,allTime){
   _waLines.push(`🏦 PAYMENT DETAILS`);
   _waLines.push(_thin);
   _waLines.push(`  Name:       DriveSQ LTD`);
-  _waLines.push(`  Acc No:     36786217`);
-  _waLines.push(`  Sort Code:  01-05-11`);
+  _waLines.push(`  Acc No:     ${_dsqBank().acc}`);
+  _waLines.push(`  Sort Code:  ${_dsqBank().sort}`);
   _waLines.push('');
   _waLines.push(_disclaimer);
   _waLines.push('');
@@ -12650,8 +12650,8 @@ async function openRefDetail(instrId,allTime){
   _halfLines.push(`🏦 PAYMENT DETAILS`);
   _halfLines.push(_thin);
   _halfLines.push(`  Name:       DriveSQ LTD`);
-  _halfLines.push(`  Acc No:     36786217`);
-  _halfLines.push(`  Sort Code:  01-05-11`);
+  _halfLines.push(`  Acc No:     ${_dsqBank().acc}`);
+  _halfLines.push(`  Sort Code:  ${_dsqBank().sort}`);
   _halfLines.push('');
   _halfLines.push(_disclaimer);
   _halfLines.push('');
@@ -21568,5 +21568,13 @@ document.addEventListener('keydown',function(e){ if(e.altKey&&!e.ctrlKey&&!e.met
 </script>
 <!-- DSQ-INSTRMAIL END -->
 <script src="/dsq-vouchers.js?v=20261201"></script>
+<script>
+/* DriveSQ LTD payment details are no longer written into this page's code: they are read from the database (dsq_payment_details),
+   which only answers a signed-in admin or instructor. */
+window._dsqBankCache=null;
+function _dsqLoadBank(){try{if(window._dsqBankCache||typeof sb==='undefined'||!sb||!sb.rpc)return;sb.rpc('dsq_payment_details').then(function(r){if(r&&r.data&&r.data.acc)window._dsqBankCache=r.data;});}catch(e){}}
+function _dsqBank(){if(!window._dsqBankCache)_dsqLoadBank();return window._dsqBankCache||{name:'DriveSQ LTD',acc:'(ask DriveSQ admin)',sort:'(ask DriveSQ admin)'};}
+document.addEventListener('DOMContentLoaded',function(){setTimeout(_dsqLoadBank,1500);setTimeout(_dsqLoadBank,6000);});
+</script>
 </body>
 </html>
