@@ -3963,7 +3963,10 @@ async function sendPushToInstructor(instrId,instrName,title,body,url){
 function setActiveTab(tab){/* no-op in admin.html — switchTab() handles activation */}
 
 /* ══ THEME ══ */
-let manualTheme=localStorage.getItem('dsq_admin_theme')||'auto';
+/* light is the default for now: applied once, then whatever you pick with the Light / Dark buttons is kept */
+if(!localStorage.getItem('dsq_admin_theme_v2')){try{localStorage.setItem('dsq_admin_theme','day');localStorage.setItem('dsq_admin_theme_v2','1');}catch(e){}}
+let manualTheme=localStorage.getItem('dsq_admin_theme')||'day';
+function setAdminTheme(m){manualTheme=m==='night'?'night':'day';try{localStorage.setItem('dsq_admin_theme',manualTheme);}catch(e){}applyTheme();document.querySelectorAll('[data-theme-set]').forEach(b=>b.classList.toggle('on',b.dataset.themeSet===manualTheme));}
 function applyTheme(){
   const h=new Date().getHours();const isDay=h>=7&&h<20;
   let useDay;
@@ -19431,6 +19434,8 @@ document.addEventListener('click',e=>{
 #panel-enquiries .dsqe-kpi .s{font-size:.72rem;color:var(--txt2);margin-top:2px}
 #panel-enquiries .dsqe-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
 #panel-enquiries .dsqe-chip{border:1px solid var(--bdr2);background:var(--dk2);color:var(--txt2);border-radius:99px;padding:7px 13px;font-size:.78rem;cursor:pointer;min-height:36px}
+#panel-enquiries table.t4.wide{table-layout:auto;min-width:900px}#panel-enquiries table.t4.wide th:first-child{width:auto}#panel-enquiries table.t4.wide th,#panel-enquiries table.t4.wide td{padding-left:16px;white-space:nowrap}
+#panel-enquiries .dsqe-theme{display:inline-flex;gap:0}#panel-enquiries .dsqe-theme .dsqe-chip:first-child{border-radius:99px 0 0 99px}#panel-enquiries .dsqe-theme .dsqe-chip:last-child{border-radius:0 99px 99px 0;border-left:0}
 #panel-enquiries .dsqe-chip.on{background:var(--gold);color:#111;border-color:var(--gold);font-weight:700}
 #panel-enquiries table{width:100%!important;min-width:0!important;border-collapse:collapse;font-size:.8rem;table-layout:fixed}
 #panel-enquiries table.t4 th:first-child{width:46%}
@@ -19502,12 +19507,14 @@ document.addEventListener('click',e=>{
   async function spendLoad() {
     try { Object.assign(S.spend.months, JSON.parse(localStorage.getItem("dsqe_spend_months") || "{}")); } catch (e) {}
     try { const r = await db().from("growth_settings").select("value").eq("key", "ad_spend_months").maybeSingle(); if (r && r.data && r.data.value) Object.assign(S.spend.months, r.data.value); } catch (e) {}
+    /* real daily Google Ads figures [cost, clicks, impressions, conversions] per day, loaded from the Google Ads account */
+    try { const r = await db().from("growth_settings").select("value").eq("key", "gads_daily").maybeSingle(); if (r && r.data && r.data.value && r.data.value.days) { S.spend.gdays = r.data.value.days; S.spend.gasof = r.data.value.asof || ""; } } catch (e) {}
   }
   async function spendSave() {
     try { localStorage.setItem("dsqe_spend_months", JSON.stringify(S.spend.months)); } catch (e) {}
     try { const r = await db().from("growth_settings").upsert({ key: "ad_spend_months", value: S.spend.months, updated_at: new Date().toISOString() }, { onConflict: "key" }); if (r && r.error) toast("Saved on this computer only: " + r.error.message, "warn", 6000); } catch (e) {}
   }
-  const spendCfg = () => ({ months: S.spend.months, daily: { g: parseFloat(CC.cfg.g) || 0, ig: parseFloat(CC.cfg.ig) || 0 } });
+  const spendCfg = () => ({ months: S.spend.months, days: S.spend.gdays || null, daily: { g: parseFloat(CC.cfg.g) || 0, ig: parseFloat(CC.cfg.ig) || 0 } });
   async function load(force) {
     const c = db(); if (!c) return;
     if (!S.loaded || force) {
@@ -19652,6 +19659,17 @@ document.addEventListener('click',e=>{
       const n = keys.reduce((a, k) => a + b.c[k].n, 0), bb = keys.reduce((a, k) => a + b.c[k].b, 0);
       return { l: b.l, part, n, b: bb, gn: b.c.g.n, gb: b.c.g.b, spend: sp.total, est: sp.estimated, rate: n ? Math.round(bb / n * 100) : null, rateG: b.c.g.n ? Math.round(b.c.g.b / b.c.g.n * 100) : null, cpbG: b.c.g.b && sp.g ? sp.g / b.c.g.b : null, cpbAll: bb && sp.total ? sp.total / bb : null };
     }) : null;
+    /* Google Ads month by month: real account figures beside what admin recorded for Google Ads enquiries and bookings */
+    let gads = null;
+    if (S.spend.gdays && Object.keys(S.spend.gdays).length) {
+      const M = {}, mk = k => (M[k] = M[k] || { k, cost: 0, clicks: 0, impr: 0, conv: 0, n: 0, b: 0 }); let last = "";
+      Object.keys(S.spend.gdays).forEach(d => { const v = S.spend.gdays[d] || [], m = mk(d.slice(0, 7)); m.cost += +v[0] || 0; m.clicks += +v[1] || 0; m.impr += +v[2] || 0; m.conv += +v[3] || 0; if (d > last) last = d; });
+      allRows.forEach(r => { if (r._ch !== "g") return; const k = N().ukDay(r.created_at).slice(0, 7); if (M[k]) M[k].n++; });
+      N().students(CC.refs || []).forEach(s => { if (!s.booked) return; const e = s.booked._enq || s.given._enq; if (!e || (e._ch || N().channelOf(e)) !== "g") return; const k = N().ukDay(s.booked.created_at).slice(0, 7); if (M[k]) M[k].b++; });
+      const list = Object.keys(M).sort().map(k => Object.assign(M[k], { l: monthName(k) + (k === last.slice(0, 7) ? " (to " + (+last.slice(8)) + ")" : ""), tracked: k >= "2026-10" }));
+      const tot = list.reduce((a, m) => { ["cost", "clicks", "impr", "conv"].forEach(x => { a[x] += m[x]; }); if (m.tracked) { a.n += m.n; a.b += m.b; a.tc += m.cost; } return a; }, { l: "Total", total: true, tracked: true, tc: 0, cost: 0, clicks: 0, impr: 0, conv: 0, n: 0, b: 0 });
+      gads = { rows: list.concat([tot]), last };
+    }
     const tile = (l, v, sub, c) => `<div style="flex:1;min-width:120px;background:var(--dk2);border:1px solid var(--bdr);border-radius:12px;padding:10px 12px"><div style="font-size:.62rem;letter-spacing:.07em;text-transform:uppercase;color:var(--txt3)">${l}</div><div style="font-family:'Oswald',sans-serif;font-size:1.45rem;line-height:1.2;color:${c || "var(--txt)"}">${v}</div><div style="font-size:.68rem;color:var(--txt4)">${sub}</div></div>`;
     const lvlStyle = { act: ["#f87171", "Action", "bi-exclamation-octagon-fill"], watch: ["#f59e0b", "Watch", "bi-eye-fill"], info: ["#60a5fa", "Note", "bi-info-circle-fill"], good: ["#4ade80", "Good", "bi-check-circle-fill"] };
     const advHtml = `<div style="margin-top:14px;border:1px solid var(--bdr);border-radius:12px;overflow:hidden"><div style="padding:9px 14px;background:var(--dk2);font-family:'Oswald',sans-serif;font-size:.85rem;letter-spacing:.04em"><i class="bi bi-lightbulb-fill me-2" style="color:var(--gold)"></i>ADVISOR <span style="font-family:Inter,sans-serif;font-size:.68rem;color:var(--txt4);letter-spacing:0">· based on ${tot.n} enquiries and ${tot.b} confirmed booking${tot.b === 1 ? "" : "s"}</span></div>
@@ -19661,9 +19679,13 @@ document.addEventListener('click',e=>{
       <div style="position:relative;height:300px"><canvas id="dsqeCCcv"></canvas></div>
       <div class="section-label" style="margin-top:16px"><i class="bi bi-graph-up me-2" style="color:var(--gold)"></i>Booking rate and ad cost per booked student, over time</div>
       ${trend ? `<div style="position:relative;height:280px"><canvas id="dsqeTRcv"></canvas></div>
-      <div class="dsqe-scroll" style="margin-top:8px"><table class="t4"><thead><tr><th>${view === "week" ? "Week" : "Month"}</th><th class="num">Enquiries</th><th class="num">Booked</th><th class="num">Booking rate</th><th class="num">Google Ads</th><th class="num">Ad spend</th><th class="num" title="Google Ads spend ÷ bookings traced to Google Ads">£ per booked<br>Google Ads only</th><th class="num" title="All ad spend ÷ every booking">£ per booked<br>all bookings</th></tr></thead><tbody>
+      <div class="dsqe-scroll" style="margin-top:8px"><table class="t4 wide"><thead><tr><th>${view === "week" ? "Week" : "Month"}</th><th class="num">Enquiries</th><th class="num">Booked</th><th class="num">Booking rate</th><th class="num">Google Ads</th><th class="num">Ad spend</th><th class="num" title="Google Ads spend ÷ bookings traced to Google Ads">Ads £/booked</th><th class="num" title="All ad spend ÷ every booking">All £/booked</th></tr></thead><tbody>
       ${trend.map(t => `<tr><td>${h(t.l)}${t.part ? ' <span class="muted">(so far)</span>' : ""}</td><td class="num">${t.n}</td><td class="num">${t.b}</td><td class="num">${t.rate == null ? "–" : t.rate + "%"}</td><td class="num">${t.gb} booked of ${t.gn}</td><td class="num">£${t.spend.toFixed(0)}${t.est ? ' <span class="muted" title="Part of this uses an estimate, not a bill">est.</span>' : ""}</td><td class="num" style="${t.cpbG != null && t.cpbG > fee ? "color:#f87171" : t.cpbG != null ? "color:#4ade80" : ""}">${t.cpbG == null ? (t.spend ? "no bookings" : "–") : "£" + t.cpbG.toFixed(2)}</td><td class="num">${t.cpbAll == null ? "–" : "£" + t.cpbAll.toFixed(2)}</td></tr>`).join("")}</tbody></table></div>
       <div class="muted" style="font-size:.72rem;margin-top:6px">The dashed line is your referral fee (£${fee}): a cost per booked student above it means that learner cost more in ads than the fee brings in. The newest ${view} always looks worse than it will end up, because students given to an instructor in the last few days have not been confirmed as booked yet. Judge a ${view} once it is at least two weeks old.</div>` : `<div class="muted" style="padding:8px 0">Choose <b>Week</b> or <b>Month</b> above to see the trend.</div>`}
+      ${gads ? `<div class="section-label" style="margin-top:18px"><i class="bi bi-google me-2" style="color:var(--gold)"></i>Google Ads, month by month <span class="muted" style="font-weight:400;text-transform:none;letter-spacing:0">· real figures from your Google Ads account, up to ${h(N().niceDay(S.spend.gasof || gads.last))}</span></div>
+      <div class="dsqe-scroll"><table class="t4 wide"><thead><tr><th>Month</th><th class="num">Spend</th><th class="num" title="Times your ads were shown">Shown</th><th class="num">Clicks</th><th class="num" title="Clicks ÷ times shown">CTR</th><th class="num">£/click</th><th class="num" title="What Google counts itself: form sends, calls, WhatsApp taps">Google conv.</th><th class="num" title="Enquiries saved in admin and traced to a Google ad">Enquiries</th><th class="num">Booked</th><th class="num">£/enquiry</th><th class="num">£/booked</th></tr></thead><tbody>
+      ${gads.rows.map(m => `<tr${m.total ? ' style="font-weight:700;border-top:2px solid var(--bdr2)"' : ""}><td>${h(m.l)}</td><td class="num">£${m.cost.toFixed(2)}</td><td class="num">${m.impr.toLocaleString("en-GB")}</td><td class="num">${m.clicks.toLocaleString("en-GB")}</td><td class="num">${m.impr ? (m.clicks / m.impr * 100).toFixed(1) + "%" : "–"}</td><td class="num">${m.clicks ? "£" + (m.cost / m.clicks).toFixed(2) : "–"}</td><td class="num">${Math.round(m.conv)}</td><td class="num">${m.tracked ? m.n : '<span class="muted">not saved then</span>'}</td><td class="num">${m.tracked ? m.b : '<span class="muted">–</span>'}</td><td class="num">${m.tracked && m.n ? "£" + ((m.total ? m.tc : m.cost) / m.n).toFixed(2) : "–"}</td><td class="num">${m.tracked && m.b ? "£" + ((m.total ? m.tc : m.cost) / m.b).toFixed(2) : "–"}</td></tr>`).join("")}</tbody></table></div>
+      <div class="muted" style="font-size:.72rem;margin-top:6px">Spend, times shown, clicks and "Google conv." (what Google counts itself: form sends, calls, WhatsApp taps) come from Google Ads. Enquiries and Booked are counted in admin, and only where the enquiry can be traced to an ad, so £ per booked here is the highest it could be. Where an enquiry came from was only saved from mid-October 2026, so earlier months show the Google figures only and the Total's £ per enquiry and £ per booked use spend from October on. These figures are a copy taken on the date shown, not a live link: ask for a refresh when you want newer days.</div>` : ""}
       <div class="dsqe-scroll" style="margin-top:14px"><table class="t4"><thead><tr><th>Channel</th><th class="num">Enquiries</th><th class="num">Booked</th><th class="num">Rate</th><th class="num">Spend</th><th class="num">Per enquiry</th><th class="num">Per booked</th></tr></thead><tbody>
       ${keys.map(k => { const sp = spendOf[k]; const paid = sp != null; return `<tr><td><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${col(k)};margin-right:6px"></span>${label(k)}${k === "ig" && T.ig.n ? `<div style="font-size:.66rem;color:var(--txt4);margin-left:16px">${["Instagram", "Facebook", "Other"].filter(x => metaSplit[x].n).map(x => x + " " + metaSplit[x].n + " (" + metaSplit[x].b + " booked)").join(" · ")}</div>` : ""}</td><td class="num">${T[k].n}</td><td class="num">${T[k].b}</td><td class="num">${rate(T[k])}</td><td class="num">${paid ? "£" + sp.toFixed(0) : "–"}</td><td class="num">${paid ? (T[k].n ? "£" + (sp / T[k].n).toFixed(2) : "–") : "–"}</td><td class="num" style="${paid && T[k].b ? "font-weight:700;color:var(--gold)" : ""}">${paid ? (T[k].b ? "£" + (sp / T[k].b).toFixed(2) : "no bookings yet") : "–"}</td></tr>`; }).join("")}
       <tr style="font-weight:700"><td>Total</td><td class="num">${tot.n}</td><td class="num">${tot.b}</td><td class="num">${rate(tot)}</td><td class="num">£${(spendOf.ig + spendOf.g).toFixed(0)}</td><td class="num">${tot.n ? "£" + ((spendOf.ig + spendOf.g) / tot.n).toFixed(2) : "–"}</td><td class="num">${tot.b ? "£" + ((spendOf.ig + spendOf.g) / tot.b).toFixed(2) : "–"}</td></tr></tbody></table></div>
@@ -19904,6 +19926,7 @@ document.addEventListener('click',e=>{
       <div class="dsqe-row">
         ${chips.map(([k, l]) => `<button class="dsqe-chip${S.range === k ? " on" : ""}" data-r="${k}">${l}</button>`).join("")}
         <span style="flex:1"></span>
+        <span class="dsqe-theme" title="Light or dark screen"><button type="button" class="dsqe-chip${document.body.classList.contains("day-mode") ? " on" : ""}" data-theme-set="day"><i class="bi bi-sun-fill me-1"></i>Light</button><button type="button" class="dsqe-chip${document.body.classList.contains("day-mode") ? "" : " on"}" data-theme-set="night"><i class="bi bi-moon-fill me-1"></i>Dark</button></span>
         <button class="btn-s" id="dsqeRefresh" title="Load the latest enquiries and referrals"><i class="bi bi-arrow-clockwise"></i></button>
         <button class="btn-p" id="dsqeLogBtn" style="min-height:40px"><i class="bi bi-telephone-plus me-1"></i>Log call / WhatsApp</button>
       </div>
@@ -19914,9 +19937,11 @@ document.addEventListener('click',e=>{
         <div class="dsqe-kpi"><div class="l">Students booked</div><div class="n" style="color:#4ade80">${sum.booked}</div><div class="s">matches Referrals · ${sum.unlinked.length} with no enquiry</div></div>
         <div class="dsqe-kpi"><div class="l">Booking rate</div><div class="n">${sum.enquiries ? Math.round(sum.rate * 100) : 0}%</div><div class="s">students booked ÷ enquiries</div></div>
         <div class="dsqe-kpi"><div class="l">Given to instructors</div><div class="n">${sum.given}</div><div class="s">${sum.notYet} not booked yet · ${sum.left} left</div></div>
+        <div class="dsqe-kpi"><div class="l">Given → booked</div><div class="n">${sum.given ? Math.round(sum.booked / sum.given * 100) : 0}%</div><div class="s">of students given to an instructor</div></div>
         <div class="dsqe-kpi"><div class="l">Fees paid</div><div class="n">${paidRefs.length}</div><div class="s">£${income.toFixed(0)} paid in these dates</div></div>
         <div class="dsqe-kpi"><div class="l">Ad spend</div><div class="n">${money(sp.total)}</div><div class="s">${sum.booked && sp.total ? "£" + (sp.total / sum.booked).toFixed(2) + " per booked student" : "–"}${sp.estimated ? " · partly estimated" : ""}</div></div>
       </div>
+      ${r.from < "2026-11-01" ? `<div class="dsq-card p-3" style="margin:10px 0;border-left:3px solid #f59e0b;font-size:.8rem"><b>These dates include time before 1 November 2026.</b> Before then most students were added straight into Referrals, so only some enquiries were saved. For those dates the <b>Booking rate</b> comes out too high: use <b>Given → booked</b>, which has been recorded properly since September.</div>` : ""}
       ${reconCard(sum)}
       ${adsCard()}
       ${ccCard()}
@@ -19940,6 +19965,7 @@ document.addEventListener('click',e=>{
     const rf = $("#dsqeRefresh"); if (rf) rf.addEventListener("click", async () => { rf.disabled = true; await load(true); render(); toast("Up to date", "success"); });
     const tr = $("#dsqeToRefs"); if (tr) tr.addEventListener("click", () => { try { window.setRefRange && window.setRefRange(r.from, r.to); switchTab("referrals"); window.setActiveTab && setActiveTab("referrals"); } catch (e) {} });
     $("#dsqeLogBtn").addEventListener("click", openLog);
+    p.querySelectorAll("[data-theme-set]").forEach(b => b.addEventListener("click", () => { setAdminTheme(b.dataset.themeSet); render(); }));
   }
 
   /* ---------- log a call / WhatsApp ---------- */

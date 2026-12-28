@@ -209,7 +209,10 @@
       const dim = daysIn({ from: mk + "-01", to: addDays((+mk.slice(5, 7) === 12 ? (+mk.slice(0, 4) + 1) + "-01" : mk.slice(0, 5) + pad(+mk.slice(5, 7) + 1)) + "-01", -1) });
       /* a figure typed part-way through a month carries the day it covers up to (asof): later days use the same daily rate and are marked estimated */
       const asof = mo && /^\d{4}-\d{2}-\d{2}$/.test(mo.asof || "") && mo.asof.slice(0, 7) === mk && +mo.asof.slice(8, 10) < dim ? mo.asof : "";
+      /* real Google Ads spend for that exact day (spend.days, loaded from the Google Ads account) beats any typed or estimated figure */
+      const gd = spend.days && spend.days[d];
       ["g", "ig"].forEach((k) => {
+        if (k === "g" && gd) { out.g += +(Array.isArray(gd) ? gd[0] : gd) || 0; return; }
         if (mo && mo[k] != null && mo[k] !== "") { out[k] += (+mo[k] || 0) / (asof ? +asof.slice(8, 10) : mo.days ? +mo.days : dim); if (asof && d > asof && +mo[k]) out.estimated = true; }
         else { out[k] += +daily[k] || 0; if (+daily[k]) out.estimated = true; }
       });

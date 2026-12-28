@@ -15,7 +15,7 @@ for(let w=0;w<10;w++){const d=w*7+3;
  add(d,'[WHATSAPP]\nSource: WhatsApp chat (details read by Claude)\nSource: Google Ads (WhatsApp button on the ad)',false);}
 const td=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London'}).format(new Date()),mk=td.slice(0,7),pm=new Date(Date.UTC(+mk.slice(0,4),+mk.slice(5)-2,15)).toISOString().slice(0,7);
 const DB={waiting_list:wl,referrals:refs,instructors:[{id:'d',full_name:'Dawood Khan',status:'approved',instructor_model:'referral'}],
- growth_settings:[{key:'ad_spend_months',value:{[pm]:{g:1500},[mk]:{g:1000,asof:td}}},{key:'ad_daily',value:{g:50,ig:0,start:at(75).slice(0,10)}}]};
+ growth_settings:[{key:'ad_spend_months',value:{[pm]:{g:1500},[mk]:{g:1000,asof:td}}},{key:'ad_daily',value:{g:50,ig:0,start:at(75).slice(0,10)}},{key:'gads_daily',value:{asof:at(40).slice(0,10),days:{[at(41).slice(0,10)]:[30,20,400,2],[at(40).slice(0,10)]:[70,30,600,3]}}}]};
 const posts=[];
 await p.route('**/*',async r=>{const req=r.request(),u=new URL(req.url());
  if(u.href.includes('supabase-js'))return r.fulfill({path:'/tmp/claude-0/sbjs/package/dist/umd/supabase.js',contentType:'application/javascript'});if(u.href.includes('chart.js'))return r.fulfill({path:'/tmp/claude-0/node_modules/chart.js/dist/chart.umd.js',contentType:'application/javascript'});
@@ -40,7 +40,12 @@ console.log('channels',JSON.stringify(N));
 assert.strictEqual(N.g,100,'WhatsApp enquiries traced to an ad count as Google Ads');assert.strictEqual(N.wa,40);assert.strictEqual(N.seo,30);
 assert.ok(await p.evaluate(()=>!!document.getElementById('dsqeTRcv')),'trend chart is drawn in Week view');
 const tr=await p.evaluate(()=>[...document.querySelectorAll('#dsqeCCbody table')][0].innerText.replace(/[ \t]+/g,' '));console.log('TREND:\n'+tr.slice(0,1200));
-assert.ok(/Google Ads only/.test(tr)&&/so far/.test(tr)&&/3 booked of 10/.test(tr),'trend table');
+assert.ok(/Ads £\/booked/i.test(tr)&&/so far/.test(tr)&&/3 booked of 10/.test(tr),'trend table');
+assert.ok(/Google Ads, month by month/.test(txt)&&/£100\.00/.test(txt)&&/1,000/.test(txt),'Google Ads monthly table uses the real daily figures');
+assert.ok(await p.evaluate(()=>document.body.classList.contains('day-mode')),'light by default');
+await p.evaluate(()=>document.querySelector('#panel-enquiries [data-theme-set="night"]').click());await p.waitForTimeout(400);assert.ok(await p.evaluate(()=>!document.body.classList.contains('day-mode')&&localStorage.getItem('dsq_admin_theme')==='night'),'dark switch');
+await p.evaluate(()=>document.querySelector('#panel-enquiries [data-theme-set="day"]').click());await p.waitForTimeout(400);assert.ok(await p.evaluate(()=>document.body.classList.contains('day-mode')),'light switch');
+const top=await p.evaluate(()=>document.getElementById('panel-enquiries').innerText);assert.ok(/Given → booked/i.test(top),'given to booked rate shown');
 await p.evaluate(()=>document.querySelector('#dsqeCC [data-v="month"]').click());await p.waitForTimeout(600);
 assert.ok(await p.evaluate(()=>!!document.getElementById('dsqeTRcv')),'trend chart in Month view');
 const trm=await p.evaluate(()=>[...document.querySelectorAll('#dsqeCCbody table')][0].innerText.replace(/[ \t]+/g,' '));console.log('MONTHS:\n'+trm);
