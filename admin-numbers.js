@@ -67,21 +67,29 @@
 
   /* ---------- where an enquiry came from ---------- */
   const line = (n, k) => { const m = String(n || "").match(new RegExp("(?:^|\\n)\\s*" + k + ":\\s*([^\\n]+)", "i")); return m ? m[1].trim() : ""; };
+  /** Where an enquiry came from. A Google ad is recognised even when it is not the first "Source:" line:
+      a WhatsApp enquiry that later gets "Source: Google Ads (…WhatsApp button…)" or a saved "Google click:" is a Google Ads enquiry. */
   function sourceOf(r) {
-    const s = line(r && r.notes, "Source");
-    if (s) return s.replace(/^Referral: /, "Website link: ");
-    if (/\[WEB\]/i.test((r && r.notes) || "")) return "Website (before tracking)";
+    const n = String((r && r.notes) || ""), all = [];
+    n.replace(/(?:^|\n)\s*Source:\s*([^\n]+)/gi, (m, v) => { all.push(v.trim()); return m; });
+    const ga = all.find((v) => /^google ads/i.test(v));
+    if (ga) return ga;
+    if (/(?:^|\n)\s*Google click:\s*\S/i.test(n)) return "Google Ads (ad click saved)";
+    if (all[0]) return all[0].replace(/^Referral: /, "Website link: ");
+    if (/\[WEB\]/i.test(n)) return "Website (before tracking)";
     return "Not recorded";
   }
-  /** Channel group used for spend: g = Google Ads, ig = Instagram & Facebook Ads, seo = free search, other. */
+  /** Channel group used for spend: g = Google Ads, ig = Instagram & Facebook Ads, seo = free search,
+      wa = came in on WhatsApp and nobody recorded how they found DriveSQ (so it may be an ad, search or a friend), other. */
   function channelOf(r) {
     const s = sourceOf(r);
     if (/(instagram|facebook|meta) ads/i.test(s)) return "ig";
     if (/^google ads/i.test(s)) return "g";
     if (/^(google search|other search|google maps)/i.test(s)) return "seo";
+    if (/^whatsapp/i.test(s)) return "wa";
     return "other";
   }
-  const CHANNELS = [["g", "Google Ads"], ["ig", "Instagram & Facebook Ads"], ["seo", "Free search & Maps"], ["other", "Other (calls, friends, direct…)"], ["none", "Not linked to an enquiry"]];
+  const CHANNELS = [["g", "Google Ads"], ["ig", "Instagram & Facebook Ads"], ["seo", "Free search & Maps"], ["wa", "WhatsApp (how they found us not known)"], ["other", "Other (calls, friends, direct…)"], ["none", "Not linked to an enquiry"]];
 
   /* ---------- the rules ---------- */
   /** A paid referral that was cancelled because the student moved to another instructor: the student did book. */
@@ -192,15 +200,17 @@
   }
 
   /* ---------- ad spend: real monthly figures where entered, otherwise the daily budget ---------- */
-  /** spend = { months: { "2026-09": { g: 691.56, ig: 0 } }, daily: { g: 53, ig: 6 } } */
+  /** spend = { months: { "2026-09": { g: 691.56, ig: 0 }, "2026-12": { g: 1369.78, asof: "2026-12-27" } }, daily: { g: 53, ig: 6 } } */
   function spendFor(r, spend) {
     spend = spend || {}; const months = spend.months || {}, daily = spend.daily || {};
     const out = { g: 0, ig: 0, estimated: false };
     for (let d = r.from; d <= r.to; d = addDays(d, 1)) {
       const mk = d.slice(0, 7), mo = months[mk];
       const dim = daysIn({ from: mk + "-01", to: addDays((+mk.slice(5, 7) === 12 ? (+mk.slice(0, 4) + 1) + "-01" : mk.slice(0, 5) + pad(+mk.slice(5, 7) + 1)) + "-01", -1) });
+      /* a figure typed part-way through a month carries the day it covers up to (asof): later days use the same daily rate and are marked estimated */
+      const asof = mo && /^\d{4}-\d{2}-\d{2}$/.test(mo.asof || "") && mo.asof.slice(0, 7) === mk && +mo.asof.slice(8, 10) < dim ? mo.asof : "";
       ["g", "ig"].forEach((k) => {
-        if (mo && mo[k] != null && mo[k] !== "") out[k] += (+mo[k] || 0) / (mo.days ? +mo.days : dim);
+        if (mo && mo[k] != null && mo[k] !== "") { out[k] += (+mo[k] || 0) / (asof ? +asof.slice(8, 10) : mo.days ? +mo.days : dim); if (asof && d > asof && +mo[k]) out.estimated = true; }
         else { out[k] += +daily[k] || 0; if (+daily[k]) out.estimated = true; }
       });
     }

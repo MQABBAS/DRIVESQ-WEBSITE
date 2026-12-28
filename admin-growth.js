@@ -47,7 +47,7 @@
   const amt = r => { const a = parseFloat(r.amount); return isNaN(a) || a <= 0 ? G.cfg.refFee : a; };
   const refLink = (r, a) => SITE + "/ref.html?r=" + encodeURIComponent(r.id) + (a ? "&a=" + a : "");
   const line = (n, k) => { const m = String(n || "").match(new RegExp("(?:^|\\n)\\s*" + k + ":\\s*([^\\n]+)", "i")); return m ? m[1].trim() : ""; };
-  function sourceOf(r) { const s = line(r.notes, "Source"); if (s) return s.replace(/^Referral: /, "Website link: ").replace(/\s*\(.*\)$/, ""); if (/\[CALL\]/i.test(r.notes || "")) return "Phone call (source not asked)"; if (/\[WEB\]/i.test(r.notes || "")) return "Website (before tracking)"; return "Not recorded"; }
+  function sourceOf(r) { let s = line(r.notes, "Source"); try { const g = window.DSQNumbers && window.DSQNumbers.sourceOf(r); if (g && /^google ads/i.test(g)) s = g; } catch (e) {} if (s) return s.replace(/^Referral: /, "Website link: ").replace(/\s*\(.*\)$/, ""); if (/\[CALL\]/i.test(r.notes || "")) return "Phone call (source not asked)"; if (/\[WEB\]/i.test(r.notes || "")) return "Website (before tracking)"; return "Not recorded"; }
   function lessonType(r) { const n = String(r.notes || "") + " " + (r.lesson_type || ""); return /auto/i.test(n) ? "Automatic" : "Manual"; }
   function outward(pc) { const c = String(pc || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); return /^[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}$/.test(c) ? c.slice(0, -3) : (c.match(/^[A-Z]{1,2}\d[A-Z\d]?/) || [""])[0]; }
   function wlPostcode(r) { return r.postcode || line(r.notes, "Postcode") || ""; }

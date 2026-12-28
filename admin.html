@@ -3918,7 +3918,7 @@ alter table lessons add column if not exists instructor_pay_settled boolean defa
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script>/* if the chart library is blocked or fails to download, charts stay empty but the admin keeps working */if(typeof Chart==='undefined'){window.Chart=function(){this.destroy=function(){};this.update=function(){};};window.Chart.register=function(){};window.Chart.defaults={};}</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="/admin-numbers.js?v=20261226a"></script>
+<script src="/admin-numbers.js?v=20261228a"></script>
 <script src="/dsq-block.js?v=20261122"></script>
 <script src="/admin-packages.js?v=20261123"></script>
 <script src="/admin-fees.js?v=20261124"></script>
@@ -19476,12 +19476,7 @@ document.addEventListener('click',e=>{
 
   /* ---------- parsing ---------- */
   const line = (n, k) => { const m = String(n || "").match(new RegExp("(?:^|\\n)\\s*" + k + ":\\s*([^\\n]+)", "i")); return m ? m[1].trim() : ""; };
-  function sourceOf(r) {
-    const s = line(r.notes, "Source");
-    if (s) return s.replace(/^Referral: /, "Website link: ");
-    if (/\[WEB\]/i.test(r.notes || "")) return "Website (before tracking)";
-    return "Not recorded";
-  }
+  function sourceOf(r) { return N().sourceOf(r); }   /* one rule (admin-numbers.js): a Google ad is recognised on any Source line or a saved Google click */
   function channelOf(r) {
     const n = String(r.notes || "");
     if (/\[CALL\]/i.test(n)) return "Phone call";
@@ -19537,8 +19532,8 @@ document.addEventListener('click',e=>{
   async function ccCfgLoad() { try { const c = db(); if (!c) return; const r = await c.from("growth_settings").select("value").eq("key", "ad_daily").maybeSingle(); if (r && r.data && r.data.value) Object.assign(CC.cfg, r.data.value); } catch (e) {} }
   async function ccCfgSave() { try { localStorage.setItem("dsqe_cc_cfg", JSON.stringify(CC.cfg)); } catch (e) {} try { const c = db(); if (c) await c.from("growth_settings").upsert({ key: "ad_daily", value: CC.cfg, updated_at: new Date().toISOString() }, { onConflict: "key" }); } catch (e) {} }
   const ccStart = () => { const d = new Date((CC.cfg.start || "2026-11-15") + "T00:00:00"); return isNaN(d) ? new Date("2026-11-15T00:00:00") : d; };
-  const CH_DEF = [["ig", "Instagram & Facebook Ads", "#e1306c"], ["g", "Google Ads", "#4285f4"], ["seo", "SEO / search", "#22c55e"], ["other", "Other", "#9ca3af"], ["none", "Booked, no matching enquiry", "#6b7280"]];
-  const chOf = r => { const s = sourceOf(r); if (/(instagram|facebook|meta) ads/i.test(s)) return "ig"; if (/^google ads/i.test(s)) return "g"; if (/^(google search|other search|google maps)/i.test(s)) return "seo"; return "other"; };
+  const CH_DEF = [["ig", "Instagram & Facebook Ads", "#e1306c"], ["g", "Google Ads", "#4285f4"], ["seo", "SEO / search", "#22c55e"], ["wa", "WhatsApp (source not known)", "#14b8a6"], ["other", "Other", "#9ca3af"], ["none", "Booked, no matching enquiry", "#6b7280"]];
+  const chOf = r => N().channelOf(r);
   const p2 = n => (n < 10 ? "0" : "") + n;
   const dk = d => d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
   function ccKey(view, d) { d = new Date(d); if (view === "day") return dk(d); if (view === "week") { const m = startOfDay(d); m.setDate(m.getDate() - ((m.getDay() + 6) % 7)); return dk(m); } return d.getFullYear() + "-" + p2(d.getMonth() + 1); }
@@ -19603,7 +19598,7 @@ document.addEventListener('click',e=>{
     if (rows.length >= 10 && pct(unk, rows.length) >= 25) add("watch", `${pct(unk, rows.length)}% of enquiries have no tracked source`, "Calls and WhatsApps are the usual cause. When you log one, always pick how they found you, so the channel numbers stay trustworthy.");
     // trend: last two completed periods
     if (bk && bk.length >= 3) {
-      const tn = b => ["ig", "g", "seo", "other"].reduce((a, k) => a + b.c[k].n, 0), last = tn(bk[bk.length - 2]), prev = tn(bk[bk.length - 3]);
+      const tn = b => ["ig", "g", "seo", "wa", "other"].reduce((a, k) => a + b.c[k].n, 0), last = tn(bk[bk.length - 2]), prev = tn(bk[bk.length - 3]);
       if (last >= 5 && prev >= 5) { const ch = Math.round((last - prev) / prev * 100); if (Math.abs(ch) >= 25) add(ch > 0 ? "good" : "watch", `Enquiries ${ch > 0 ? "up" : "down"} ${Math.abs(ch)}% on the previous ${view}`, `${last} in the last full ${view} against ${prev} before it.${ch < 0 ? " Check whether an ad was paused, a budget changed or reply times slipped." : " Make sure replies keep up with the extra demand."}`); }
     }
     if (!out.length) add("good", "Nothing needs attention", "Your numbers look steady. Keep replying fast and confirming bookings in Referrals.");
@@ -19624,7 +19619,7 @@ document.addEventListener('click',e=>{
     const spendDays = Math.max(0, Math.round((today - (wStart > st ? wStart : st)) / 864e5) + 1);
     const spR = spendDays ? N().spendFor({ from: N().ukDay(wStart > st ? wStart : st), to: N().ukDay(today) }, spendCfg()) : { g: 0, ig: 0, estimated: false };
     const spendOf = { ig: spR.ig, g: spR.g };
-    const keys = ["ig", "g", "seo", "other", "none"], T = {}; keys.forEach(k => { T[k] = { n: 0, b: 0 }; });
+    const keys = ["ig", "g", "seo", "wa", "other", "none"], T = {}; keys.forEach(k => { T[k] = { n: 0, b: 0 }; });
     if (bk) bk.forEach((b, i) => { idx[b.k] = i; b.c = {}; keys.forEach(k => { b.c[k] = { n: 0, b: 0 }; }); });
     const metaSplit = { Instagram: { n: 0, b: 0 }, Facebook: { n: 0, b: 0 }, Other: { n: 0, b: 0 } };
     const metaOf = r => /instagram/i.test(sourceOf(r)) ? "Instagram" : /facebook/i.test(sourceOf(r)) ? "Facebook" : "Other";
@@ -19647,13 +19642,29 @@ document.addEventListener('click',e=>{
     const label = k => CH_DEF.find(x => x[0] === k)[1], col = k => CH_DEF.find(x => x[0] === k)[2];
     const rate = o => (o.n ? Math.round(o.b / o.n * 100) + "%" : "–");
     const spTot = spendOf.ig + spendOf.g, advice = ccAdvice(T, spendOf, tot, rows, bk, view);
+    /* trend per week or month: booking rate, and ad cost per booked student (Google Ads only, and across all bookings) */
+    let fee = 30; try { if (typeof _refFeeDefault === "function") fee = _refFeeDefault() || fee; } catch (e) {}
+    const todayK = dk(today), stK = dk(st);
+    const trend = bk && (view === "week" || view === "month") ? bk.map(b => {
+      let from = b.k.length === 7 ? b.k + "-01" : b.k, to = b.k.length === 7 ? N().addDays((+b.k.slice(5, 7) === 12 ? (+b.k.slice(0, 4) + 1) + "-01" : b.k.slice(0, 5) + p2(+b.k.slice(5, 7) + 1)) + "-01", -1) : N().addDays(b.k, 6);
+      const part = to > todayK; if (from < stK) from = stK; if (to > todayK) to = todayK;
+      const sp = from <= to ? N().spendFor({ from, to }, spendCfg()) : { g: 0, ig: 0, total: 0, estimated: false };
+      const n = keys.reduce((a, k) => a + b.c[k].n, 0), bb = keys.reduce((a, k) => a + b.c[k].b, 0);
+      return { l: b.l, part, n, b: bb, gn: b.c.g.n, gb: b.c.g.b, spend: sp.total, est: sp.estimated, rate: n ? Math.round(bb / n * 100) : null, rateG: b.c.g.n ? Math.round(b.c.g.b / b.c.g.n * 100) : null, cpbG: b.c.g.b && sp.g ? sp.g / b.c.g.b : null, cpbAll: bb && sp.total ? sp.total / bb : null };
+    }) : null;
     const tile = (l, v, sub, c) => `<div style="flex:1;min-width:120px;background:var(--dk2);border:1px solid var(--bdr);border-radius:12px;padding:10px 12px"><div style="font-size:.62rem;letter-spacing:.07em;text-transform:uppercase;color:var(--txt3)">${l}</div><div style="font-family:'Oswald',sans-serif;font-size:1.45rem;line-height:1.2;color:${c || "var(--txt)"}">${v}</div><div style="font-size:.68rem;color:var(--txt4)">${sub}</div></div>`;
     const lvlStyle = { act: ["#f87171", "Action", "bi-exclamation-octagon-fill"], watch: ["#f59e0b", "Watch", "bi-eye-fill"], info: ["#60a5fa", "Note", "bi-info-circle-fill"], good: ["#4ade80", "Good", "bi-check-circle-fill"] };
     const advHtml = `<div style="margin-top:14px;border:1px solid var(--bdr);border-radius:12px;overflow:hidden"><div style="padding:9px 14px;background:var(--dk2);font-family:'Oswald',sans-serif;font-size:.85rem;letter-spacing:.04em"><i class="bi bi-lightbulb-fill me-2" style="color:var(--gold)"></i>ADVISOR <span style="font-family:Inter,sans-serif;font-size:.68rem;color:var(--txt4);letter-spacing:0">· based on ${tot.n} enquiries and ${tot.b} confirmed booking${tot.b === 1 ? "" : "s"}</span></div>
       ${advice.map(a => { const st2 = lvlStyle[a.lvl]; return `<div style="display:flex;gap:12px;padding:11px 14px;border-top:1px solid var(--bdr);border-left:3px solid ${st2[0]}"><i class="bi ${st2[2]}" style="color:${st2[0]};margin-top:2px"></i><div><div style="font-weight:700;font-size:.82rem"><span style="color:${st2[0]};font-size:.64rem;letter-spacing:.08em;text-transform:uppercase;margin-right:6px">${st2[1]}</span>${h(a.title)}</div><div style="font-size:.76rem;color:var(--txt2);margin-top:3px;line-height:1.5">${h(a.text)}</div></div></div>`; }).join("")}</div>`;
-    body.innerHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">${tile("Enquiries", tot.n, "all channels")}${tile("Booked", tot.b, rate(tot) + " of enquiries", "#4ade80")}${tile("Ad spend", "£" + spTot.toFixed(0), spendDays + " day" + (spendDays === 1 ? "" : "s") + " counted")}${tile("Cost per booked", tot.b ? "£" + (spTot / tot.b).toFixed(2) : "–", "all paid channels", "var(--gold)")}</div>
+    body.innerHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">${tile("Enquiries", tot.n, "all channels")}${tile("Booked", tot.b, rate(tot) + " of enquiries", "#4ade80")}${tile("Ad spend", "£" + spTot.toFixed(0), spendDays + " day" + (spendDays === 1 ? "" : "s") + " counted")}${tile("Google Ads: cost per booked", T.g.b ? "£" + (spendOf.g / T.g.b).toFixed(2) : "–", T.g.b + " booking" + (T.g.b === 1 ? "" : "s") + " traced to Google Ads", "var(--gold)")}${tile("Ad spend ÷ all bookings", tot.b ? "£" + (spTot / tot.b).toFixed(2) : "–", "the lowest it could be")}</div>
+      <div class="muted" style="font-size:.72rem;margin:-4px 0 12px">Your real ad cost per booked student is between those two figures. ${T.wa.b + T.none.b} booking${T.wa.b + T.none.b === 1 ? "" : "s"} came in on WhatsApp or with no enquiry, with no record of how they found you: some of those were ads. The more of these that carry a source, the closer the two figures get.</div>
       <div style="position:relative;height:300px"><canvas id="dsqeCCcv"></canvas></div>
-      <div class="dsqe-scroll" style="margin-top:10px"><table class="t4"><thead><tr><th>Channel</th><th class="num">Enquiries</th><th class="num">Booked</th><th class="num">Rate</th><th class="num">Spend</th><th class="num">Per enquiry</th><th class="num">Per booked</th></tr></thead><tbody>
+      <div class="section-label" style="margin-top:16px"><i class="bi bi-graph-up me-2" style="color:var(--gold)"></i>Booking rate and ad cost per booked student, over time</div>
+      ${trend ? `<div style="position:relative;height:280px"><canvas id="dsqeTRcv"></canvas></div>
+      <div class="dsqe-scroll" style="margin-top:8px"><table class="t4"><thead><tr><th>${view === "week" ? "Week" : "Month"}</th><th class="num">Enquiries</th><th class="num">Booked</th><th class="num">Booking rate</th><th class="num">Google Ads</th><th class="num">Ad spend</th><th class="num" title="Google Ads spend ÷ bookings traced to Google Ads">£ per booked<br>Google Ads only</th><th class="num" title="All ad spend ÷ every booking">£ per booked<br>all bookings</th></tr></thead><tbody>
+      ${trend.map(t => `<tr><td>${h(t.l)}${t.part ? ' <span class="muted">(so far)</span>' : ""}</td><td class="num">${t.n}</td><td class="num">${t.b}</td><td class="num">${t.rate == null ? "–" : t.rate + "%"}</td><td class="num">${t.gb} booked of ${t.gn}</td><td class="num">£${t.spend.toFixed(0)}${t.est ? ' <span class="muted" title="Part of this uses an estimate, not a bill">est.</span>' : ""}</td><td class="num" style="${t.cpbG != null && t.cpbG > fee ? "color:#f87171" : t.cpbG != null ? "color:#4ade80" : ""}">${t.cpbG == null ? (t.spend ? "no bookings" : "–") : "£" + t.cpbG.toFixed(2)}</td><td class="num">${t.cpbAll == null ? "–" : "£" + t.cpbAll.toFixed(2)}</td></tr>`).join("")}</tbody></table></div>
+      <div class="muted" style="font-size:.72rem;margin-top:6px">The dashed line is your referral fee (£${fee}): a cost per booked student above it means that learner cost more in ads than the fee brings in. The newest ${view} always looks worse than it will end up, because students given to an instructor in the last few days have not been confirmed as booked yet. Judge a ${view} once it is at least two weeks old.</div>` : `<div class="muted" style="padding:8px 0">Choose <b>Week</b> or <b>Month</b> above to see the trend.</div>`}
+      <div class="dsqe-scroll" style="margin-top:14px"><table class="t4"><thead><tr><th>Channel</th><th class="num">Enquiries</th><th class="num">Booked</th><th class="num">Rate</th><th class="num">Spend</th><th class="num">Per enquiry</th><th class="num">Per booked</th></tr></thead><tbody>
       ${keys.map(k => { const sp = spendOf[k]; const paid = sp != null; return `<tr><td><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${col(k)};margin-right:6px"></span>${label(k)}${k === "ig" && T.ig.n ? `<div style="font-size:.66rem;color:var(--txt4);margin-left:16px">${["Instagram", "Facebook", "Other"].filter(x => metaSplit[x].n).map(x => x + " " + metaSplit[x].n + " (" + metaSplit[x].b + " booked)").join(" · ")}</div>` : ""}</td><td class="num">${T[k].n}</td><td class="num">${T[k].b}</td><td class="num">${rate(T[k])}</td><td class="num">${paid ? "£" + sp.toFixed(0) : "–"}</td><td class="num">${paid ? (T[k].n ? "£" + (sp / T[k].n).toFixed(2) : "–") : "–"}</td><td class="num" style="${paid && T[k].b ? "font-weight:700;color:var(--gold)" : ""}">${paid ? (T[k].b ? "£" + (sp / T[k].b).toFixed(2) : "no bookings yet") : "–"}</td></tr>`; }).join("")}
       <tr style="font-weight:700"><td>Total</td><td class="num">${tot.n}</td><td class="num">${tot.b}</td><td class="num">${rate(tot)}</td><td class="num">£${(spendOf.ig + spendOf.g).toFixed(0)}</td><td class="num">${tot.n ? "£" + ((spendOf.ig + spendOf.g) / tot.n).toFixed(2) : "–"}</td><td class="num">${tot.b ? "£" + ((spendOf.ig + spendOf.g) / tot.b).toFixed(2) : "–"}</td></tr></tbody></table></div>
       ${advHtml}
@@ -19667,10 +19678,23 @@ document.addEventListener('click',e=>{
       datasets = [{ label: "Enquiries", data: keys.map(k => T[k].n), backgroundColor: keys.map(k => col(k) + "66"), borderColor: keys.map(col), borderWidth: 1.5 }, { label: "Booked", data: keys.map(k => T[k].b), backgroundColor: keys.map(col), borderColor: keys.map(col), borderWidth: 1.5 }];
     } else {
       labels = bk.map(b => b.l); datasets = [];
-      ["ig", "g", "seo"].forEach(k => { datasets.push({ label: label(k) + " enquiries", data: bk.map(b => b.c[k].n), backgroundColor: col(k) + "55", borderColor: col(k), borderWidth: 1.5, borderRadius: 4, order: 2 }); datasets.push({ label: label(k) + " booked", data: bk.map(b => b.c[k].b), backgroundColor: col(k), borderColor: col(k), borderWidth: 1.5, borderRadius: 4, order: 2 }); });
+      ["ig", "g", "seo", "wa"].forEach(k => { datasets.push({ label: label(k) + " enquiries", data: bk.map(b => b.c[k].n), backgroundColor: col(k) + "55", borderColor: col(k), borderWidth: 1.5, borderRadius: 4, order: 2 }); datasets.push({ label: label(k) + " booked", data: bk.map(b => b.c[k].b), backgroundColor: col(k), borderColor: col(k), borderWidth: 1.5, borderRadius: 4, order: 2 }); });
       datasets.push({ type: "line", label: "All enquiries (total)", data: bk.map(b => keys.reduce((a, k) => a + b.c[k].n, 0)), borderColor: "#f5c518", backgroundColor: "#f5c518", borderWidth: 2, pointRadius: 3, tension: 0, order: 1 });
     }
     CC.chart = new Chart($("#dsqeCCcv"), { type: "bar", data: { labels, datasets }, options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false }, plugins: { legend: { labels: { color: txt, boxWidth: 12, font: { size: 11 } } }, tooltip: { itemSort: (a, b) => a.datasetIndex - b.datasetIndex } }, scales: { x: { ticks: { color: txt, maxRotation: 60 }, grid: { display: false } }, y: { beginAtZero: true, ticks: { color: txt, precision: 0 }, grid: { color: grid } } } } });
+    if (CC.trend) { try { CC.trend.destroy(); } catch (e) {} CC.trend = null; }
+    const tcv = $("#dsqeTRcv");
+    if (trend && tcv) {
+      const ln = (lab, data, c, axis, dash) => ({ type: "line", label: lab, data, borderColor: c, backgroundColor: c, borderWidth: 2.5, pointRadius: 3, tension: .25, spanGaps: true, yAxisID: axis, borderDash: dash || [] });
+      CC.trend = new Chart(tcv, { type: "bar", data: { labels: trend.map(t => t.l), datasets: [
+        ln("Booking rate, all enquiries (%)", trend.map(t => t.rate), "#4ade80", "y"), ln("Booking rate, Google Ads enquiries (%)", trend.map(t => t.rateG), "#4285f4", "y", [5, 4]),
+        ln("Ad cost per booked: Google Ads only (£)", trend.map(t => t.cpbG == null ? null : Math.round(t.cpbG * 100) / 100), "#f5c518", "y1"), ln("Ad cost per booked: all bookings (£)", trend.map(t => t.cpbAll == null ? null : Math.round(t.cpbAll * 100) / 100), "#fb923c", "y1", [5, 4]),
+        Object.assign(ln("Referral fee (£" + fee + ")", trend.map(() => fee), "#f87171", "y1", [2, 6]), { pointRadius: 0, borderWidth: 1.5 }),
+        { label: "Ad spend (£)", data: trend.map(t => Math.round(t.spend)), backgroundColor: "rgba(148,163,184,.22)", borderRadius: 4, yAxisID: "y2", order: 9 }] },
+        options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false }, plugins: { legend: { labels: { color: txt, boxWidth: 12, font: { size: 11 } } } },
+          scales: { x: { ticks: { color: txt, maxRotation: 60 }, grid: { display: false } }, y: { beginAtZero: true, position: "left", title: { display: true, text: "Booking rate %", color: txt }, ticks: { color: txt, callback: v => v + "%" }, grid: { color: grid } },
+            y1: { beginAtZero: true, position: "right", title: { display: true, text: "£ per booked student", color: txt }, ticks: { color: txt, callback: v => "£" + v }, grid: { display: false } }, y2: { display: false, beginAtZero: true } } } });
+    }
   }
   async function ccInit() {
     const card = $("#dsqeCC"); if (!card) return;
@@ -19811,7 +19835,7 @@ document.addEventListener('click',e=>{
       return `<tr${isBest ? ' style="background:rgba(74,222,128,.08)"' : ""}><td>£${g}/day${isCur ? ' <span class="muted">(now)</span>' : ""}${isBest ? ' <span style="color:#4ade80;font-size:.68rem">best profit</span>' : ""}</td><td class="num">${money(p.spend)}</td><td class="num">${p.low}–${p.high} <span class="muted">(${p.bookings})</span></td><td class="num">£${p.costPerBooking}</td><td class="num">${money(p.profitLow)} to ${money(p.profitHigh)}</td><td class="num">${p.breakEven}</td></tr>`; }).join("") : "";
     return `<div class="dsq-card p-3" id="dsqeAds" style="margin:12px 0">
       <div class="section-label"><i class="bi bi-graph-up-arrow me-2" style="color:var(--gold)"></i>Google Ads estimate — learned from your numbers since September 2026</div>
-      <p class="muted" style="font-size:.76rem;margin:0 0 8px">Type the real spend from your Google Ads and Meta bills for each month (it's saved). Empty months use your £/day from the chart settings. Every time you open this page it re-learns cost per booking from all months, with recent months counting more.</p>
+      <p class="muted" style="font-size:.76rem;margin:0 0 8px">Type the real spend from your Google Ads and Meta bills for each month (it's saved). For the month you are in, type the spend so far: it is counted up to the day you typed it, and the days after are estimated at the same daily rate until you update it. Empty months use your £/day from the chart settings. Every time you open this page it re-learns cost per booking from all months, with recent months counting more.</p>
       <div class="dsqe-scroll"><table class="t4"><thead><tr><th>Month</th><th class="num">Enquiries</th><th class="num">Booked</th><th class="num">Rate</th><th class="num">Google £</th><th class="num">Insta/FB £</th><th class="num">Ad cost per booking</th></tr></thead><tbody>${histRows}</tbody></table></div>
       <div class="dsqe-row" style="margin:10px 0 6px;font-size:.76rem;gap:12px">
         <label class="muted">Referral fee £ <input type="number" min="0" step="1" class="dsq-inp" id="dsqeFee" value="${h(EST.fee)}" style="display:inline-block;width:70px;padding:3px 6px"></label>
@@ -19855,6 +19879,8 @@ document.addEventListener('click',e=>{
     card.querySelectorAll("input[data-sp]").forEach(el => el.addEventListener("change", async () => {
       const m = el.dataset.sp, k = el.dataset.k, v = el.value.trim(); S.spend.months[m] = S.spend.months[m] || {};
       if (v === "") delete S.spend.months[m][k]; else S.spend.months[m][k] = Math.round((parseFloat(v) || 0) * 100) / 100;
+      /* a figure typed for the month we are still in only covers up to today: remember the day, so later days are estimated at the same daily rate until you update it */
+      const _td = N().ukDay(Date.now()); if (m === _td.slice(0, 7) && v !== "") S.spend.months[m].asof = _td; else delete S.spend.months[m].asof;
       await spendSave(); render(); toast("Saved " + monthName(m) + " spend", "success");
     }));
     const fee = $("#dsqeFee", card), fr = $("#dsqeFr", card);
@@ -20530,7 +20556,7 @@ document.addEventListener('keydown',function(e){ if(e.altKey&&!e.ctrlKey&&!e.met
 
 </script>
 <!-- DSQT:TODAY END -->
-<script src="admin-growth.js?v=20261028a"></script>
+<script src="admin-growth.js?v=20261228a"></script>
 <script src="admin-ledger.js?v=20261023a"></script>
 <script src="admin-gads-upload.js?v=20261227a"></script>
 <script src="admin-gads-customers.js?v=20261227a"></script>

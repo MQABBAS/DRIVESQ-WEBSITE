@@ -53,4 +53,15 @@ assert.strictEqual(sp2.total, 1829); assert.strictEqual(sp2.estimated, true);
 const fc = N.forecast([{ month: '2026-11', spend: 1680, enquiries: 220, booked: 60, days: 30 }, { month: '2026-12', spend: 1550, enquiries: 220, booked: 50, days: 31 }], { fee: 35, payShare: 0.88, days: 31, budgets: [53, 60] });
 assert.ok(fc.costPerBooking > 28 && fc.costPerBooking < 31, fc.costPerBooking);
 assert.ok(fc.plans[1].bookings > fc.plans[0].bookings && fc.plans[1].costPerBooking > fc.plans[0].costPerBooking, 'more spend, more bookings, each a bit dearer');
+// a Google ad is recognised on any Source line or from a saved Google click; WhatsApp with no source is its own channel
+assert.strictEqual(N.channelOf({ notes: 'Source: WhatsApp chat (details read by Claude)\nGoogle click: gclid:X @ t\nSource: Google Ads (website WhatsApp button)' }), 'g');
+assert.strictEqual(N.channelOf({ notes: 'Source: WhatsApp chat (details read by Claude)\nSource: Google Ads (WhatsApp button on the ad)' }), 'g');
+assert.strictEqual(N.channelOf({ notes: '[WEB]\nSource: Google search\nGoogle click: gclid:abc @ t' }), 'g');
+assert.strictEqual(N.channelOf({ notes: 'Source: WhatsApp chat (details read by Claude)' }), 'wa');
+assert.strictEqual(N.channelOf({ notes: '[WEB]\nSource: Google search' }), 'seo');
+assert.ok(N.CHANNELS.some(([k]) => k === 'wa'));
+// spend typed part-way through a month covers up to that day; later days are estimated at the same daily rate
+assert.deepStrictEqual((({ g, estimated }) => ({ g, estimated }))(N.spendFor({ from: '2026-12-01', to: '2026-12-27' }, { months: { '2026-12': { g: 1350, asof: '2026-12-27' } }, daily: { g: 40 } })), { g: 1350, estimated: false });
+assert.deepStrictEqual((({ g, estimated }) => ({ g, estimated }))(N.spendFor({ from: '2026-12-01', to: '2026-12-28' }, { months: { '2026-12': { g: 1350, asof: '2026-12-27' } }, daily: { g: 40 } })), { g: 1400, estimated: true });
+assert.strictEqual(N.spendFor({ from: '2026-11-01', to: '2026-11-30' }, { months: { '2026-11': { g: 1929 } }, daily: { g: 40 } }).g, 1929);
 console.log('numbers_rules: all passed');
