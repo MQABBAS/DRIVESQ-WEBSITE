@@ -3,11 +3,11 @@
    Deploy: Supabase → Edge Functions → Deploy a new function → name it exactly  instructor-login  → paste this file → turn OFF "Verify JWT" (the instructor is not signed in yet) → Deploy.
    Needs no extra secrets (uses the project's built-in service role key). Run supabase/migrations/20261207_instructor_credentials.sql first.
    Passwords are stored as PBKDF2-SHA256 (210,000 rounds, random salt) in instructor_credentials. The first successful login with an OLD (readable) password upgrades the account.
-   Actions: login · register · reset (badge + phone) · set_password (a signed-in admin, or the instructor for themselves) · migrate_all (a signed-in admin). */
+   Actions: login · register · set_password (a signed-in admin, or the instructor for themselves) · migrate_all (a signed-in admin). */
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const FN_VERSION = "2026-12-07-instructor-login";
+const FN_VERSION = "2026-12-28-instructor-login";
 const env = (k: string) => Deno.env.get(k) || "";
 const SUPABASE_URL = env("SUPABASE_URL") || "https://vwvbfqrlumvoabzkjxoa.supabase.co";
 const SERVICE_KEY = env("SUPABASE_SERVICE_ROLE_KEY") || env("SERVICE_ROLE_KEY");
@@ -139,11 +139,9 @@ globalThis.__instructorLoginHandler = async (req: Request) => {
   const { data: a } = await sb.from("instructors").select("*").eq("badge_number", badge).maybeSingle();
 
   if (action === "reset") {
-    // badge + the phone number on the account must both match (the same check the forgot-password screen already makes)
-    const ok = !!a && last10(a.phone) && last10(a.phone) === last10(String(b.phone || ""));
-    if (!ok) { await sb.from("instructor_login_attempts").insert([{ badge }]); return json({ ok: false, error: "Badge number and phone number do not match." }, 401); }
-    if (pw.length < 6) return json({ ok: false, error: "Password must be at least 6 characters." }, 400);
-    const e = await setPassword(sb, String(a.id), pw); return e ? json({ ok: false, error: e }, 500) : json({ ok: true });
+    // 28 Dec 2026: a badge + phone number (both easy to find) no longer reset a password. A signed-in instructor uses set_password;
+    // a forgotten password is reset by admin (set_password with the admin session).
+    return json({ ok: false, error: "To reset a forgotten password, please WhatsApp DriveSQ admin." }, 410);
   }
 
   // login

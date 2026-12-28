@@ -2525,15 +2525,15 @@ button:focus:not(:focus-visible) { outline: none !important }
   <div class="dsq-modal">
     <button class="modal-x" onclick="closeModal('forgotPwdModal')"><i class="bi bi-x-lg"></i></button>
     <h5><i class="bi bi-lock me-2" style="color:var(--gold)"></i>Reset Password</h5>
-    <div class="modal-sub">Verify your badge number and phone number to reset your password</div>
-    <div id="fpStep1">
+    <div class="modal-sub">Choose a new password for your portal account</div>
+    <div id="fpStep1" class="hidden">
       <div class="mb-2"><label class="dsq-lbl">Badge Number <span class="req-mark">*</span></label><input class="dsq-inp" id="fpBadge" placeholder="e.g. ADI-12345"/></div>
       <div class="mb-2"><label class="dsq-lbl">Phone Number <span class="req-mark">*</span></label><input class="dsq-inp" id="fpPhone" placeholder="07xxx xxx xxx" type="tel"/></div>
       <button class="btn-p w-100 mb-2" onclick="verifyForgotPwd()"><i class="bi bi-arrow-right me-1"></i>Verify Identity</button>
       <button class="btn-s w-100" onclick="closeModal('forgotPwdModal')">Cancel</button>
     </div>
-    <div id="fpStep2" class="hidden">
-      <div class="success-box mb-3" style="background:rgba(37,211,102,.06);border:1px solid rgba(37,211,102,.2);border-radius:10px;padding:12px;font-size:.82rem;color:#4ade80">✅ Identity verified — set your new password below</div>
+    <div id="fpStep2">
+      <div class="success-box mb-3" style="background:rgba(37,211,102,.06);border:1px solid rgba(37,211,102,.2);border-radius:10px;padding:12px;font-size:.82rem;color:#4ade80">🔒 You're signed in — set your new password below</div>
       <div class="mb-2"><label class="dsq-lbl">New Password <span class="req-mark">*</span></label><input class="dsq-inp" id="fpNewPwd" type="password" placeholder="New password (min 6 characters)"/></div>
       <div class="mb-3"><label class="dsq-lbl">Confirm Password <span class="req-mark">*</span></label><input class="dsq-inp" id="fpConfirmPwd" type="password" placeholder="Confirm new password"/></div>
       <button class="btn-p w-100 mb-2" onclick="saveForgotPwd()"><i class="bi bi-check-lg me-1"></i>Save New Password</button>
@@ -5747,49 +5747,20 @@ function openHSModal(){
 
 /* ── FORGOT PASSWORD ── */
 let fpVerifiedBadge='',fpVerifiedPhone='';
-async function verifyForgotPwd(){
-  const badge=document.getElementById('fpBadge').value.trim();
-  const phone=document.getElementById('fpPhone').value.trim();
-  if(!badge||!phone){showToast('Enter badge number and phone.');return;}
-  // Check against instructors table
-  const{data,error}=await sb.from('instructors').select('id,badge_number,phone').ilike('badge_number',badge).maybeSingle();
-  if(error||!data){showToast('Badge number not found. Check and try again.');return;}
-  const strip=p=>p.replace(/\D/g,'');
-  if(strip(data.phone||'')!==strip(phone)){showToast('Phone number does not match our records.');return;}
-  fpVerifiedBadge=badge;fpVerifiedPhone=phone;
-  document.getElementById('fpStep1').classList.add('hidden');
-  document.getElementById('fpStep2').classList.remove('hidden');
-  showToast('Identity verified ✓','success');
-}
+async function verifyForgotPwd(){document.getElementById('fpStep1').classList.add('hidden');document.getElementById('fpStep2').classList.remove('hidden');}
 async function saveForgotPwd(){
   const newPwd=document.getElementById('fpNewPwd').value.trim();
   const confirmPwd=document.getElementById('fpConfirmPwd').value.trim();
   if(!newPwd||!confirmPwd){showToast('Fill both password fields.');return;}
   if(newPwd!==confirmPwd){showToast('Passwords do not match.');return;}
   if(newPwd.length<6){showToast('Password must be at least 6 characters.');return;}
-  // Safer: the server checks badge + phone and saves the new password. Until that function is deployed the old way below is used.
-  const fr=await dsqInstrFn({action:'reset',badge:fpVerifiedBadge,phone:fpVerifiedPhone,password:newPwd});
-  if(fr.available){
-    if(!(fr.j&&fr.j.ok)){showToast((fr.j&&fr.j.error)||'Error resetting password. Contact admin.');return;}
-  }else{
-  // Try RPC first, fallback to direct update
-  const{data,error}=await sb.rpc('reset_instructor_password',{p_badge_number:fpVerifiedBadge,p_phone:fpVerifiedPhone,p_new_password:newPwd});
-  if(error||data==='not_found'){
-    // Fallback: direct update
-    const strip=p=>p.replace(/\D/g,'');
-    const{data:instr2}=await sb.from('instructors').select('id').ilike('badge_number',fpVerifiedBadge).maybeSingle();
-    if(instr2){
-      await sb.from('instructors').update({password:newPwd,password_hash:btoa(newPwd)}).eq('id',instr2.id);
-    } else {showToast('Error resetting password. Contact admin.');return;}
-  }
-  }
+  if(!instr||!instr.id){showToast('Please sign in first. Forgotten your password? WhatsApp DriveSQ admin.');return;}
+  // Changed on the server with the instructor's own secure session (a badge + phone number alone can no longer reset a password).
+  const fr=await dsqInstrFn({action:'set_password',instructor_id:instr.id,password:newPwd});
+  if(!(fr.available&&fr.j&&fr.j.ok)){showToast((fr.j&&fr.j.error)||'Could not change your password. Please sign out, sign in again and retry.');return;}
   closeModal('forgotPwdModal');
-  showToast('Password updated ✓ You can now log in.','success');
-  // Reset modal state
-  fpVerifiedBadge='';fpVerifiedPhone='';
-  document.getElementById('fpStep1').classList.remove('hidden');
-  document.getElementById('fpStep2').classList.add('hidden');
-  ['fpBadge','fpPhone','fpNewPwd','fpConfirmPwd'].forEach(id=>document.getElementById(id).value='');
+  showToast('Password updated ✓','success');
+  ['fpBadge','fpPhone','fpNewPwd','fpConfirmPwd'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});
 }
 
 /* ── PAYMENT TOGGLE ── */
