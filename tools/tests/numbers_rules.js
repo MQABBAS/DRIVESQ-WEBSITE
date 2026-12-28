@@ -78,4 +78,7 @@ assert.strictEqual(N.channelOf({ notes: '[SQ DRIVING SCHOOL]\nSource: Friend or 
 assert.strictEqual(N.channelOf({ notes: '[SQ DRIVING SCHOOL]\nSource: Google Ads' }), 'g');
 assert.strictEqual(N.channelOf({ notes: '[WEB]\nSource: Friend or family' }), 'other');
 assert.strictEqual(N.freeKindOf({ notes: '[WEB]\nSource: AI assistant: ChatGPT' }), 'AI assistants (ChatGPT etc.)');
+// bookings from pullaway.co.uk: named as their own free route
+const PA = { notes: '[WEB][PULLAWAY] Booking form — pullaway.co.uk/driving-lessons/bolton/\nSource: PullAway SEO page\nFound via: Google search\nLanding: pullaway.co.uk/driving-lessons/bolton/' };
+assert.strictEqual(N.sourceOf(PA), 'PullAway SEO page'); assert.strictEqual(N.channelOf(PA), 'seo'); assert.strictEqual(N.freeKindOf(PA), 'PullAway SEO pages');
 console.log('numbers_rules: all passed');

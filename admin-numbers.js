@@ -88,6 +88,7 @@
   /** Which free route: used to break the free group down. */
   function freeKindOf(r) {
     const s = sourceOf(r);
+    if (/^pullaway seo/i.test(s)) return "PullAway SEO pages";
     if (/^google search/i.test(s)) return "Google search";
     if (/^google maps/i.test(s)) return "Google Maps";
     if (/^other search/i.test(s)) return "Other search engines";
@@ -100,7 +101,7 @@
     if (/(instagram|facebook|meta) ads/i.test(s)) return "ig";
     if (/^google ads/i.test(s)) return "g";
     /* free (no ad cost): search, Maps, AI assistants, people who came direct, and anyone from the SQ Driving School website */
-    if (/^(google search|other search|google maps|ai assistant|direct)/i.test(s) || /\[SQ DRIVING SCHOOL\]/i.test((r && r.notes) || "")) return "seo";
+    if (/^(google search|other search|google maps|ai assistant|direct|pullaway seo)/i.test(s) || /\[SQ DRIVING SCHOOL\]/i.test((r && r.notes) || "")) return "seo";
     if (/^whatsapp/i.test(s)) return "wa";
     return "other";
   }
