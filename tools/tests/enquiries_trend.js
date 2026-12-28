@@ -29,7 +29,7 @@ await p.route('**/*',async r=>{const req=r.request(),u=new URL(req.url());
 await p.addInitScript(()=>{localStorage.setItem('dsqm_key',JSON.stringify('k'));localStorage.setItem('dsq_admin_session',JSON.stringify({ok:true,ts:Date.now(),email:'t@t'}));});
 await p.goto('http://localhost:8765/admin.html',{waitUntil:'domcontentloaded'});await p.waitForTimeout(8000);
 await p.evaluate(()=>switchTab('enquiries'));await p.waitForTimeout(3500);
-const txt=await p.evaluate(()=>document.getElementById('dsqeCCbody').innerText.replace(/\s+/g,' '));
+const txt=await p.evaluate(()=>document.getElementById('panel-enquiries').textContent.replace(/\s+/g,' '));
 console.log('CHART:',txt.slice(0,900));
 assert.ok(/Google Ads: cost per booked/i.test(txt),'Google Ads cost tile');assert.ok(/Ad spend ÷ all bookings/i.test(txt),'blended tile');
 assert.ok(/WhatsApp \(source not known\)/.test(txt),'WhatsApp has its own row');
@@ -57,5 +57,28 @@ if(process.env.SHOT){const bx=await p.evaluate(()=>{const e=document.getElementB
 // typing this month's spend remembers the day it covers
 await p.evaluate(m=>{const el=document.querySelector(`#dsqeAds input[data-sp="${m}"][data-k="g"]`);el.value='1100';el.dispatchEvent(new Event('change'));},mk);await p.waitForTimeout(800);
 assert.ok(posts.some(([t,b])=>t==='growth_settings'&&b.includes('"asof":"'+td+'"')&&/1100/.test(b)),'this month saved with the day it covers');
+// tabs: each one shows its own content, and graphs draw once their tab is open
+const vis=()=>p.evaluate(()=>[...document.querySelectorAll('#panel-enquiries .dsqe-pane')].filter(x=>x.offsetParent!==null).map(x=>x.dataset.pane).join(','));
+for(const t of ['sources','gads','money','list','overview']){await p.evaluate(t=>document.querySelector('#panel-enquiries .dsqe-tab[data-tab="'+t+'"]').click(),t);await p.waitForTimeout(500);assert.strictEqual(await vis(),t,'tab '+t);
+ if(process.env.SHOT){await p.evaluate(()=>{document.getElementById('mainPage').style.setProperty('display','block','important');});await (await p.$('#panel-enquiries')).screenshot({path:process.env.SHOT.replace('.png','-'+t+'.png')});}
+ if(t==='gads')assert.ok(await p.evaluate(()=>{const c=document.getElementById('dsqeGDcv');return c&&c.width>100;}),'daily Google Ads graph is drawn');
+ if(t==='sources')assert.ok(await p.evaluate(()=>/WhatsApp \(source not known\)/.test(document.getElementById('dsqeSRCbody').textContent)&&/\d+ enquir(y has|ies have) no known source/.test(document.querySelector('[data-pane="sources"]').textContent)),'sources tab');
+ if(t==='money')assert.ok(await p.evaluate(()=>/Left after ads/i.test(document.getElementById('dsqeMoney').textContent)),'money table');}
+assert.strictEqual(await p.evaluate(()=>document.querySelectorAll('#panel-enquiries .dsqe-tab').length),5,'five tabs');assert.ok(await p.evaluate(()=>TABS.includes('enquiries')),'the admin still knows the Enquiries screen');
+// enquiry list: filter to unknown sources, search, and label one with a tap
+await p.evaluate(()=>document.getElementById('dsqeLabelGo')&&0);await p.evaluate(()=>document.querySelector('#panel-enquiries .dsqe-tab[data-tab="sources"]').click());await p.evaluate(()=>document.getElementById('dsqeLabelGo').click());await p.waitForTimeout(500);
+assert.strictEqual(await vis(),'list');assert.strictEqual(await p.evaluate(()=>document.getElementById('dsqeFch').value),'unknown');
+const before=await p.evaluate(()=>window.DSQE_enquiries().filter(e=>e._ch==='wa').length);
+assert.ok(await p.evaluate(()=>document.querySelectorAll('#dsqeList .dsqe-item.unk').length>0&&document.querySelectorAll('#dsqeList .dsqe-item:not(.unk)').length===0),'only unknown sources listed');
+const pid=await p.evaluate(()=>{const el=document.querySelector('#dsqeList .dsqe-pick');el.value='Google search';el.dispatchEvent(new Event('change'));return el.dataset.id;});await p.waitForTimeout(900);
+const up=posts.find(([t,b])=>t==='waiting_list'&&/Source: Google search \(set by admin\)/.test(b));assert.ok(up,'source saved on the enquiry');assert.ok(/Source before: WhatsApp chat/.test(up[1]),'old source kept');
+assert.strictEqual(await p.evaluate(()=>window.DSQE_enquiries().filter(e=>e._ch==='wa').length),before-1,'enquiry moved out of WhatsApp-unknown');
+assert.strictEqual(await p.evaluate(id=>window.DSQE_enquiries().find(e=>e.id===id)._ch,pid),'seo');
+await p.evaluate(()=>{document.getElementById('dsqeFch').value='';document.getElementById('dsqeFch').dispatchEvent(new Event('change'));const q=document.getElementById('dsqeQ');q.value='S12';q.dispatchEvent(new Event('input'));});await p.waitForTimeout(300);
+assert.ok(await p.evaluate(()=>{const n=document.querySelectorAll('#dsqeList .dsqe-item').length;return n>0&&n<30;}),'search narrows the list');
+// phone width: no sideways page scroll
+await p.setViewportSize({width:390,height:800});await p.waitForTimeout(500);
+assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'no sideways scroll on a phone');
+if(process.env.SHOT){await p.evaluate(()=>{const q=document.getElementById('dsqeQ');q.value='';q.dispatchEvent(new Event('input'));});await (await p.$('#panel-enquiries')).screenshot({path:process.env.SHOT.replace('.png','-phone.png')});}
 console.log('page errors:',errs.length?errs:'none');assert.strictEqual(errs.length,0);
 console.log('enquiries_trend: all passed');await b.close();})().catch(e=>{console.error(e);process.exit(1);});

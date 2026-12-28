@@ -43,7 +43,7 @@ await p.evaluate(()=>switchTab('enquiries'));await p.waitForTimeout(2500);
 const kpi=await p.evaluate(()=>[...document.querySelectorAll('#panel-enquiries .dsqe-kpi')].map(k=>k.querySelector('.l').textContent+'='+k.querySelector('.n').textContent));
 console.log('KPI:',kpi.join(' | '));
 // 6 unique enquiries this month (Amy twice = once), booked students: Amy, Ben, Dan (moved), Walk In = 4; rate 67%
-assert.deepStrictEqual(kpi.slice(0,4),['Enquiries=6','Students booked=4','Booking rate=67%','Given to instructors=5']);
+assert.deepStrictEqual(kpi.slice(0,4),['Enquiries=6','Students booked=4','Booking rate=67%','Given → booked=80%']);assert.ok(kpi.includes('Given to instructors=5'),'given');
 await p.evaluate(()=>{document.getElementById('dsqeRecon').open=true;});
 const rec=await p.evaluate(()=>document.getElementById('dsqeRecon').innerText.replace(/\s+/g,' '));
 console.log('RECON:',rec.slice(0,900));console.log('allInstrs:',await p.evaluate(()=>typeof allInstrs!=='undefined'?allInstrs.length:'none'));
