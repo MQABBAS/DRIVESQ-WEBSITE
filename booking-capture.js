@@ -633,7 +633,7 @@
   currentClick();
 
   /* WhatsApp enquiries from a Google ad. A visitor who came from an ad (and accepted cookies) and taps a WhatsApp
-     button gets a short code added to the pre-filled message ("Ad ref: G-7K2QXM"). The code is saved with their
+     button gets a short code added to the pre-filled message ("Hi. I want to book a driving lesson." then "Ref: G-7K2QXM"). The code is saved with their
      Google click (save_wa_click_ref), so when that chat becomes an enquiry the database gives it the same
      "Google click:" line a website booking has, and Google Ads hears about it once the learner is booked.
      Everyone else's WhatsApp links are left exactly as they are. */
@@ -663,15 +663,15 @@
     } catch (e) { waSaved[r] = 0; }
   }
   /* the line to add to a WhatsApp message built in code ('' for visitors with no ad click) */
-  function adRefLine() { var r = waRef(); if (!r) return ''; saveWaRef(r); return '\nAd ref: ' + r; }
+  function adRefLine() { var r = waRef(); if (!r) return ''; saveWaRef(r); return '\nRef: ' + r; }
   window.DSQAdRefLine = function () { try { return adRefLine(); } catch (err) { return ''; } };
   function tagWaUrl(href) {
     try {
       if (!/^https:\/\/(wa\.me\/|api\.whatsapp\.com\/send)/i.test(href) || href.indexOf(WA_NUM) < 0) return href;
       var u = new URL(href), t = u.searchParams.get('text') || '';
-      if (/Ad ref: G-/.test(t)) return href;
+      if (/Ref: G-/.test(t)) return href;
       var line = adRefLine(); if (!line) return href;
-      u.searchParams.set('text', (t || "Hi DriveSQ! I'd like to book driving lessons.") + line);
+      u.searchParams.set('text', (t || 'Hi. I want to book a driving lesson.') + line);
       return u.toString();
     } catch (e) { return href; }
   }

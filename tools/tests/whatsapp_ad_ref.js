@@ -42,11 +42,11 @@ async function visit(browser, { url, consent }) {
   const G = 'TESTclick_abcdefghij1234';
   let r = await visit(browser, { url: 'https://drivesq.test/?gclid=' + G, consent: true });
   const t1 = new URL(r.bare).searchParams.get('text') || '', t2 = new URL(r.text).searchParams.get('text') || '';
-  const m1 = t1.match(/\nAd ref: (G-[A-HJ-NP-Z2-9]{6})$/), m2 = t2.match(/\nAd ref: (G-[A-HJ-NP-Z2-9]{6})$/);
-  ok(!!m1 && t1.startsWith('Hi DriveSQ!'), 'ad visitor: bare WhatsApp link gets a greeting and the code');
+  const m1 = t1.match(/\nRef: (G-[A-HJ-NP-Z2-9]{6})$/), m2 = t2.match(/\nRef: (G-[A-HJ-NP-Z2-9]{6})$/);
+  ok(!!m1 && t1.startsWith('Hi. I want to book a driving lesson.'), 'ad visitor: bare WhatsApp link gets a greeting and the code');
   ok(!!m2 && t2.startsWith("Hi! I'd like to book"), 'ad visitor: existing message is kept and the code added');
   ok(m1 && m2 && m1[1] === m2[1], 'same code on every button for the same click');
-  ok((t1.match(/Ad ref/g) || []).length === 1, 'code is not added twice on a second tap');
+  ok((t1.match(/Ref: G-/g) || []).length === 1, 'code is not added twice on a second tap');
   if (r.calls.length !== 1) console.log('calls', JSON.stringify(r.calls));
   ok(r.calls.length === 1 && r.calls[0].p_ref === (m1 && m1[1]) && r.calls[0].p_kind === 'gclid' && r.calls[0].p_value === G, 'code saved once with the Google click');
   ok(r.other === 'https://wa.me/447000000000?text=Hi' && r.plain === '/contact.html', 'other links are untouched');
@@ -54,6 +54,6 @@ async function visit(browser, { url, consent }) {
   r = await visit(browser, { url: 'https://drivesq.test/?gclid=' + G, consent: false });
   ok(r.bare === 'https://wa.me/447352932003' && r.calls.length === 0, 'no cookie consent: link unchanged, nothing saved');
   r = await visit(browser, { url: 'https://drivesq.test/', consent: true });
-  ok(r.bare === 'https://wa.me/447352932003' && !/Ad%20ref|Ad\+ref/.test(r.text) && r.calls.length === 0, 'visitor without an ad click: links unchanged, nothing saved');
+  ok(r.bare === 'https://wa.me/447352932003' && !/Ref%3A|Ref:/.test(r.text) && r.calls.length === 0, 'visitor without an ad click: links unchanged, nothing saved');
   await browser.close(); console.log(fail ? fail + ' FAILED' : 'ALL PASS'); process.exit(fail ? 1 : 0);
 })();
