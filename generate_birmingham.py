@@ -60,7 +60,7 @@ def landing():
               "West & centre": ["birmingham-city-centre", "jewellery-quarter", "digbeth", "edgbaston", "harborne", "selly-oak", "quinton", "bartley-green", "nechells", "newtown"]}
     area_html = "".join(f'<h3 class="h6 mt-4" style="font-family:Oswald,sans-serif">{g}</h3>' + chips([(area_page(s), AREAS[s]["name"]) for s in ss]) for g, ss in groups.items())
     secs = [kpis([("£35/hr", "manual or automatic, 2 hrs+"), ("£330", "first 10 hours, new learners"), (fmt(S[BEST]["p"]), f"best Birmingham centre ({S[BEST]['short']})"), ("Free app", "DriveSQ Portal, App Store")]),
-            sec("prices", "Prices", "Driving lesson prices in Birmingham", "One price for manual and automatic. No booking fee and no premium for intensive courses.", price_cards()),
+            sec("prices", "Prices", "Driving lesson prices in Birmingham", "One price for manual and automatic. No booking fee. Intensive courses are from £380 for 10 hours.", price_cards()),
             app_sec(full=True),
             passes_sec(4, 0),
             sec("hiring", "We're hiring", "Driving instructors: join DriveSQ in Birmingham", "We have instructors in Birmingham and are recruiting more ADIs and trainee instructors.", chips(INS.PICK[:5]), alt=True),

@@ -184,8 +184,8 @@ def services():
                   ("Some lessons already", "20–30 hours over 1–2 weeks", "£700–£1,050", f"£{FEE} / £{FEE_EVE}"),
                   ("Nearly test-ready", "10–15 hours in the week before your test", "£350–£525", f"£{FEE} / £{FEE_EVE}")],
                  "A planning guide: your instructor sets the real number after an assessment drive. The test fee is paid to DVSA. Compare: PassMeFast advertises 10 hours from £565 and 40 hours from £1,780.")
-    svc("intensive-driving-courses-birmingham.html", "Intensive courses", "Intensive Driving Courses Birmingham | £35/hr",
-        "Intensive and semi-intensive driving courses in Birmingham at £35/hr with no premium, planned around your test date. Hours, prices and current waits.",
+    svc("intensive-driving-courses-birmingham.html", "Intensive courses", "Intensive Driving Courses Birmingham | From £380",
+        "Intensive and semi-intensive driving courses in Birmingham from £380 for 10 hours, planned around your test date. Hours, prices and current waits.",
         "intensive driving course birmingham, crash course driving birmingham, fast pass birmingham, semi intensive driving lessons birmingham, one week driving course birmingham",
         hero("Birmingham · intensive", "Intensive", "courses.", "planned back from your test date", [("bi-speedometer", "Fast-track"), ("bi-cash-coin", "No premium"), ("bi-calendar-check", "Test-date planning")], ("#plan", "bi-table", "Hours and prices")),
         [("£35/hr", "no intensive premium"), (fmt(min(S[k]["med"] for k in BC), " wks"), f"shortest Birmingham median wait ({WMO})"), ("45 + 22", "DVSA average hours (lessons + practice)"), (fmt(sh["first"]), "best first-attempt rate (Shirley)")],
@@ -195,7 +195,7 @@ def services():
           ("bi-shield-check", "No guarantees", "Nobody can promise a pass or a test date."),
           ("bi-geo-alt", "Learn the test roads", "Hours around your centre (Kingstanding, Garretts Green, South Yardley, Kings Heath or Shirley) make the biggest difference.")]),
         [sec("plan", "Planning", "How many hours, and what it costs", "", plan), sec("waits", "Test dates", "Waits at Birmingham's centres", "", rate_table("first", "First-attempt pass rate"), alt=True)],
-        [("How much is an intensive driving course in Birmingham?", "DriveSQ charges its normal £35 an hour, so 20 hours is £700 and 30 hours £1,050, plus the DVSA test fee. There's no intensive premium."),
+        [("How much is an intensive driving course in Birmingham?", "Intensive courses are £380 for 10 hours, £770 for 20 hours and £1,160 for 30 hours, plus the DVSA test fee."),
          ("Can you guarantee a test date?", "No. Since 2026 only the learner can book their own test on GOV.UK. We plan your hours around the date you get."),
          ("Can I pass in a week?", "If you're already near test standard and have a test booked, a week of focused lessons can be enough. Beginners usually need 2–4 weeks semi-intensive.")],
         src=["data", "waits", "rules", "hours"], areas=grid_chips("int"))
@@ -532,14 +532,14 @@ def grid(x, slug):
     word = {"auto": "Automatic Driving Lessons {n}", "int": "Intensive Driving Course {n}", "fem": "Female Driving Instructor {n}", "man": "Manual Driving Lessons {n}"}[x]
     title = title_name(a, word + " | DriveSQ", word)
     desc = {"auto": f"Automatic driving lessons in {n}, Birmingham at £35/hr, the same as manual. Automatic pass rates at the nearest test centres and local roads.",
-            "int": f"Intensive and semi-intensive driving courses in {n}, Birmingham at £35/hr with no premium. First-time pass rates and waits at nearby centres.",
+            "int": f"Intensive and semi-intensive driving courses in {n}, Birmingham from £380 for 10 hours. First-time pass rates and waits at nearby centres.",
             "fem": f"A female driving instructor in {n}, Birmingham: ask when you book, £35/hr. Women's pass rates at the nearest test centres and local roads.",
             "man": f"Manual driving lessons in {n}, Birmingham at £35/hr: one licence for manual and automatic. Manual pass rates at the nearest test centres."}[x]
     if len(desc) > 160: desc = desc.replace(", Birmingham", "")
     if len(desc) > 160: desc = desc.replace(" and local roads", "")
     faqs = {"auto": [(f"How much are automatic driving lessons in {n}?", "£35 an hour for 2 hours or more, £40 single, 10 hours £350: the same as manual."),
                      (f"Where do {n} learners take an automatic test?", f"The nearest centre is {s0['name']} ({a['centres'][k0]} miles). Its automatic pass rate was {fmt(s0['auto'])} in {Y}.")],
-            "int": [(f"How much is an intensive course in {n}?", "£35 an hour with no premium: 20 hours £700, 30 hours £1,050, plus the DVSA test fee."),
+            "int": [(f"How much is an intensive course in {n}?", "£380 for 10 hours, £770 for 20 hours and £1,160 for 30 hours, plus the DVSA test fee."),
                     (f"How long is the test wait near {n}?", f"{s0['short']}'s median wait was {fmt(s0['med'], ' weeks')} in {WMO} (DVSA).")],
             "fem": [(f"Can I get a female driving instructor in {n}?", "Ask in the booking form or on WhatsApp. We confirm a female instructor for your postcode before you pay."),
                     ("Does it cost more?", "No. It's the same £35 an hour.")],

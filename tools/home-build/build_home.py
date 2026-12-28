@@ -53,5 +53,11 @@ rep('</head>', '<style id="dsq-white">\n' + css + '\n</style>\n</head>')
 a = s.rindex('</body>')
 s = s[:a] + '<script id="dsq-home">\n' + js + '\n</script>\n' + s[a:]
 
+# Intensive course prices (owner's price list): the same rules the rest of the site uses.
+import sys
+sys.path.insert(0, os.path.join(HERE, '..'))
+import intensive_prices
+s, _n = intensive_prices.apply(s, 'index.html')
+
 open(OUT, 'w', encoding='utf-8').write(s)
 print('wrote', OUT, len(s), 'bytes')

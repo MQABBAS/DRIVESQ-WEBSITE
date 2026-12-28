@@ -44,7 +44,7 @@ window.addEventListener('scroll', () => {
     'Pass with confidence…',
     'DVSA-approved instructors…',
     'Manual & automatic same price…',
-    'Intensive courses from £330…',
+    'Intensive courses from £380…',
     'Manchester\'s best driving school…'
   ];
   const el = document.getElementById('typeEl');

@@ -145,7 +145,7 @@ HUBS_A = [
  "faq": [
   ("Which test centre is best for M19 learners?", "West Didsbury is the closest. Bredbury is another option. The test centre section on this page shows the latest pass rates for both."),
   ("Is Levenshulme a good place to learn to drive?", "Yes. You get quiet streets in Burnage and busy main roads on the A6, so you build confidence step by step."),
-  ("Do you offer intensive courses in M19?", "Yes. Our intensive courses start from £330 and can get you test-ready in weeks. Message us on WhatsApp to plan the dates."),
+  ("Do you offer intensive courses in M19?", "Yes. Our intensive courses start from £380 and can get you test-ready in weeks. Message us on WhatsApp to plan the dates."),
   ("Can I book automatic lessons in Levenshulme or Burnage?", "Yes. Automatic costs the same £35 an hour as manual."),
  ],
  "rev": ["zara"],
@@ -196,7 +196,7 @@ HUBS_A = [
   ("Is the West Didsbury test centre close to M20?", "Yes. It is one of the closest test centres to M20. Our test centre section on this page shows its latest pass rate from DVSA data."),
   ("Do I need to know how to deal with trams?", "Yes. M20 has tram crossings. We teach you the tram rules early, including never stopping on the tracks and obeying tram signals."),
   ("Do you offer lessons for students in Withington?", "Yes. Lessons can start at your halls or house, and 2-hour sessions fit around lectures."),
-  ("How long does it usually take to pass in M20?", "Everyone is different, but our intensive courses from £330 can get you test-ready in a few weeks. We will give you an honest view of progress after each lesson."),
+  ("How long does it usually take to pass in M20?", "Everyone is different, but our intensive courses from £380 can get you test-ready in a few weeks. We will give you an honest view of progress after each lesson."),
  ],
  "rev": ["sarah"],
  "see": [("Driving lessons in Didsbury", "driving-lessons-didsbury.html"), ("Driving lessons in Withington", "driving-lessons-withington.html")],

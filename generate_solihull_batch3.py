@@ -123,12 +123,12 @@ def s_int():
             L.sec("plan", "Planning", "How many hours and what it costs", "", plan, alt=True),
             L.sec("waits", "Test dates", "Waits at the centres near Solihull", "", table(["Centre", "Median wait", "Month"], [(f'<a href="{CPAGE(s["k"])}">{e(s["name"])}</a>', B2.fmt(s["med"], " wks"), s["wmo"]) for s in sorted(S.values(), key=lambda x: x["med"] or 99)])),
             L.sec("areas", "Near you", "Intensive courses by area", "", area_chips("int"), alt=True)]
-    faqs = [("How much is an intensive driving course in Solihull?", "DriveSQ charges its normal £35 an hour, so a 20-hour course is £700 and 30 hours £1,050, plus the DVSA test fee. There's no intensive premium."),
+    faqs = [("How much is an intensive driving course in Solihull?", "Intensive courses are £380 for 10 hours, £770 for 20 hours and £1,160 for 30 hours, plus the DVSA test fee."),
             ("Can you guarantee a test date?", "No. Since 2026 only the learner can book their own test on GOV.UK. We plan your hours around the date you get."),
             ("Can I pass in a week?", "If you're already close to test standard and have a test booked, a week of focused lessons can be enough. Beginners usually need 2–4 weeks of semi-intensive lessons."),
             ("Do you do crash courses for the theory test?", 'We help with theory through the free Student Portal. See <a href="solihull-theory-test-guide.html">the Solihull theory test guide</a>.')]
-    return svc_page(f, "Intensive courses", "Intensive Driving Courses Solihull | £35/hr | DriveSQ",
-                    "Intensive and semi-intensive driving courses in Solihull at £35/hr, planned around your test date. Hours, prices and current test waits near Solihull.",
+    return svc_page(f, "Intensive courses", "Intensive Driving Courses Solihull | From £380 | DriveSQ",
+                    "Intensive and semi-intensive driving courses in Solihull from £380 for 10 hours, planned around your test date. Hours, prices and current test waits near Solihull.",
                     "intensive driving course solihull, crash course driving solihull, fast pass solihull, semi intensive driving lessons solihull",
                     hero("Solihull · intensive", "Intensive", "courses.", "planned back from your test date", [("bi-speedometer", "Fast-track"), ("bi-cash-coin", "£35/hr, no premium"), ("bi-calendar-check", "Test-date planning")], ("#how", "bi-info-circle", "How it works")),
                     secs, faqs, ["data", "waits", "rules", "hours"])
@@ -450,9 +450,9 @@ def grid(svc, slug):
                  ("bi-signpost-split", "Test-route practice", f"Lots of hours on {roads} and the roads around {n3[0]['short']}."),
                  ("bi-check2-circle", "First-time pass rate", f"First-attempt candidates at {n3[0]['short']} passed {B2.fmt(n3[0]['first'])} in {Y}.")]
         t, h1 = f"Intensive Driving Course {nm} | DriveSQ", ("Intensive in", nm + ".")
-        d = f"Intensive and semi-intensive driving courses in {nm} ({pcs}) at £35/hr, planned around your test. {n3[0]['short']} median wait {B2.fmt(n3[0]['med'], ' weeks')}."
+        d = f"Intensive and semi-intensive driving courses in {nm} ({pcs}) from £380 for 10 hours, planned around your test. {n3[0]['short']} median wait {B2.fmt(n3[0]['med'], ' weeks')}."
         kw = f"intensive driving course {nm.lower()}, crash course {nm.lower()}, fast pass driving {nm.lower()}"
-        faqs = [(f"How much is an intensive course in {nm}?", f"£{PRICE['hr']} an hour with no intensive premium: 20 hours is £700, plus the DVSA test fee."),
+        faqs = [(f"How much is an intensive course in {nm}?", f"£{PRICE['hr']} an hour with no intensive premium: 20 hours is £770, plus the DVSA test fee."),
                 (f"How long is the wait for a test near {nm}?", f"The latest median wait at {n3[0]['name']} was {B2.fmt(n3[0]['med'], ' weeks')} ({n3[0]['wmo']}).")]
     else:
         cards = [("bi-gender-female", f"Female instructor in {nm}", f"Ask for a female instructor when you book. We'll tell you straight away who covers {pcs}."),
