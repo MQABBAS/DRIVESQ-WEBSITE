@@ -62,7 +62,8 @@ assert.strictEqual(N.channelOf({ notes: '[WEB]\nSource: Google search' }), 'seo'
 assert.ok(N.CHANNELS.some(([k]) => k === 'wa'));
 // spend typed part-way through a month covers up to that day; later days are estimated at the same daily rate
 assert.deepStrictEqual((({ g, estimated }) => ({ g, estimated }))(N.spendFor({ from: '2026-12-01', to: '2026-12-27' }, { months: { '2026-12': { g: 1350, asof: '2026-12-27' } }, daily: { g: 40 } })), { g: 1350, estimated: false });
-assert.deepStrictEqual((({ g, estimated }) => ({ g, estimated }))(N.spendFor({ from: '2026-12-01', to: '2026-12-28' }, { months: { '2026-12': { g: 1350, asof: '2026-12-27' } }, daily: { g: 40 } })), { g: 1400, estimated: true });
+assert.deepStrictEqual((({ g, estimated }) => ({ g, estimated }))(N.spendFor({ from: '2026-12-01', to: '2026-12-28' }, { months: { '2026-12': { g: 1350, asof: '2026-12-27' } }, daily: { g: 40 } })), { g: 1390, estimated: true });
+assert.strictEqual(N.spendFor({ from: '2026-12-01', to: '2026-12-28' }, { months: { '2026-12': { g: 1350, asof: '2026-12-27' } }, daily: { g: 0 } }).g, 1400, 'no £/day set: the month rate carries on');
 assert.strictEqual(N.spendFor({ from: '2026-11-01', to: '2026-11-30' }, { months: { '2026-11': { g: 1929 } }, daily: { g: 40 } }).g, 1929);
 // real daily Google Ads spend wins over the typed month figure for the days it covers
 assert.deepStrictEqual((({ g, estimated }) => ({ g, estimated }))(N.spendFor({ from: '2026-11-29', to: '2026-12-02' }, { months: { '2026-11': { g: 3000 }, '2026-12': { g: 310 } }, daily: { g: 40 }, days: { '2026-11-29': [50, 9, 99, 1], '2026-11-30': [60, 9, 99, 1], '2026-12-01': [70, 9, 99, 1] } })), { g: 190, estimated: false });

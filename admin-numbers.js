@@ -213,7 +213,9 @@
       const gd = spend.days && spend.days[d];
       ["g", "ig"].forEach((k) => {
         if (k === "g" && gd) { out.g += +(Array.isArray(gd) ? gd[0] : gd) || 0; return; }
-        if (mo && mo[k] != null && mo[k] !== "") { out[k] += (+mo[k] || 0) / (asof ? +asof.slice(8, 10) : mo.days ? +mo.days : dim); if (asof && d > asof && +mo[k]) out.estimated = true; }
+        /* days after the last figure you have (asof): your current £/day if you set one, else the month's own daily rate; both are estimates */
+        if (mo && mo[k] != null && mo[k] !== "" && asof && d > asof) { out[k] += +daily[k] > 0 ? +daily[k] : (+mo[k] || 0) / +asof.slice(8, 10); out.estimated = true; }
+        else if (mo && mo[k] != null && mo[k] !== "") { out[k] += (+mo[k] || 0) / (asof ? +asof.slice(8, 10) : mo.days ? +mo.days : dim); }
         else { out[k] += +daily[k] || 0; if (+daily[k]) out.estimated = true; }
       });
     }

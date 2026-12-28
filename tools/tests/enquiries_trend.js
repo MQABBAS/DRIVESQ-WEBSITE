@@ -57,7 +57,14 @@ if(process.env.SHOT){const bx=await p.evaluate(()=>{const e=document.getElementB
 // typing this month's spend remembers the day it covers
 await p.evaluate(m=>{const el=document.querySelector(`#dsqeAds input[data-sp="${m}"][data-k="g"]`);el.value='1100';el.dispatchEvent(new Event('change'));},mk);await p.waitForTimeout(800);
 assert.ok(posts.some(([t,b])=>t==='growth_settings'&&b.includes('"asof":"'+td+'"')&&/1100/.test(b)),'this month saved with the day it covers');
+// changing Google £/day updates the newest days' spend straight away, on the tiles and the headline figure
+const spendTxt=()=>p.evaluate(()=>document.getElementById('dsqeCCbody').textContent.match(/Ad spend£([\d.]+)/)[1]);
+await p.evaluate(()=>document.querySelector('#dsqeCC [data-v="week"]').click());const sp0=+(await spendTxt());
+await p.evaluate(()=>{const el=document.getElementById('dsqeCCg');el.value='150';el.dispatchEvent(new Event('change'));});await p.waitForTimeout(700);
+const sp1=+(await spendTxt());console.log('spend',sp0,'->',sp1);assert.ok(sp1>sp0,'£/day change moves the spend');assert.ok(posts.some(([t,b])=>t==='growth_settings'&&/ad_daily/.test(b)&&/150/.test(b)),'£/day saved');
+assert.strictEqual(await p.evaluate(()=>document.getElementById('dsqeCCg').value),'150');
 // tabs: each one shows its own content, and graphs draw once their tab is open
+await p.evaluate(()=>{document.getElementById('mainPage').style.setProperty('display','block','important');});
 const vis=()=>p.evaluate(()=>[...document.querySelectorAll('#panel-enquiries .dsqe-pane')].filter(x=>x.offsetParent!==null).map(x=>x.dataset.pane).join(','));
 for(const t of ['sources','gads','money','list','overview']){await p.evaluate(t=>document.querySelector('#panel-enquiries .dsqe-tab[data-tab="'+t+'"]').click(),t);await p.waitForTimeout(500);assert.strictEqual(await vis(),t,'tab '+t);
  if(process.env.SHOT){await p.evaluate(()=>{document.getElementById('mainPage').style.setProperty('display','block','important');});await (await p.$('#panel-enquiries')).screenshot({path:process.env.SHOT.replace('.png','-'+t+'.png')});}

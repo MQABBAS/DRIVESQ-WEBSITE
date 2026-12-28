@@ -3918,7 +3918,7 @@ alter table lessons add column if not exists instructor_pay_settled boolean defa
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script>/* if the chart library is blocked or fails to download, charts stay empty but the admin keeps working */if(typeof Chart==='undefined'){window.Chart=function(){this.destroy=function(){};this.update=function(){};};window.Chart.register=function(){};window.Chart.defaults={};}</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="/admin-numbers.js?v=20261228a"></script>
+<script src="/admin-numbers.js?v=20261228b"></script>
 <script src="/dsq-block.js?v=20261122"></script>
 <script src="/admin-packages.js?v=20261123"></script>
 <script src="/admin-fees.js?v=20261124"></script>
@@ -19588,8 +19588,9 @@ document.addEventListener('click',e=>{
       <div class="dsqe-row" style="margin-bottom:8px">${v.map(([k, l]) => `<button class="dsqe-chip${CC.view === k ? " on" : ""}" data-v="${k}">${l}</button>`).join("")}<span class="muted" id="dsqeCCrange" style="margin-left:6px"></span></div>
       <div class="dsqe-row" style="margin-bottom:8px;font-size:.76rem;gap:10px">
         <label class="muted">Count from <input type="date" class="dsq-inp" id="dsqeCCstart" value="${h(CC.cfg.start)}" style="display:inline-block;width:150px;padding:4px 8px"></label>
-        <label class="muted">Google £/day <input type="number" min="0" step="1" class="dsq-inp" id="dsqeCCg" value="${h(CC.cfg.g)}" style="display:inline-block;width:80px;padding:4px 8px"></label>
+        <label class="muted" title="Your Google Ads daily budget now. Days that already have a real Google Ads figure use that figure, so this only changes the newest days.">Google £/day now <input type="number" min="0" step="1" class="dsq-inp" id="dsqeCCg" value="${h(CC.cfg.g)}" style="display:inline-block;width:80px;padding:4px 8px"></label>
         <label class="muted">Instagram + Facebook £/day <input type="number" min="0" step="1" class="dsq-inp" id="dsqeCCig" value="${h(CC.cfg.ig)}" style="display:inline-block;width:80px;padding:4px 8px"></label>
+        ${S.spend.gasof ? `<span class="muted" style="flex-basis:100%">Real Google Ads spend is saved up to <b>${h(N().niceDay(S.spend.gasof))}</b>, so those days use the real figure. Your £/day is only used for the days after that.</span>` : ""}
       </div>
       <div id="dsqeCCbody"><div class="muted">Loading…</div></div></div>`;
   }
@@ -19757,7 +19758,7 @@ document.addEventListener('click',e=>{
   async function ccInit() {
     const card = $("#dsqeCC"); if (!card) return;
     card.querySelectorAll("[data-v]").forEach(b => b.addEventListener("click", () => { CC.view = b.dataset.v; card.querySelectorAll("[data-v]").forEach(x => x.classList.toggle("on", x === b)); ccDraw(); }));
-    const bind = (sel, key, num) => { const el = $(sel, card); if (el) el.addEventListener("change", () => { CC.cfg[key] = num ? (parseFloat(el.value) || 0) : el.value; ccCfgSave(); ccDraw(); }); };
+    const bind = (sel, key, num) => { const el = $(sel, card); if (el) el.addEventListener("change", () => { CC.cfg[key] = num ? (parseFloat(el.value) || 0) : el.value; ccCfgSave(); render(); toast(num ? "Saved: £" + CC.cfg[key] + " a day" + (S.spend.gasof ? ", used for days after " + N().niceDay(S.spend.gasof) : "") : "Saved", "success"); }); };
     bind("#dsqeCCstart", "start"); bind("#dsqeCCg", "g", true); bind("#dsqeCCig", "ig", true);
     if (CC.data) ccDraw(); else { ccDraw(); await ccLoad(); const sync = (sel, v) => { const el = $(sel, card); if (el && document.activeElement !== el) el.value = v; }; sync("#dsqeCCstart", CC.cfg.start); sync("#dsqeCCg", CC.cfg.g); sync("#dsqeCCig", CC.cfg.ig); ccDraw(); }
   }
