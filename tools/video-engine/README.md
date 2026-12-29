@@ -65,3 +65,22 @@ node guide.js guide-roundabouts    # one guide
 - Each part is rendered with `render.js --wide --dir guide-scripts`. A guide is only written if every part rendered without a rushed or cut-off voice line and is exactly the length its script says.
 - Output: `out/<slug>.mp4`, a thumbnail `out/<slug>.jpg`, and `guide-manifest.json` (title, caption, hashtags). `upload.js` sends guides the same way as shorts.
 - `guide-scripts/` is generated and not committed.
+
+## "Rewind" stories (story.html)
+
+A second format: you make a mistake on your test, the examiner picks up the pen, the video rewinds and shows what went wrong and how to do it properly. It has a dashboard view, the examiner's clipboard, numbered call-outs, a three-step strip and word-by-word captions. Output is 1080 x 1920.
+
+```
+node story.js <slug> --stills L0+0.8,L5+2 /tmp/check     # still frames; L5+2 means 2 seconds into line 5
+node story.js <slug>                                      # full video, about 4 minutes
+```
+
+Each story is one file in `stories/`. The voice is made first (`story_tts.py`) and its timing drives everything else, so times in a story are written against the spoken lines: `"3"` is the start of line 3, `"3e"` its end, `"3e-0.4"` 0.4 seconds before that. A story has:
+
+- `lines`: what is said, with `caps` (the caption in chunks; `*yellow*`, `!red!`, `+green+`).
+- `actors`: vehicles and their paths as `[world second, x, z]`. North is `-z`; traffic heading north drives at `x = -1.6`.
+- `timeMap`: which world second is shown at each moment. Going backwards is the rewind; jumping to 100 starts the second, correct run.
+- `shots`: `pov` (dashboard), `top` (follows an actor from above) or `fixed`.
+- `overlays`: `clip` (clipboard), `rew`, `pill`, `mph`, `ring`, `arrow`, `steps`, `end`.
+
+Worlds are built in `story.html` (`tjunction` so far). An instructor should check the rule in each story before it is posted.
