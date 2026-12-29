@@ -20,6 +20,15 @@ html,body{margin:0;background:#000;overflow:hidden;font-family:"Inter Display","
 #end{position:absolute;inset:0;background:rgba(8,8,10,.9);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;color:#fff;text-align:center}
 #end img{width:300px;height:300px;border-radius:50%}#end h1{margin:0;font-size:64px;font-weight:900;line-height:1.05;padding:0 30px}#end h1 b{color:#ff2b2b}#end p{margin:0;font-size:36px;font-weight:700;opacity:.92}#end .url{background:#ff2b2b;padding:14px 34px;border-radius:999px;font-size:40px;font-weight:900}
 .hide{display:none!important}
+/* landscape (1280 x 720), used by the long guides: add ?wide=1 */
+.wide #stage{width:1280px;height:720px}.wide #chip{left:28px;top:24px;font-size:22px;padding:7px 16px 7px 7px}.wide #chip img{width:44px;height:44px}
+.wide #topic{right:28px;top:32px;font-size:19px}.wide #cap{left:170px;right:170px;top:96px;font-size:50px;-webkit-text-stroke:8px #0b0b0d}
+.wide #quiz{left:34px;right:auto;bottom:auto;top:230px;width:290px;flex-direction:column;gap:10px}.wide #quiz div{font-size:25px;padding:9px 8px 12px}.wide #quiz small{font-size:22px;margin-bottom:3px}
+.wide #count{bottom:150px;font-size:96px}.wide #rule{left:34px;right:auto;bottom:34px;max-width:560px}.wide #rule b{font-size:34px}.wide #rule span{font-size:19px}
+.wide #stamp{top:250px}.wide #badge{right:60px;top:200px;width:120px;height:120px;border-width:16px;font-size:60px}.wide #who{top:630px!important;left:66%!important}
+/* thumbnail stills: the 3D picture only */
+.thumb #chip,.thumb #topic,.thumb #cap,.thumb #labs,.thumb #stamp,.thumb #who,.thumb #badge,.thumb #count,.thumb #quiz,.thumb #rule,.thumb #end{display:none!important}
+.wide #end{gap:14px}.wide #end img{width:170px;height:170px}.wide #end h1{font-size:54px}.wide #end p{font-size:30px}.wide #end .url{font-size:34px;padding:10px 30px}
 </style></head><body><div id="stage"><canvas id="c" width="720" height="1280"></canvas><div id="rain" class="hide"></div>
 <div id="chip"><img src="logo.png"><span>Drive<b>SQ</b></span></div><div id="topic"></div><div id="cap"></div><div id="labs"></div><div id="stamp" class="hide"></div><div id="who" class="lab hide" style="left:50%;top:1010px;font-size:34px">Learner</div><div id="badge" class="hide"></div><div id="count" class="hide"></div><div id="quiz" class="hide"></div><div id="rule" class="hide"></div>
 <div id="end" class="hide"><img src="logo.png"><h1></h1><p></p><div class="url"></div><p class="f"></p></div></div>
@@ -27,8 +36,9 @@ html,body{margin:0;background:#000;overflow:hidden;font-family:"Inter Display","
 import * as T from '/node_modules/three/build/three.module.js';
 // Script coordinates: z is forward (north), x is to the right (east). UK traffic heading north drives at x = -1.8.
 // three.js looking north has +x on the left, so every x is negated on the way in.
-const S = await (await fetch('/scripts/' + new URLSearchParams(location.search).get('s') + '.json')).json();
-const Wd = S.world || { type: 'road' }, W = 720, H = 1280, $ = id => document.getElementById(id);
+const QS = new URLSearchParams(location.search), WIDE = QS.get('wide') === '1'; if (WIDE) document.body.className = 'wide' + (QS.get('thumb') === '1' ? ' thumb' : '');
+const S = await (await fetch('/' + (QS.get('d') || 'scripts') + '/' + QS.get('s') + '.json')).json();
+const Wd = S.world || { type: 'road' }, W = WIDE ? 1280 : 720, H = WIDE ? 720 : 1280, $ = id => document.getElementById(id);
 const r = new T.WebGLRenderer({ canvas: $('c'), antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H, false);
 const dusk = Wd.dusk, hz = Wd.rain ? '#b7c2c9' : dusk ? '#c9b3a6' : '#e6f1f6', sc = new T.Scene();
 { const c = document.createElement('canvas'); c.width = 4; c.height = 256; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256); (Wd.rain ? ['#5d6b78', '#93a2ad', hz] : dusk ? ['#141c33', '#3f4f7c', hz] : ['#2b5a9c', '#8cc4ea', hz]).forEach((k, n) => gr.addColorStop([0, 0.45, 0.62][n], k)); gr.addColorStop(1, hz); g.fillStyle = gr; g.fillRect(0, 0, 4, 256); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; sc.background = t; }
@@ -185,7 +195,7 @@ const labEls = [...(S.labels || []), ...(S.bars || [])].map(() => { const d = do
 const place = (el, x, y, z) => { const v = new T.Vector3(-x, y, z).project(cam), hwd = el.offsetWidth / 2 + 12; el.style.left = Math.max(hwd, Math.min(W - hwd, (v.x * 0.5 + 0.5) * W)) + 'px'; el.style.top = (-v.y * 0.5 + 0.5) * H + 'px'; };
 function shot(sh, t) { const f = sh.follow ? posAt(AC[sh.follow], t) : [0, 0]; return [new T.Vector3(-(f[0] + sh.pos[0]), sh.pos[1], f[1] + sh.pos[2]), new T.Vector3(-(f[0] + sh.look[0]), sh.look[1], f[1] + sh.look[2])]; }
 $('topic').textContent = S.tag || ''; if (!S.tag) $('topic').className = 'hide'; if (Wd.rain) $('rain').className = '';
-window.DUR = S.duration; window.SFX = { reveal: S.quiz ? S.quiz.reveal : null, end: S.end.from };
+window.SIZE = [W, H]; window.DUR = S.duration; window.SFX = { reveal: S.quiz ? S.quiz.reveal : null, end: S.end.from };
 window.renderAt = t => {
   for (const id in AC) { const o = AC[id], { g, a, ring } = o, [x, z] = posAt(o, t); g.position.set(-x, 0, z); g.rotation.y = -headAt(o, t); g.visible = !(a.hide || []).some(e => on(e, t)); ring.visible = (a.ringAt || []).some(e => on(e, t));
     const u = g.userData; if (u.ind) { const s = (a.signal || []).find(e => on(e, t)), bl = Math.floor(t * 2.6) % 2 === 0; u.ind[0].forEach(b => b.visible = !!s && bl && (s[2] === 'left' || s[2] === 'hazard')); u.ind[1].forEach(b => b.visible = !!s && bl && (s[2] === 'right' || s[2] === 'hazard')); }

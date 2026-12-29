@@ -110,8 +110,11 @@ async function postYouTube(v: any) {
   const loc = s.headers.get("location"); if (!s.ok || !loc) throw new Error("YouTube refused the upload: " + why(s));
   const u = await call(loc, { method: "PUT", headers: { "Content-Type": "video/mp4", "Content-Length": String(body.length) }, body });
   if (!u.ok || !u.d.id) throw new Error("YouTube upload failed: " + why(u));
+  // A thumbnail stored beside the video (same name, .jpg) is handed to YouTube. A failure here never fails the post.
+  try { const th = await fetch(fileUrl(String(v.storage_path).replace(/\.mp4$/i, ".jpg"))); if (th.ok) await fetch("https://www.googleapis.com/upload/youtube/v3/thumbnails/set?uploadType=media&videoId=" + u.d.id, { method: "POST", headers: { Authorization: "Bearer " + tk, "Content-Type": "image/jpeg" }, body: new Uint8Array(await th.arrayBuffer()) }); } catch (_) { /* no thumbnail */ }
+  const wide = /(^|\/)guide-/.test(String(v.storage_path));
   const locked = u.d.status && u.d.status.privacyStatus !== "public";
-  return { status: "posted", external_id: u.d.id, url: "https://www.youtube.com/shorts/" + u.d.id, error: locked ? "YouTube saved it as private. Google keeps uploads private until your project passes its check." : null };
+  return { status: "posted", external_id: u.d.id, url: (wide ? "https://www.youtube.com/watch?v=" : "https://www.youtube.com/shorts/") + u.d.id, error: locked ? "YouTube saved it as private. Google keeps uploads private until your project passes its check." : null };
 }
 async function postInstagram(v: any, post: any, acc: any) {
   const tk = await token(v.channel_id, "instagram"), ig = acc.account_id, st = post.state || {};

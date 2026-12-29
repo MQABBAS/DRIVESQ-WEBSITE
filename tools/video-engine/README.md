@@ -51,3 +51,17 @@ Coordinates: `z` is forward (north), `x` is to the right. Traffic heading north 
 Timing is fixed: story hook 0 to 6.5 s, question and quiz 6.5 to 13.1 s (answer shown at 11.4 s), the answer acted out 13.1 to 25.1 s, end card from 25.4 s.
 
 Quote a Highway Code rule number only when certain of it. Otherwise use a section label such as "Highway Code · Junctions". An instructor should check each rule before a video is posted.
+
+## Long landscape guides
+
+`guide.js` joins the short scenes into long landscape videos (1280 x 720) for YouTube: an intro, each scene as a numbered question (no end card), then an outro, with one music track under the whole video.
+
+```
+node guide.js                      # every guide, then guide-complete (all questions in one long video)
+node guide.js guide-roundabouts    # one guide
+```
+
+- The list of guides and their questions is `GUIDES` at the top of `guide.js`. Add a guide by adding a line there.
+- Each part is rendered with `render.js --wide --dir guide-scripts`. A guide is only written if every part rendered without a rushed or cut-off voice line and is exactly the length its script says.
+- Output: `out/<slug>.mp4`, a thumbnail `out/<slug>.jpg`, and `guide-manifest.json` (title, caption, hashtags). `upload.js` sends guides the same way as shorts.
+- `guide-scripts/` is generated and not committed.
