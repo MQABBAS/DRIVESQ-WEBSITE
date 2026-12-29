@@ -5,7 +5,8 @@
 
    Secrets to add in Supabase → Edge Functions → Secrets (only for the platforms you use):
      YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET      Google Cloud → OAuth client (Web application)
-     INSTAGRAM_APP_ID, INSTAGRAM_APP_SECRET        Meta developer app → Instagram → API setup with Instagram login
+     INSTAGRAM_APP_ID, INSTAGRAM_APP_SECRET        Meta developer app. With INSTAGRAM_CONFIG_ID set these are the app's own ID and secret (App settings → Basic)
+     INSTAGRAM_CONFIG_ID                           Meta's "API setup with Unified login" configuration ID. Newer Meta apps must use this; without it the older Instagram login is used
      TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET       TikTok for Developers app → Content Posting API (Direct Post)
      ANTHROPIC_API_KEY                             only for the "Write with AI" caption button (shared with growth-ai)
    The redirect link to register with each platform is REDIRECT below.
@@ -30,6 +31,7 @@ const sb = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: fal
 const same = (a: string, b: string) => { if (!a || a.length !== b.length) return false; let x = 0; for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i); return x === 0; };
 const short = (e: unknown) => String((e && (e as any).message) || e).slice(0, 400);
 const form = (o: Record<string, string>) => new URLSearchParams(o).toString();
+const IG_CONFIG = env("INSTAGRAM_CONFIG_ID"), IG = IG_CONFIG ? "https://graph.facebook.com/" : "https://graph.instagram.com/";
 const FORM = { "Content-Type": "application/x-www-form-urlencoded" };
 const inSecs = (s: unknown) => new Date(Date.now() + (Number(s) || 0) * 1000).toISOString();
 const fileUrl = (path: string) => SUPABASE_URL + "/storage/v1/object/public/" + BUCKET + "/" + path.split("/").map(encodeURIComponent).join("/");
@@ -46,6 +48,7 @@ function fullCaption(v: any) { return [String(v.caption || "").trim(), String(v.
 function authUrl(p: string, state: string) {
   const a = APP[p];
   if (p === "youtube") return "https://accounts.google.com/o/oauth2/v2/auth?" + form({ client_id: a.id, redirect_uri: REDIRECT, response_type: "code", access_type: "offline", prompt: "consent", include_granted_scopes: "true", scope: "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly", state });
+  if (p === "instagram" && IG_CONFIG) return "https://www.facebook.com/dialog/oauth?" + form({ client_id: a.id, config_id: IG_CONFIG, redirect_uri: REDIRECT, response_type: "code", override_default_response_type: "true", state });
   if (p === "instagram") return "https://www.instagram.com/oauth/authorize?" + form({ client_id: a.id, redirect_uri: REDIRECT, response_type: "code", scope: "instagram_business_basic,instagram_business_content_publish", state });
   return "https://www.tiktok.com/v2/auth/authorize/?" + form({ client_key: a.id, redirect_uri: REDIRECT, response_type: "code", scope: "user.info.basic,video.publish", state });
 }
@@ -61,6 +64,17 @@ async function exchange(ch: string, p: string, code: string) {
     const c = await call("https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true", { headers: { Authorization: "Bearer " + r.d.access_token } }), yt = (c.d.items || [])[0];
     if (!yt) throw new Error("This Google account has no YouTube channel.");
     return { account_name: yt.snippet.title, account_id: yt.id };
+  }
+  if (p === "instagram" && IG_CONFIG) {
+    // Unified login: the code becomes a business token on graph.facebook.com. Meta's pages disagree on whether the redirect link is sent again, so both are tried.
+    let r = await call(IG + "oauth/access_token?" + form({ client_id: a.id, client_secret: a.secret, redirect_uri: REDIRECT, code }));
+    if (!r.ok || !r.d.access_token) { const r2 = await call(IG + "oauth/access_token?" + form({ client_id: a.id, client_secret: a.secret, code })); if (r2.ok && r2.d.access_token) r = r2; }
+    if (!r.ok || !r.d.access_token) throw new Error("Instagram sign-in failed: " + why(r));
+    const tk = r.d.access_token; let me = await call(IG + "me/assigned_instagram_accounts?" + form({ fields: "id,username", access_token: tk })), ig = (me.d.data || [])[0];
+    if (!ig) { const pg = await call(IG + "me/accounts?" + form({ fields: "instagram_business_account{id,username}", access_token: tk })); ig = ((pg.d.data || []).find((x: any) => x.instagram_business_account) || {}).instagram_business_account; if (!ig) me = me.ok ? pg : me; }
+    if (!ig || !ig.id) throw new Error("No Instagram account came with that sign-in. Choose your Instagram account on Meta's screen. " + (me.ok ? "" : why(me)));
+    await saveTokens(ch, p, { access_token: tk, refresh_token: null, access_expires: r.d.expires_in ? inSecs(r.d.expires_in) : null, refresh_expires: null });
+    return { account_name: ig.username ? "@" + ig.username : "Instagram account", account_id: String(ig.id) };
   }
   if (p === "instagram") {
     const r = await call("https://api.instagram.com/oauth/access_token", { method: "POST", headers: FORM, body: form({ client_id: a.id, client_secret: a.secret, grant_type: "authorization_code", redirect_uri: REDIRECT, code: code.replace(/#_$/, "") }) });
@@ -85,6 +99,7 @@ async function token(ch: string, p: string) {
   if (!t || !t.access_token) throw new Error("Not connected. Connect the account again in SQ Studio.");
   const a = APP[p], left = t.access_expires ? new Date(t.access_expires).getTime() - Date.now() : Infinity;
   if (p === "instagram") {
+    if (IG_CONFIG) { if (left <= 0) throw new Error("The Instagram connection ran out. Connect the account again in SQ Studio."); return t.access_token; }
     if (left > 10 * 86400000) return t.access_token;
     if (left <= 0) throw new Error("The Instagram connection ran out. Connect the account again in SQ Studio.");
     const r = await call("https://graph.instagram.com/refresh_access_token?" + form({ grant_type: "ig_refresh_token", access_token: t.access_token }));
@@ -119,16 +134,16 @@ async function postYouTube(v: any) {
 async function postInstagram(v: any, post: any, acc: any) {
   const tk = await token(v.channel_id, "instagram"), ig = acc.account_id, st = post.state || {};
   if (!st.container) {
-    const c = await call("https://graph.instagram.com/" + ig + "/media", { method: "POST", headers: FORM, body: form({ media_type: "REELS", video_url: fileUrl(v.storage_path), caption: fullCaption(v).slice(0, 2200), share_to_feed: "true", access_token: tk }) });
+    const c = await call(IG + ig + "/media", { method: "POST", headers: FORM, body: form({ media_type: "REELS", video_url: fileUrl(v.storage_path), caption: fullCaption(v).slice(0, 2200), share_to_feed: "true", access_token: tk }) });
     if (!c.ok || !c.d.id) throw new Error("Instagram refused the video: " + why(c));
     return { status: "processing", state: { container: c.d.id, since: Date.now() } };
   }
-  const q = await call("https://graph.instagram.com/" + st.container + "?" + form({ fields: "status_code,status", access_token: tk })), code = q.d.status_code;
+  const q = await call(IG + st.container + "?" + form({ fields: "status_code,status", access_token: tk })), code = q.d.status_code;
   if (code === "ERROR" || code === "EXPIRED") throw new Error("Instagram could not process the video: " + (q.d.status || code));
   if (code !== "FINISHED") { if (Date.now() - (st.since || 0) > 3600000) throw new Error("Instagram was still processing after an hour."); return { status: "processing" }; }
-  const pub = await call("https://graph.instagram.com/" + ig + "/media_publish", { method: "POST", headers: FORM, body: form({ creation_id: st.container, access_token: tk }) });
+  const pub = await call(IG + ig + "/media_publish", { method: "POST", headers: FORM, body: form({ creation_id: st.container, access_token: tk }) });
   if (!pub.ok || !pub.d.id) throw new Error("Instagram would not publish: " + why(pub));
-  const link = await call("https://graph.instagram.com/" + pub.d.id + "?" + form({ fields: "permalink", access_token: tk }));
+  const link = await call(IG + pub.d.id + "?" + form({ fields: "permalink", access_token: tk }));
   return { status: "posted", external_id: pub.d.id, url: link.d.permalink || null, error: null };
 }
 async function postTikTok(v: any, post: any, settings: any) {
@@ -224,7 +239,7 @@ Deno.serve(async (req) => {
     }
     if (!(await isAdmin(req))) return json({ ok: false, error: "Please sign in as an admin." }, 401);
     const p = String(b.platform || "");
-    if (action === "status") { const apps: any = {}; PLATFORMS.forEach((x) => apps[x] = !!(APP[x].id && APP[x].secret)); return json({ ok: true, apps, redirect: REDIRECT }); }
+    if (action === "status") { const apps: any = {}; PLATFORMS.forEach((x) => apps[x] = !!(APP[x].id && APP[x].secret)); return json({ ok: true, apps, redirect: REDIRECT, instagram_unified: !!IG_CONFIG }); }
     if (action === "connect") {
       if (!PLATFORMS.includes(p)) return json({ ok: false, error: "Unknown platform" }, 400);
       if (!APP[p].id || !APP[p].secret) return json({ ok: false, error: "The app keys for this platform are not in Supabase yet." }, 400);
