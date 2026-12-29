@@ -15,8 +15,8 @@ const sh = {
   chaseE: (u, id = 'you') => ({ until: u, follow: id, pos: [-11.5, 4.6, -0.9], look: [9, 1, 0.4] }),
 };
 const ROAD = () => [sh.chase(4.4), sh.high(9.2), sh.top(13.1), sh.back(21.5), sh.chase(99)];
-const JN = () => [sh.chase(4.4), sh.fix(13.1, [13, 21, -27], [-1, 0, -3]), sh.fix(21.5, [2, 38, -7], [0, 0, 1]), sh.fix(99, [13, 21, -27], [-1, 0, -3])];
-const JW = () => [sh.chaseE(4.4), sh.fix(13.1, [-14, 21, -24], [-2, 0, 0]), sh.fix(21.5, [-2, 38, -7], [-1, 0, 2]), sh.fix(99, [-14, 21, -24], [-2, 0, 0])];
+const JN = () => [sh.chase(4.4), sh.fix(13.1, [14, 28, -50], [-2, 0, -16]), sh.fix(21.5, [1, 46, -12], [-1, 0, -4]), sh.fix(99, [13, 27, -40], [-2, 0, -6])];
+const JW = () => [sh.chaseE(4.4), sh.fix(13.1, [-9, 28, -42], [-9, 0, -8]), sh.fix(21.5, [-8, 46, -8], [-8, 0, 1]), sh.fix(99, [-9, 27, -34], [-9, 0, 0])];
 const RB = () => [sh.chase(4.4), sh.fix(13.1, [5, 31, -36], [0, 0, -3]), sh.fix(21.5, [1, 64, -9], [0, 0, 1]), sh.fix(99, [5, 31, -36], [0, 0, -3])];
 const DUAL = (cx = 0) => [{ until: 4.4, follow: 'you', pos: [cx + 1.5, 6.5, -17], look: [cx, 1, 10] }, { until: 9.2, follow: 'you', pos: [cx + 9, 17, -22], look: [cx, 0, 5] }, { until: 13.1, follow: 'you', pos: [cx, 62, -8], look: [cx, 0, -2] }, { until: 21.5, follow: 'you', pos: [cx + 8, 16, -24], look: [cx, 0, 3] }, { until: 99, follow: 'you', pos: [cx + 1.5, 6.5, -17], look: [cx, 1, 10] }];
 
@@ -98,7 +98,7 @@ function motorway({ v }) { const lab = [[0.4, 4.2, 'you', 'You']];
   if (v === 'vsl') return { world: { ...M3, gantry: { z: 260, lanes: ['50', '50', '50'] } }, actors: [you([[0, L2, -40], [8, L2, 130], [13, L2, 222], [30, L2, 480]], { brake: [[8, 13]] }), A('c1', 'car', WHITE, [[0, L3, -100], [9, L3, 100], [30, L3, 440]]), A('l1', 'lorry', BLUE, [[0, L1, 40], [30, L1, 500]])], shots: DUAL(), labels: [...lab, [2.3, 8, 'you', '70 mph', 'gold'], [13.1, 25, 'you', '50 mph', 'gold']] };
   // merge in turn: two slow lanes, lane 2 closed ahead
   const m = (id, col, kind, lane, z0, tm) => A(id, kind, col, lane === 2 ? [[0, -3.33, z0], [tm, -3.33, z0 + 5 * tm], [tm + 3, -6.98, z0 + 5 * tm + 15], [30, -6.98, z0 + 150]] : [[0, -6.98, z0], [30, -6.98, z0 + 150]]), cones = []; for (let i = 0; i < 9; i++) cones.push(parked('k' + i, -1.9 - Math.min(i, 4) * 0.75, 214 + i * 5, '', 'cone'));
-  return { world: { type: 'dual', lanes: 2 }, actors: [{ ...you([[0, -3.33, 88], [20.4, -3.33, 190], [23.4, -6.98, 205], [30, -6.98, 238]]), signal: [[18.5, 23.4, 'left']] }, m('a1', BLUE, 'car', 1, 124), m('b1', WHITE, 'van', 2, 112, 15.6), m('a2', GREEN, 'car', 1, 100), m('a3', ORANGE, 'car', 1, 76), m('a0', GREY, 'car', 1, 148), ...cones], shots: [sh.chase(4.4), { until: 9.2, follow: 'you', pos: [8, 13, -15], look: [0.5, 0, 10] }, sh.fix(13.1, [4, 40, 185], [-4, 0, 192]), sh.fix(99, [10, 22, 160], [-4, 0, 196])], labels: [...lab, [4.4, 13.1, [-3.3, 222], 'Lane closed', 'red', 1.6], [14, 25, [-5, 196], 'Merge in turn', 'gold', 0.6]] }; }
+  return { world: { type: 'dual', lanes: 2 }, actors: [{ ...you([[0, -3.33, 88], [20.4, -3.33, 190], [23.4, -6.98, 205], [30, -6.98, 238]]), signal: [[18.5, 23.4, 'left']] }, m('a1', BLUE, 'car', 1, 124), m('b1', WHITE, 'van', 2, 112, 15.6), m('a2', GREEN, 'car', 1, 100), m('a3', ORANGE, 'car', 1, 76), m('a0', GREY, 'car', 1, 148), ...cones], shots: [sh.chase(4.4), { until: 9.2, follow: 'you', pos: [8, 13, -15], look: [0.5, 0, 10] }, { until: 13.1, follow: 'you', pos: [-1, 44, 8], look: [-1, 0, 14] }, sh.fix(99, [10, 22, 160], [-4, 0, 196])], labels: [...lab, [4.4, 13.1, [-3.3, 222], 'Lane closed', 'red', 1.6], [14, 25, [-5, 196], 'Merge in turn', 'gold', 0.6]] }; }
 
 // ---------- the videos ----------
 const V = [
@@ -162,4 +162,10 @@ V.forEach(([slug, tag, scene, arg, hook, q, options, answer, explain, rule], i) 
   const S = { slug, title: strip(hook.join(' ')), tag, duration: 30, voice: i % 2 ? 'bf_emma' : 'bm_george', ...sc, cabins: [[5.5, 6.5, 'worried'], [24.2, 25.1, 'happy'], ...(sc.cabins || [])], captions, voiceover,
     quiz: { at: [6.5, 13.1], reveal: 11.4, answer, options }, rule: { at: [19.1, 25.1], title: rule[0], sub: rule[1] }, end: { from: 25.4, title: CTA[i % 3], line: 'Driving lessons across Greater Manchester', url: 'drivesq.co.uk', follow: 'Follow for a new driving tip every day' } };
   fs.writeFileSync(path.join(OUT, slug + '.json'), JSON.stringify(S)); });
+// Titles, captions and hashtags for posting, one entry per video (read by SQ Studio's import).
+const nice = slug => { const t = slug.replace(/-/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); };
+const manifest = V.map(([slug, tag, , , hook, q]) => ({ slug, title: (nice(slug) + ': ' + strip(q).replace(/\s+/g, ' ').toLowerCase()).slice(0, 100),
+  caption: strip(hook.join(' ')).replace(/\s+/g, ' ') + ' ' + strip(q).replace(/\s+/g, ' ') + ' Watch to the end for the answer.\n\nDriving lessons across Greater Manchester: drivesq.co.uk',
+  hashtags: '#drivingtest #learnerdriver #drivinglessons #highwaycode #' + tag.toLowerCase().replace(/[^a-z]/g, '') + ' #drivesq' }));
+fs.writeFileSync(path.join(__dirname, 'manifest.json'), JSON.stringify(manifest, null, 1));
 console.log('wrote', V.length, 'scripts');
