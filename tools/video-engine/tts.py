@@ -16,10 +16,10 @@ def trim(a, thr=0.012, pad=0.03):
     n = int(0.012 * sr); a[:n] *= np.linspace(0, 1, n); a[-n:] *= np.linspace(1, 0, n); return a
 
 for t, text, slot in S.get('voiceover', []):
-    for speed in (0.96, 1.02, 1.08, 1.15, 1.25, 1.4):
+    for speed in (1.06, 1.12, 1.18, 1.26, 1.4):
         a, _ = k.create(text, voice=voice, speed=speed, lang='en-gb'); a = trim(a)
         if len(a) / sr <= slot: break
     else: print('LONG %s %.1fs>%.1fs: %s' % (S.get('slug', ''), len(a) / sr, slot, text), file=sys.stderr)
-    if speed > 1.15: print('FAST %s x%.2f: %s' % (S.get('slug', ''), speed, text), file=sys.stderr)
+    if speed > 1.2: print('FAST %s x%.2f: %s' % (S.get('slug', ''), speed, text), file=sys.stderr)
     i = int(t * sr); a = a[:len(out) - i]; out[i:i + len(a)] += a
 sf.write(sys.argv[2], np.clip(out, -1, 1), sr)

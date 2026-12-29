@@ -56,6 +56,9 @@ main{max-width:1080px;margin:0 auto;padding:22px 20px 110px}
 .hero{display:grid;grid-template-columns:230px 1fr;gap:26px;padding:22px;align-items:center}
 .phone{aspect-ratio:9/16;border-radius:22px;background:#0e1116;overflow:hidden;position:relative;box-shadow:0 0 0 6px #0e1116,0 18px 40px rgba(14,17,22,.25)}
 .phone video{width:100%;height:100%;object-fit:cover;display:block}
+/* landscape videos: the frame turns on its side and nothing is cropped */
+.phone.wide{aspect-ratio:16/9;align-self:center}.phone.wide video,.th.wide video{object-fit:contain}
+.hero.wide{grid-template-columns:minmax(0,420px) 1fr}.sheet.wide{grid-template-columns:minmax(0,380px) 1fr}
 .eyebrow{font-size:12px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--red)}
 .hero h1{font-size:26px;line-height:1.2;letter-spacing:-.5px;margin:6px 0 8px}
 .when{font-size:15px;color:var(--ink2);font-weight:600}
@@ -148,7 +151,8 @@ label.f{display:block;font-weight:700;font-size:13px;margin:14px 0 6px}label.f s
   .stats{gap:8px}.stat{padding:12px}.stat b{font-size:21px}.stat span{font-size:12px}
   .grid3{grid-template-columns:1fr}
   .item{grid-template-columns:44px 1fr;gap:12px}.item .num{display:none}.th{width:44px}.acts{grid-column:1/-1;justify-content:flex-end}
-  .sheet{grid-template-columns:1fr;padding:18px}.sheet .phone{width:150px;margin:0 auto}
+  .sheet{grid-template-columns:1fr;padding:18px}.sheet .phone{width:150px;margin:0 auto}.sheet.wide{grid-template-columns:1fr}.sheet .phone.wide{width:100%}
+  .hero.wide{grid-template-columns:1fr}.hero.wide .hero-top{grid-column:1}
   .scrim{padding:0;place-items:end center}.sheet,.confirm{border-radius:20px 20px 0 0;max-height:92dvh;width:100%}
   .line{flex-wrap:wrap}
 }
@@ -252,7 +256,7 @@ label.f{display:block;font-weight:700;font-size:13px;margin:14px 0 6px}label.f s
     }
     var days = q.length, lastTxt = days ? "Enough for " + days + (days === 1 ? " day" : " days") : "Add videos to begin";
     h += '<div class="stats"><div class="card stat"><b>' + q.length + '</b><span>in the queue</span></div><div class="card stat"><b>' + sent().length + '</b><span>sent out</span></div><div class="card stat"><b>' + live().length + '<small style="font-size:15px;color:var(--mute)"> of 3</small></b><span>accounts linked</span></div></div>';
-    h += '<div class="sec"><h2>Add videos</h2><span>MP4, upright, up to 100 MB each</span></div><label class="drop" id="drop"><input type="file" id="pick" accept="video/mp4" multiple hidden><b>Drop videos here or tap to choose</b><span>They join the end of the queue. You can add as many as you like at once.</span></label>';
+    h += '<div class="sec"><h2>Add videos</h2><span>MP4, upright or landscape, up to 100 MB each</span></div><label class="drop" id="drop"><input type="file" id="pick" accept="video/mp4" multiple hidden><b>Drop videos here or tap to choose</b><span>They join the end of the queue. You can add as many as you like at once.</span></label>';
     if (S.uploads.length) h += '<div class="card" style="margin-top:12px">' + S.uploads.map(function (u) { return '<div class="up"><span class="n">' + esc(u.name) + "</span>" + (u.error ? '<span style="color:var(--red2);font-weight:600">' + esc(u.error) + "</span>" : u.done ? '<span style="color:var(--green);font-weight:700">Added</span>' : '<span class="bar"><i></i></span>') + "</div>"; }).join("") + "</div>";
     h += '<div class="sec"><h2>Queue</h2><span>' + lastTxt + "</span></div>";
     if (!q.length) return h + '<div class="card empty"><b>Nothing queued</b>Add your first videos above. One goes out each day at ' + timeLabel() + ".</div>";
@@ -443,6 +447,11 @@ label.f{display:block;font-weight:700;font-size:13px;margin:14px 0 6px}label.f s
   });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeSheet(); });
   ["dragover", "dragleave", "drop"].forEach(function (ev) { document.addEventListener(ev, function (e) { var d = e.target.closest && e.target.closest("#drop"); if (!d) return; e.preventDefault(); d.classList.toggle("over", ev === "dragover"); if (ev === "drop") upload(e.dataTransfer.files); }); });
+  /* a landscape video is spotted as soon as its size is known, and its frame is turned to suit */
+  document.addEventListener("loadedmetadata", function (e) {
+    var v = e.target; if (!v || v.tagName !== "VIDEO" || !(v.videoWidth > v.videoHeight)) return;
+    [".phone", ".th", ".hero", ".sheet"].forEach(function (sel) { var el = v.closest(sel); if (el) el.classList.add("wide"); });
+  }, true);
   /* small pictures in the lists load only when they scroll into view */
   var io = "IntersectionObserver" in window ? new IntersectionObserver(function (es) { es.forEach(function (x) { if (x.isIntersecting) { x.target.preload = "metadata"; x.target.removeAttribute("data-lazy"); io.unobserve(x.target); } }); }, { rootMargin: "200px" }) : null;
   new MutationObserver(function () { if (io) document.querySelectorAll("video[data-lazy]").forEach(function (v) { io.observe(v); }); }).observe(app, { childList: true, subtree: true });
