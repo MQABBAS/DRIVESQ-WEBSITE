@@ -87,6 +87,6 @@ Each story is one file in `stories/`. The voice is made first (`story_tts.py`) a
 
 Worlds are built in `story.html` (`tjunction` so far). An instructor should check the rule in each story before it is posted.
 
-Stories are written in `stories.py`, one `story(...)` call each. A slug must not match one in `manifest.json` or `guide-manifest.json`: the upload would replace that video. Worlds: `tjunction` (stop sign, optional wall) and `straight` (zebra crossing, traffic lights, speed limit sign). `node upload.js <slug>` reads the title, caption and hashtags from `story-manifest.json`.
+Stories are written in `stories.py`, one `story(...)` call each. A slug must not match one in `manifest.json` or `guide-manifest.json`: the upload would replace that video. Worlds: `tjunction` (stop sign, optional wall) and `straight` (zebra crossing, traffic lights, speed limit sign). Also `roundabout` (four arms, clockwise; use `arc()` in stories.py for paths round it) and `dual` (dual carriageway: lane 1 is x = -5.25, lane 2 is x = -1.75). `node upload.js <slug>` reads the title, caption and hashtags from `story-manifest.json`.
 
 Tone: short lines with a beat between them, said to the viewer in the present tense. Open on the drive, let the learner think it went well ("Perfect, right?"), the examiner picks up the pen, rewind, name the fault, give a two or three step fix, then loop back to the start.

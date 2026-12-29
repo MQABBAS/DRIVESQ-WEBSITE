@@ -396,6 +396,129 @@ story("zebra-too-soon", "You stopped at the zebra crossing. So why did you fail?
    L("Wait until they've finished crossing.", ["Wait until they've", "+finished crossing.+"], (105, 110.2)),
    L("Crossing clear? Now go.", ["Crossing clear?", "+Now go.+"], (110.2, 113.2))],
   "Now. Let's try that crossing again.", (113.2, 114.8), (0.3, 2.4))
+# ---------------- batch 3: roundabout and dual carriageway ----------------
+import math
+def arc(t0, t1, a0, a1, r=9.5, n=None):
+    """Points round the roundabout: angles are compass bearings from the centre (180 = south entry), clockwise is increasing."""
+    n = n or max(2, int(abs(a1 - a0) / 12) + 1)
+    return [[round(t0 + (t1 - t0) * i / n, 3), round(r * math.sin(math.radians(a0 + (a1 - a0) * i / n)), 2), round(-r * math.cos(math.radians(a0 + (a1 - a0) * i / n)), 2)] for i in range(n + 1)]
+
+# 15. Not giving way to the right at a roundabout
+R = ["Mirrors", "Signals", "Roundabouts"]
+story("roundabout-from-right", "You kept moving at the roundabout. So why did you fail?",
+  "You kept it flowing and joined the roundabout. But a car was already coming round from your right, and it had to brake. Give way to the right.", TAGS + ["roundabout"],
+  {"type": "roundabout"},
+  [you([[0, -1.75, 60], [4, -1.75, 18]] + arc(4.9, 8.6, 192, 348) + [[9.4, -1.75, -16], [13, -1.75, -50], [99, -1.75, 70], [100, -1.75, 60], [103, -1.75, 30], [104.6, -1.75, 16.6], [108.2, -1.75, 16.6]] + arc(109.4, 113.2, 192, 348) + [[114, -1.75, -16], [117, -1.75, -44]]),
+   car("rb", "c9473c", [[0, 70, 1.75], [3.6, 16, 1.75]] + arc(3.9, 5.0, 100, 160) + arc(5.4, 6.4, 163, 176)[1:] + arc(6.4, 8.4, 176, 258)[1:] + [[8.8, -15, 1.75], [12, -50, 1.75], [99, 84, 1.75], [100, 70, 1.75], [103.9, 16, 1.75]] + arc(104.3, 108.3, 100, 258) + [[108.7, -15, 1.75], [112, -50, 1.75], [117, -110, 1.75]])],
+  [L("You're on your driving test.", ["You're on your", "*DRIVING TEST.*"], (0.3, 1.5), POV),
+   L("Roundabout ahead. Straight on.", ["Roundabout ahead.", "\"Straight on.\""], (1.5, 3.0)),
+   L("You slow down. You glance right.", ["You slow down.", "You glance right."], (3.0, 4.3)),
+   L("Looks alright. So you keep it moving.", ["Looks alright.", "So you", "keep it moving."], (4.3, 6.6), TOP(dz=-3)),
+   L("No stopping. Nice and smooth, right?", ["No stopping.", "*Nice and smooth,*", "*right?*"], (6.6, 9.6)),
+   pen(R, (9.6, 10.4)), L("Wait. You did look.", ["*Wait...*", "You", "!did look.!"], (10.4, 10.8)),
+   rewind((10.8, 4.6), FIX([6, 52, 40], [1, 0, 6])),
+   L("See that car? Already on the roundabout.", ["See that car?", "*Already on*", "*the roundabout.*"], (4.6, 4.65), FIX([8, 50, 36], [3, 0, 5], [7.5, 46, 33], ln=9), [{"type": "ring", "t0": "@+0.1", "t1": "@2e", "on": "rb", "r": 3.4, "col": "y"}, {"type": "pill", "t0": "@+0.1", "t1": "@1e", "n": "01", "text": "FROM YOUR RIGHT", "col": "y", "on": "rb", "dx": 0, "dy": -100}], gap=0.4),
+   L("Coming from your right.", ["Coming from", "*your right.*"], (4.65, 4.7)),
+   L("At a roundabout, they have priority.", ["At a roundabout...", "+they have priority.+"], (4.7, 4.75), None, [{"type": "pill", "t0": "@", "t1": "@e", "text": "HIGHWAY CODE · RULE 185", "col": "w", "screen": [360, 1050]}]),
+   L("You pulled out. And they had to brake.", ["You pulled out.", "And they", "!had to brake.!"], (4.75, 7.4), None, [{"type": "pill", "t0": "@+1.0", "t1": "@e+0.2", "text": "BRAKING", "col": "r", "on": "rb", "dx": 0, "dy": -100}]),
+   fault("On your test, that's a serious fault.", ["On your test...", "!that's a serious fault.!"], R, (7.4, 7.6)),
+   L("So look right early. Is anything coming round?", ["So look right", "+early.+", "Is anything", "coming round?"], (100.5, 104.6), FIX([8, 52, 38], [3, 0, 6], [7.5, 48, 35], fov=46, ln=11), [steps(["LOOK RIGHT", "GIVE WAY", "GO"], ["@+0.1", "@1", "@2"], 2)], gap=0.45),
+   L("Yes? Then wait at the line.", ["Yes?", "+Then wait+", "at the line."], (104.6, 108.2)),
+   L("Clear. Now go.", ["Clear.", "+Now go.+"], (108.2, 112))],
+  "Now. Let's try that roundabout again.", (112, 113.6), (0.3, 2.2))
+
+# 16. Stopping at an empty roundabout
+R = ["Mirrors", "Signals", "Progress"]
+story("roundabout-empty-stop", "You stopped at the roundabout to be safe. So why the fault?",
+  "The roundabout was empty, but you stopped anyway. A give way line is not a stop line. Look early, and if it's clear, keep moving.", TAGS + ["roundabout"],
+  {"type": "roundabout"},
+  [you([[0, -1.75, 60], [4, -1.75, 22], [5, -1.75, 16.6], [8.4, -1.75, 16.6]] + arc(9.6, 13.4, 192, 348) + [[14.2, -1.75, -16], [17, -1.75, -44], [99, -1.75, 70], [100, -1.75, 60], [103, -1.75, 30], [104.8, -1.75, 18]] + arc(105.6, 109.2, 192, 348) + [[110, -1.75, -16], [114, -1.75, -56]]),
+   car("f1", "27304f", [[0, -1.75, 84], [3.4, -1.75, 40], [5.4, -1.75, 24.5], [9, -1.75, 24.5], [10.4, -1.75, 16.8]] + arc(11.4, 15.2, 192, 348) + [[16, -1.75, -16], [18, -1.75, -36], [99, -1.75, 96], [100, -1.75, 86], [103, -1.75, 50], [105.4, -1.75, 30], [107.4, -1.75, 18]] + arc(108.2, 111.8, 192, 348) + [[112.6, -1.75, -16], [116, -1.75, -50]])],
+  [L("You're on your driving test.", ["You're on your", "*DRIVING TEST.*"], (0.3, 1.5), POV),
+   L("Roundabout ahead. Straight on.", ["Roundabout ahead.", "\"Straight on.\""], (1.5, 3.0)),
+   L("Nothing's coming. But you stop anyway.", ["Nothing's coming.", "But you", "stop anyway."], (3.0, 5.6)),
+   L("One more look. Just to be sure.", ["One more look.", "Just to be sure."], (5.6, 8.2), TOP(dz=2)),
+   L("Careful beats quick. Right?", ["Careful beats quick.", "*Right?*"], (8.2, 10.4)),
+   pen(R, (10.4, 11.2)), L("Wait. You're being marked for stopping?", ["*Wait...*", "Marked for", "!stopping?!"], (11.2, 11.6)),
+   rewind((11.6, 5.2), FIX([6, 54, 42], [0, 0, 6])),
+   L("Look at the roundabout. Empty.", ["Look at", "the roundabout.", "*Empty.*"], (5.2, 5.3), FIX([6, 56, 40], [0, 0, 5], [5.5, 52, 37], ln=9), [{"type": "ring", "t0": "@+0.6", "t1": "@1e", "at": [0, 0], "r": 14.5, "col": "g"}], gap=0.4),
+   L("Nothing from the right. Nothing at all.", ["Nothing from", "the right.", "Nothing at all."], (5.3, 5.4), None, [{"type": "arrow", "t0": "@+0.2", "t1": "@e", "from": [16, 1.75], "to": [8, 5], "col": "g"}]),
+   L("Those are give way lines. Not a stop line.", ["Those are", "*give way lines.*", "Not a stop line."], (5.4, 5.5), None, [{"type": "pill", "t0": "@", "t1": "@e", "text": "GIVE WAY", "col": "y", "at": [-1.75, 0, 14.3], "dx": -150, "dy": 10}]),
+   L("And the driver behind? Didn't expect you to stop.", ["And the driver behind?", "!Didn't expect!", "!you to stop.!"], (5.5, 8.2), None, [{"type": "ring", "t0": "@+0.1", "t1": "@e", "on": "f1", "r": 3.4, "col": "r"}]),
+   fault("Examiners call it undue hesitation. And it gets marked.", ["Examiners call it", "!undue hesitation.!", "And it", "gets marked."], R, (8.2, 8.4), "FAULT MARKED"),
+   L("So look right early. On the approach.", ["So look right", "+early.+", "On the approach."], (100.4, 103.4), FIX([6, 56, 42], [0, 0, 6], [5.5, 52, 39], fov=46, ln=10), [steps(["LOOK EARLY", "SLOW", "KEEP MOVING"], ["@+0.1", "@1", "@2"], 2)], gap=0.45),
+   L("Slow enough to stop if you need to.", ["Slow enough", "to stop", "if you need to."], (103.4, 105.2)),
+   L("Clear? Keep it moving.", ["Clear?", "+Keep it moving.+"], (105.2, 109.6))],
+  "Now. Let's try that roundabout again.", (109.6, 111.2), (0.3, 2.2))
+
+# 17. Sitting in the right-hand lane of a dual carriageway
+R = ["Mirrors", "Speed", "Lane discipline"]
+story("right-lane-hog", "You weren't speeding. So why did the examiner pick up the pen?",
+  "On a dual carriageway the right-hand lane is for overtaking. Finished overtaking? Mirrors, signal, back to the left.", TAGS + ["dualcarriageway"],
+  {"type": "dual", "nsl": 110},
+  [you([[0, -1.75, 150], [14, -1.75, -200], [99, -1.75, 175], [100, -1.75, 150], [102.5, -1.75, 87.5], [104.5, -5.25, 37.5], [112, -5.25, -150], [116, -5.25, -250]]),
+   car("f1", "c9473c", [[0, -1.75, 210], [5, -1.75, 35], [14, -1.75, -190], [99, -1.75, 245], [100, -1.75, 210], [112, -1.75, -210], [116, -1.75, -350]])],
+  [L("You're on your driving test.", ["You're on your", "*DRIVING TEST.*"], (0.3, 1.5), POV),
+   L("Dual carriageway. Up to speed.", ["Dual carriageway.", "Up to speed."], (1.5, 3.0)),
+   L("You settle into the right-hand lane.", ["You settle into", "the right-hand lane."], (3.0, 4.8), TOP(wide=True, dz=-4)),
+   L("Steady speed. Clear road. Easy, right?", ["Steady speed.", "Clear road.", "*Easy, right?*"], (4.8, 7.2), POV),
+   pen(R, (7.2, 8.0)), L("Wait. You're not even speeding.", ["*Wait...*", "You're not even", "!speeding.!"], (8.0, 8.4)),
+   rewind((8.4, 5.2), TOP(wide=True, dz=4)),
+   L("Look at the left lane.", ["Look at", "*the left lane.*"], (5.2, 5.6), TOP(wide=True, dz=-8), [{"type": "pill", "t0": "@+0.2", "t1": "@1e", "n": "01", "text": "LEFT LANE", "col": "g", "on": "you", "dx": -190, "dy": -200}], gap=0.4),
+   L("Empty.", ["+Empty.+"], (5.6, 5.9)),
+   L("The right lane is for overtaking. And you're not overtaking anyone.", ["The right lane is for", "*overtaking.*", "And you're not", "overtaking anyone."], (5.9, 7.4)),
+   L("And look who's stuck behind you.", ["And look who's", "!stuck behind you.!"], (7.4, 9.0), TOP(wide=True, dz=6), [{"type": "ring", "t0": "@+0.1", "t1": "@e+0.2", "on": "f1", "r": 3.6, "col": "r"}]),
+   fault("That's poor lane discipline. And it gets marked.", ["That's poor", "!lane discipline.!", "And it", "gets marked."], R, (9.0, 9.2), "FAULT MARKED"),
+   L("Finished overtaking?", ["Finished", "overtaking?"], (100, 101.2), TOP(wide=True, dz=-6), [steps(["MIRRORS", "SIGNAL", "KEEP LEFT"], ["@1", "@1+0.8", "@2"], 2)], gap=0.45),
+   L("Mirrors. Signal.", ["Mirrors.", "Signal."], (101.2, 102.6)),
+   L("Back to the left. And let them through.", ["+Back to the left.+", "And let them", "through."], (102.6, 108))],
+  "Now. Let's try that road again.", (108, 109.6), (0.3, 2.2))
+
+# 18. Changing lane into a car alongside
+R = ["Mirrors", "Signals", "Lane change"]
+story("lane-change-blind-spot", "You checked your mirror and signalled. So why did you fail?",
+  "Catching up a van, you checked the mirror, signalled and moved out. But a car was sitting in your blind spot. Mirrors, then a quick look, then move.", TAGS + ["dualcarriageway", "blindspot"],
+  {"type": "dual"},
+  [you([[0, -5.25, 140], [4, -5.25, 40], [5, -5.25, 17], [6.4, -1.75, -13], [12, -1.75, -153], [14, -1.75, -203], [99, -5.25, 165], [100, -5.25, 140], [104, -5.25, 40], [105, -5.25, 18], [107.5, -5.25, -32], [109, -1.75, -66], [114, -1.75, -196], [117, -1.75, -274]]),
+   dict(id="van", kind="van", col="f2f2f2", path=[[0, -5.25, 100], [14, -5.25, -180], [99, -5.25, 120], [100, -5.25, 100], [117, -5.25, -240]]),
+   car("side", "c9473c", [[0, -1.75, 170], [3, -1.75, 70], [5, -1.75, 22], [6.4, -1.75, -3], [8, -1.75, -38], [12, -1.75, -135], [14, -1.75, -183], [99, -1.75, 195], [100, -1.75, 170], [103, -1.75, 70], [105, -1.75, 22], [107.5, -1.75, -48], [114, -1.75, -240], [117, -1.75, -330]])],
+  [L("You're on your driving test.", ["You're on your", "*DRIVING TEST.*"], (0.3, 1.5), POV),
+   L("Dual carriageway. A van ahead. Slower than you.", ["Dual carriageway.", "A van ahead.", "Slower than you."], (1.5, 3.6)),
+   L("Mirror. Signal. Move out.", ["Mirror.", "Signal.", "Move out."], (3.6, 6.4)),
+   L("Clean lane change. Right?", ["Clean lane change.", "*Right?*"], (6.4, 8.4)),
+   pen(R, (8.4, 9.2)), L("Wait. You checked your mirror.", ["*Wait...*", "You", "!checked your mirror.!"], (9.2, 9.6)),
+   rewind((9.6, 4.9), TOP(wide=True, dz=-4)),
+   L("Here's what your mirror showed. Nothing.", ["Here's what", "your mirror showed.", "+Nothing.+"], (4.9, 4.92), TOP(close=True, dz=1, dx=1.5), [{"type": "wedge", "t0": "@+0.1", "t1": "@e", "on": "you", "a0": 168, "a1": 192, "r": 16, "col": "g"}], gap=0.4),
+   L("Here's what was actually there.", ["Here's what was", "*actually there.*"], (4.92, 4.94), None, [{"type": "ring", "t0": "@+0.2", "t1": "@1e", "on": "side", "r": 3.2, "col": "r"}, {"type": "wedge", "t0": "@+0.2", "t1": "@1e", "on": "you", "a0": 112, "a1": 165, "r": 8, "col": "r"}]),
+   L("A car. Right in your blind spot.", ["A car.", "Right in your", "!BLIND SPOT.!"], (4.94, 4.96), None, [{"type": "pill", "t0": "@", "t1": "@e", "text": "BLIND SPOT", "col": "r", "screen": [360, 1040]}]),
+   L("You moved out. They had to brake.", ["You moved out.", "They", "!had to brake.!"], (4.96, 7.6), TOP(dz=2)),
+   fault("At this speed? That's a serious fault.", ["At this speed?", "!That's a serious fault.!"], R, (7.6, 7.8)),
+   L("So: mirrors. Then a quick look to the side.", ["So: mirrors.", "Then a", "+quick look+", "to the side."], (100.5, 104.6), TOP(dz=2), [steps(["MIRRORS", "QUICK LOOK", "MOVE"], ["@+0.3", "@+1.6", "@2"], 2)], gap=0.45),
+   L("Someone there? Hold your lane. Let them pass.", ["Someone there?", "Hold your lane.", "Let them pass."], (104.6, 107.5), None, [{"type": "ring", "t0": "@", "t1": "@e", "on": "side", "r": 3.2, "col": "y"}]),
+   L("Now signal. And move.", ["Now signal.", "+And move.+"], (107.5, 110.6))],
+  "Now. Let's try that lane change again.", (110.6, 112.2), (0.3, 2.2))
+
+# 19. Overtaking and cutting back in too soon
+R = ["Mirrors", "Signals", "Overtaking"]
+story("cut-in-too-soon", "You overtook the van safely. So why did you fail?",
+  "You got past the van and moved straight back in, right in front of it. Wait until you can see the whole vehicle in your centre mirror, then move back.", TAGS + ["dualcarriageway", "overtaking"],
+  {"type": "dual"},
+  [you([[0, -1.75, 100], [4, -1.75, -8], [5.5, -1.75, -48.5], [6.5, -1.75, -73], [7.4, -5.25, -96], [9, -5.25, -139], [13, -5.25, -247], [99, -1.75, 127], [100, -1.75, 100], [105.5, -1.75, -48.5], [108.5, -1.75, -129.5], [110, -5.25, -170], [114, -5.25, -278], [117, -5.25, -359]]),
+   dict(id="van", kind="van", col="f2f2f2", path=[[0, -5.25, 60], [6.5, -5.25, -70], [7.4, -5.25, -86], [9, -5.25, -112], [13, -5.25, -188], [99, -5.25, 80], [100, -5.25, 60], [117, -5.25, -280]])],
+  [L("You're on your driving test.", ["You're on your", "*DRIVING TEST.*"], (0.3, 1.5), POV),
+   L("Dual carriageway. You're overtaking a van.", ["Dual carriageway.", "You're overtaking", "a van."], (1.5, 4.0)),
+   L("You're past. So you move back in.", ["You're past.", "So you", "move back in."], (4.0, 7.6), TOP(dz=4)),
+   L("Overtake done. Smooth, right?", ["Overtake done.", "*Smooth, right?*"], (7.6, 9.4), POV),
+   pen(R, (9.4, 10.2)), L("Wait. You were past it.", ["*Wait...*", "You were", "!past it.!"], (10.2, 10.6)),
+   rewind((10.6, 7.4), TOP(wide=True, dz=4, fov=56)),
+   L("Look at the gap you left.", ["Look at the gap", "*you left.*"], (7.4, 7.42), TOP(dz=4, fov=50), [{"type": "pill", "t0": "@+0.1", "t1": "@1e", "n": "01", "text": "ONE CAR LENGTH", "col": "r", "on": "you", "dx": 170, "dy": 90}], gap=0.4),
+   L("About one car length. At fifty miles an hour.", ["About", "!one car length.!", "At fifty", "miles an hour."], (7.42, 7.44)),
+   L("The van driver had to brake. Just to get their gap back.", ["The van driver", "!had to brake.!", "Just to get", "their gap back."], (7.44, 9.2), None, [{"type": "pill", "t0": "@+0.2", "t1": "@e+0.2", "text": "BRAKING", "col": "r", "on": "van", "dx": -150, "dy": 40}]),
+   fault("Cutting in. On your test, that's a serious fault.", ["!Cutting in.!", "On your test...", "!that's a serious fault.!"], R, (9.2, 9.4)),
+   L("So keep going. Check your centre mirror.", ["So keep going.", "Check your", "+centre mirror.+"], (103, 106.4), TOP(wide=True, dz=9, fov=64), [steps(["KEEP GOING", "MIRROR", "MOVE BACK"], ["@+0.1", "@+1.6", "@2"], 2)], gap=0.45),
+   L("Can you see the whole van in it?", ["Can you see", "*the whole van*", "in it?"], (106.4, 108.4), None, [{"type": "ring", "t0": "@", "t1": "@e", "on": "van", "r": 4, "col": "y"}]),
+   L("Now signal. And ease back in.", ["Now signal.", "+And ease back in.+"], (108.4, 111.6))],
+  "Now. Let's try that overtake again.", (111.6, 113.2), (0.3, 2.2))
 # titles, captions and hashtags for upload.js
 D = os.path.dirname(os.path.abspath(__file__)); man = []
 for f in sorted(os.listdir(os.path.join(D, "stories"))):

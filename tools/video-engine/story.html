@@ -114,7 +114,30 @@ function straight(o) {
     LIVE.push(w => { let st = 'g'; for (const p of o.lights.phases) if (w >= p[0]) st = p[1]; const on = { g: [2], a: [1], r: [0], ra: [0, 1] }[st]; for (const [m, c, i] of lamps) m.material.color.setHex(on.includes(i) ? c : 0x2a2f45); }); }
   if (o.limit) { const { z, n } = o.limit; box(0.16, 3, 0.16, 0x9aa0b4, -4.2, 1.5, z); const f = new T.Mesh(new T.CircleGeometry(0.85, 24), new T.MeshBasicMaterial({ map: tex(256, 256, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.strokeStyle = '#d3261f'; g.lineWidth = 34; g.beginPath(); g.arc(128, 128, 108, 0, 7); g.stroke(); g.fillStyle = '#111'; g.font = '900 120px Arial'; g.textAlign = 'center'; g.fillText(String(n), 128, 170); }) })); f.position.set(-4.2, 3.3, z + 0.1); sc.add(f); }
 }
-({ tjunction, straight })[S.world.type](S.world);
+// A four-arm roundabout centred on 0,0. Traffic goes clockwise seen from above (south, west, north, east). The island is 5 m radius, the road runs out to 14 m. Arms are 7 m wide.
+function roundabout(o) {
+  const disc = (r, c, y) => { const m = new T.Mesh(new T.CircleGeometry(r, 48), typeof c === 'number' ? new T.MeshLambertMaterial({ color: c }) : c); m.rotation.x = -Math.PI / 2; m.position.y = y; sc.add(m); return m; };
+  disc(16.2, PAVE, 0.02); disc(14, ROAD, 0.035); const isl = new T.Mesh(new T.CylinderGeometry(5, 5, 0.3, 40), M(KERB)); isl.position.y = 0.15; sc.add(isl); const top = new T.Mesh(new T.CylinderGeometry(4.6, 4.6, 0.34, 40), M(0x4f8a45)); top.position.y = 0.17; sc.add(top);
+  const rg = new T.Mesh(new T.RingGeometry(5.5, 5.7, 48), WM); rg.rotation.x = -Math.PI / 2; rg.position.y = 0.05; sc.add(rg); tree(0, 0, 0.9); [[2.4, 1.6], [-2.2, -1.8], [-1.6, 2.6]].forEach(([x, z]) => { const m = new T.Mesh(new T.IcosahedronGeometry(1.1, 0), M(0x3f7a3d)); m.position.set(x, 0.9, z); sc.add(m); });
+  for (let k = 0; k < 4; k++) { const g = new T.Group(); g.rotation.y = -k * Math.PI / 2; sc.add(g);   // k = 0 is the south arm
+    flat(7, 120, ROAD, 0, 72, 0.04, g); [-4.5, 4.5].forEach(x => box(2, 0.16, 118, PAVE, x, 0.08, 74.6, g)); [-3.58, 3.58].forEach(x => box(0.16, 0.17, 118, KERB, x, 0.085, 74.6, g));
+    for (let z = 22; z < 130; z += 5) flat(0.18, 2.2, WM, 0, z, 0.05, g); flat(0.5, 5, WM, 0, 17.2, 0.05, g);
+    [14.1, 14.5].forEach(z => { for (let i = 0; i < 5; i++) flat(0.42, 0.16, WM, -3.1 + i * 0.68, z, 0.05, g); });
+    box(0.14, 2.6, 0.14, 0x9aa0b4, -4.3, 1.3, 17, g); const s = new T.Mesh(new T.CircleGeometry(0.7, 3), new T.MeshBasicMaterial({ map: tex(128, 128, (c, w, hh) => { c.fillStyle = '#d3261f'; c.fillRect(0, 0, w, hh); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(64, 108); c.lineTo(22, 34); c.lineTo(106, 34); c.fill(); }) })); s.rotation.z = -Math.PI / 2; s.position.set(-4.3, 2.8, 17.1); g.add(s);
+    [[-13, 24], [-13, 40], [13, 30], [13, 46], [-13, 58], [13, 64]].forEach(([x, z]) => { const hg = new T.Group(); g.add(hg); const keep = sc.children.length; house(x, z, 9, 9); const made = sc.children.splice(keep); made.forEach(m => hg.add(m)); });
+    [[-8, 20, 1], [8.5, 22, .9], [-7.6, 34, 1], [8, 38, 1.1], [-8, 50, .9], [8.4, 56, 1]].forEach(a => { const keep = sc.children.length; tree(...a); sc.children.splice(keep).forEach(m => g.add(m)); });
+    { const keep = sc.children.length; lamp(-5.2, 26); lamp(5.2, 44); sc.children.splice(keep).forEach(m => g.add(m)); } }
+}
+// A dual carriageway running north-south. You drive north: lane 1 (left) is x = -5.25, lane 2 is x = -1.75. Central reservation x 0 to 2, the other carriageway x 2 to 9. Option: nsl (z of a national speed limit sign).
+function dual(o) {
+  [-3.5, 5.5].forEach(x => { flat(7, 900, ROAD, x, 0); for (let z = -448; z < 450; z += 9) flat(0.18, 3, WM, x, z, 0.04); [-3.35, 3.35].forEach(d => flat(0.16, 900, WM, x + d, 0, 0.04)); });
+  box(2, 0.2, 900, 0x4a6b44, 1, 0.1, 0); box(0.22, 0.8, 900, 0x9aa0b4, 1, 0.6, 0); for (let z = -440; z < 450; z += 12) box(0.16, 0.8, 0.16, 0x7a8096, 1, 0.5, z); for (let z = -420; z < 450; z += 60) { box(0.2, 8, 0.2, 0x20253d, 1, 4, z); box(3.2, 0.16, 0.3, 0x20253d, 1, 8, z); }
+  [-7.6, 9.6].forEach(x => box(1.2, 0.12, 900, 0x6f8f63, x, 0.06, 0));
+  for (let z = -430; z < 440; z += 22) { tree(-13 - (z & 7), z, 1.1 + (z & 3) * 0.1); tree(15 + (z & 5), z + 9, 1.2); } for (let z = -400; z < 440; z += 90) { tree(-10.5, z + 30, 1.4); }
+  if (o.nsl != null) { box(0.16, 3, 0.16, 0x9aa0b4, -8, 1.5, o.nsl); const f = new T.Mesh(new T.CircleGeometry(0.85, 24), new T.MeshBasicMaterial({ map: tex(256, 256, (g, w, hh) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, hh); g.strokeStyle = '#111'; g.lineWidth = 26; g.beginPath(); g.moveTo(52, 204); g.lineTo(204, 52); g.stroke(); }) })); f.position.set(-8, 3.3, o.nsl + 0.1); sc.add(f); }
+  sc.fog.far = 230;
+}
+({ tjunction, straight, roundabout, dual })[S.world.type](S.world);
 
 // ---------- vehicles ----------
 function car(col, o = {}) { const g = new T.Group(), b = M(col), dk = M(0x161b30), gl = new T.MeshLambertMaterial({ color: 0x8fb4e8 });
