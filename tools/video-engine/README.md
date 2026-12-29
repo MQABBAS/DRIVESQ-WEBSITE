@@ -9,7 +9,8 @@ Makes 30-second upright driving-tip videos (720 x 1280, 30 fps) with a British v
 | `build-scripts.js` | The list of videos (`V`) and the scene functions. Writes one file per video into `scripts/`, plus `manifest.json` (title, caption and hashtags for posting). |
 | `scene.html` | Draws a script: roads, junctions, roundabouts, motorways, vehicles, labels, quiz, rule card, end card. |
 | `render.js` | Renders one script to `out/<slug>.mp4` with voice and sound effects. |
-| `tts.py` | Speaks the script's `voiceover` lines with a British voice (kokoro-onnx). |
+| `tts.py` | Speaks the script's `voiceover` lines with a British voice (kokoro-onnx), at the most natural pace that fits. Prints FAST or LONG for a line that had to be rushed: shorten that line. |
+| `music.py` | Makes the soft backing track from scratch (nothing copyrighted). |
 | `render-all.sh` | Renders every script, three at a time. |
 | `sheet.sh` | Writes still frames of chosen scripts for checking. |
 | `upload.js` | Sends finished videos into the SQ Studio queue. |
@@ -33,7 +34,10 @@ node build-scripts.js                                   # rewrite scripts/ and m
 node render.js <slug> /tmp/check/<slug>.mp4 --stills 3,8,12.5,17.5,22   # still frames only
 node render.js <slug>                                   # full video with voice, about 2 minutes
 bash render-all.sh                                      # everything
-SQ_INGEST_KEY=... node upload.js <slug> ...             # add to the SQ Studio queue
+node render.js <slug> --audio-only                      # keep the picture, redo voice and music (seconds, not minutes)
+node render.js <slug> --no-music                        # voice and chimes only
+SQ_INGEST_KEY=... node upload.js <slug> ...             # add to the SQ Studio queue (DriveSQ channel)
+SQ_INGEST_KEY=... SQ_CHANNEL="Name" node upload.js ...  # add to another SQ Studio channel
 ```
 
 Always look at the stills before a full render: the learner car must be in shot and clear of the quiz buttons, and every vehicle the captions mention must be visible.
