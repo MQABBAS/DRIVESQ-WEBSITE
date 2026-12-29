@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<meta name="robots" content="noindex, nofollow"/>
+<meta name="theme-color" content="#0e1116"/>
+<title>SQ Studio</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"/>
+<style>
+:root{--ink:#0e1116;--ink2:#3d4652;--mute:#6b7684;--line:#e6e9ee;--bg:#f5f6f8;--card:#fff;--red:#e01919;--red2:#b81212;--green:#12996b;--greenbg:#e7f6f0;--amber:#b86e00;--amberbg:#fff4df;--redbg:#fdecec;--blue:#2457d6;--bluebg:#eaf0ff;--r:16px;--sh:0 1px 2px rgba(14,17,22,.05),0 8px 24px rgba(14,17,22,.06)}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer}
+h1,h2,h3,p{margin:0}[hidden]{display:none!important}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
+:focus-visible{outline:3px solid rgba(36,87,214,.45);outline-offset:2px;border-radius:8px}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:20;background:var(--ink);color:#fff}
+.top-in{max-width:1080px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:14px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;letter-spacing:-.2px}
+.brand i{width:34px;height:34px;border-radius:10px;background:var(--red);display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:900;letter-spacing:.3px}
+.brand small{display:block;font-size:11px;font-weight:600;color:#9aa4b2;letter-spacing:.2px;margin-top:-3px}
+.pill{margin-left:auto;display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:99px;background:rgba(255,255,255,.1);font-size:13px;font-weight:600;white-space:nowrap;border:0;color:#fff}
+.dot{width:8px;height:8px;border-radius:50%;background:#7d8794;flex:none}.dot.on{background:#33d39a;box-shadow:0 0 0 4px rgba(51,211,154,.2)}
+.ghost{background:none;border:0;color:#c4cbd5;font-size:13px;font-weight:600;padding:8px}
+.tabs{max-width:1080px;margin:0 auto;padding:0 12px;display:flex;gap:2px}
+.tab{background:none;border:0;color:#9aa4b2;font-weight:700;font-size:14px;padding:11px 14px;border-bottom:3px solid transparent;display:flex;gap:7px;align-items:center}
+.tab[aria-selected=true]{color:#fff;border-color:var(--red)}
+.tab b{background:rgba(255,255,255,.14);border-radius:99px;font-size:11px;padding:1px 7px}
+.tab b.bad{background:var(--red)}
+
+main{max-width:1080px;margin:0 auto;padding:22px 20px 110px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh)}
+.sec{display:flex;align-items:baseline;justify-content:space-between;margin:28px 2px 12px;gap:12px}
+.sec h2{font-size:17px;letter-spacing:-.2px}.sec span{color:var(--mute);font-size:13px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;border:1px solid var(--line);background:#fff;font-weight:700;font-size:14px;padding:10px 16px;min-height:42px;transition:transform .05s,background .15s}
+.btn:active{transform:scale(.98)}.btn:hover{background:#f7f8fa}
+.btn.pri{background:var(--red);border-color:var(--red);color:#fff}.btn.pri:hover{background:var(--red2)}
+.btn.dark{background:var(--ink);border-color:var(--ink);color:#fff}.btn.dark:hover{background:#1c222b}
+.btn.sm{min-height:34px;padding:6px 12px;font-size:13px;border-radius:10px}
+.btn.danger{color:var(--red)}.btn[disabled]{opacity:.5;cursor:not-allowed}
+.icon{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:#fff;display:grid;place-items:center;flex:none;padding:0}
+.icon:hover{background:#f3f4f7}.icon[disabled]{opacity:.3}
+.icon svg,.btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* next up */
+.hero{display:grid;grid-template-columns:230px 1fr;gap:26px;padding:22px;align-items:center}
+.phone{aspect-ratio:9/16;border-radius:22px;background:#0e1116;overflow:hidden;position:relative;box-shadow:0 0 0 6px #0e1116,0 18px 40px rgba(14,17,22,.25)}
+.phone video{width:100%;height:100%;object-fit:cover;display:block}
+.eyebrow{font-size:12px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--red)}
+.hero h1{font-size:26px;line-height:1.2;letter-spacing:-.5px;margin:6px 0 8px}
+.when{font-size:15px;color:var(--ink2);font-weight:600}
+.cap{margin:14px 0 0;color:var(--ink2);white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:5px 11px 5px 6px;font-size:13px;font-weight:700;background:#f1f3f6;color:var(--ink2)}
+.chip.off{opacity:.55;text-decoration:line-through}
+.pl{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;color:#fff;flex:none}
+.pl svg{width:13px;height:13px;fill:#fff}
+.pl.youtube{background:#f00}.pl.instagram{background:linear-gradient(45deg,#f9ce34,#ee2a7b 50%,#6228d7)}.pl.tiktok{background:#000}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:16px}
+.stat{padding:16px 18px}.stat b{display:block;font-size:26px;letter-spacing:-.5px;line-height:1.1}.stat span{color:var(--mute);font-size:13px;font-weight:600}
+
+/* upload */
+.drop{border:2px dashed #cfd5dd;border-radius:var(--r);background:#fff;padding:26px 20px;text-align:center;transition:.15s;display:block;cursor:pointer}
+.drop:hover,.drop.over{border-color:var(--red);background:#fff8f8}
+.drop b{display:block;font-size:16px}.drop span{color:var(--mute);font-size:13px}
+.up{display:flex;align-items:center;gap:12px;padding:10px 14px;font-size:14px;border-top:1px solid var(--line)}
+.up:first-child{border-top:0}.up .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.bar{width:120px;height:6px;border-radius:9px;background:#eceff3;overflow:hidden;flex:none}.bar i{display:block;height:100%;width:30%;background:var(--red);border-radius:9px;animation:slide 1.1s infinite ease-in-out}
+@keyframes slide{0%{margin-left:-30%}100%{margin-left:100%}}
+
+/* list */
+.item{display:grid;grid-template-columns:auto 54px 1fr auto;gap:14px;align-items:center;padding:12px 14px;border-top:1px solid var(--line)}
+.item:first-child{border-top:0}
+.num{width:26px;text-align:center;color:var(--mute);font-weight:800;font-size:13px}
+.th{width:54px;aspect-ratio:9/16;border-radius:9px;background:#0e1116;overflow:hidden;border:0;padding:0;display:block}
+.th video{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.item h3{font-size:15px;line-height:1.3;letter-spacing:-.1px}.item p{color:var(--mute);font-size:13px;margin-top:2px}
+.acts{display:flex;gap:6px}
+.st{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:4px 10px 4px 5px;font-size:12px;font-weight:700;margin:6px 6px 0 0}
+.st.posted{background:var(--greenbg);color:var(--green)}.st.failed{background:var(--redbg);color:var(--red2)}.st.processing,.st.pending{background:var(--amberbg);color:var(--amber)}
+.note{font-size:13px;color:var(--ink2);background:var(--amberbg);border-radius:10px;padding:8px 12px;margin-top:8px}
+.note.bad{background:var(--redbg);color:var(--red2)}
+.empty{padding:38px 20px;text-align:center;color:var(--mute)}.empty b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
+
+/* accounts */
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.acc{padding:20px;display:flex;flex-direction:column;gap:12px}
+.acc .hd{display:flex;align-items:center;gap:12px}.acc .pl{width:40px;height:40px;border-radius:12px}.acc .pl svg{width:22px;height:22px}
+.acc h3{font-size:17px}.acc .sub{font-size:13px;color:var(--mute);font-weight:600}
+.badge{font-size:12px;font-weight:800;border-radius:99px;padding:3px 10px;margin-left:auto;white-space:nowrap}
+.badge.ok{background:var(--greenbg);color:var(--green)}.badge.todo{background:#eef0f3;color:var(--ink2)}.badge.warn{background:var(--amberbg);color:var(--amber)}
+.steps{counter-reset:s;list-style:none;margin:0;padding:0;display:grid;gap:10px;font-size:14px;color:var(--ink2)}
+.steps li{counter-increment:s;padding-left:34px;position:relative}
+.steps li:before{content:counter(s);position:absolute;left:0;top:0;width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center}
+code,.copy{font:600 12.5px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#f1f3f6;border-radius:7px;padding:2px 7px;word-break:break-all}
+.copy{border:1px solid var(--line);display:inline-flex;gap:6px;align-items:center;margin:4px 4px 0 0;padding:4px 9px}
+.copy{text-align:left}.copy:hover{background:#e8ebf0}.copy:after{white-space:nowrap;flex:none;content:"Copy";font:700 11px/1 -apple-system,"Segoe UI",sans-serif;color:var(--blue)}
+.copy.done:after{content:"Copied";color:var(--green)}
+details summary{cursor:pointer;font-weight:700;font-size:14px;list-style:none;display:flex;align-items:center;gap:6px}
+details summary::-webkit-details-marker{display:none}details summary:before{content:"▸";color:var(--mute)}details[open] summary:before{content:"▾"}
+details .steps{margin-top:12px}
+
+/* settings */
+.set{padding:6px 20px}.line{display:flex;align-items:center;gap:16px;padding:16px 0;border-top:1px solid var(--line)}.line:first-child{border-top:0}
+.line .t{flex:1;min-width:0}.line .t b{display:block}.line .t span{color:var(--mute);font-size:13px}
+.sw{appearance:none;width:50px;height:30px;border-radius:99px;background:#cfd5dd;position:relative;transition:.15s;flex:none;cursor:pointer;border:0}
+.sw:after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:.15s}
+.sw:checked{background:var(--green)}.sw:checked:after{left:23px}
+.in{border:1px solid #cfd5dd;border-radius:11px;padding:10px 12px;background:#fff;width:100%;min-height:42px}.in:focus{border-color:var(--blue);outline:0;box-shadow:0 0 0 3px rgba(36,87,214,.15)}
+select.in,input[type=time].in{width:auto}textarea.in{resize:vertical;min-height:110px;line-height:1.45}
+label.f{display:block;font-weight:700;font-size:13px;margin:14px 0 6px}label.f span{float:right;font-weight:600;color:var(--mute)}
+
+/* sheet (edit and preview) */
+.scrim{position:fixed;inset:0;background:rgba(14,17,22,.55);z-index:50;display:grid;place-items:center;padding:20px;animation:fade .15s}
+@keyframes fade{from{opacity:0}}
+.sheet{background:#fff;border-radius:20px;width:min(860px,100%);max-height:calc(100dvh - 40px);overflow:auto;display:grid;grid-template-columns:250px 1fr;gap:24px;padding:24px}
+.sheet h2{font-size:20px;letter-spacing:-.3px}.sheet .foot{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+.confirm{background:#fff;border-radius:20px;width:min(420px,100%);padding:24px}.confirm p{color:var(--ink2);margin:8px 0 20px}
+
+/* sign in */
+.gate{min-height:100dvh;display:grid;place-items:center;padding:20px;background:var(--ink)}
+.gate form{background:#fff;border-radius:22px;padding:30px;width:min(400px,100%)}
+.gate .brand{color:var(--ink);margin-bottom:18px}.gate .brand small{color:var(--mute)}
+.err{color:var(--red2);font-size:14px;font-weight:600;margin-top:12px;min-height:21px}
+
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:14px;font-weight:600;font-size:14px;z-index:90;box-shadow:0 12px 30px rgba(0,0,0,.3);max-width:calc(100vw - 32px);animation:rise .2s}
+.toast.bad{background:var(--red2)}@keyframes rise{from{opacity:0;transform:translate(-50%,10px)}}
+.spin{width:18px;height:18px;border:2.5px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;flex:none}
+.btn:not(.pri):not(.dark) .spin{border-color:#d5dae1;border-top-color:var(--ink)}@keyframes sp{to{transform:rotate(360deg)}}
+.load{padding:80px 20px;display:grid;place-items:center}.load .spin{width:30px;height:30px;border-color:#d5dae1;border-top-color:var(--red)}
+
+@media (max-width:760px){
+  .top-in{padding:10px 14px}.pill span.long{display:none}.tabs{padding:0 4px;overflow-x:auto}.tab{padding:10px 11px;font-size:13px}
+  main{padding:16px 14px 100px}
+  .hero{grid-template-columns:118px 1fr;gap:16px;padding:16px;align-items:start}.hero h1{font-size:19px}.phone{border-radius:14px;box-shadow:0 0 0 4px #0e1116}
+  .hero .cap{display:none}.hero .chips{grid-column:1/-1;margin:0}.hero .row{grid-column:1/-1}.hero .row .btn{flex:1}.hero-body{display:contents}.hero-top{grid-column:2}
+  .stats{gap:8px}.stat{padding:12px}.stat b{font-size:21px}.stat span{font-size:12px}
+  .grid3{grid-template-columns:1fr}
+  .item{grid-template-columns:44px 1fr;gap:12px}.item .num{display:none}.th{width:44px}.acts{grid-column:1/-1;justify-content:flex-end}
+  .sheet{grid-template-columns:1fr;padding:18px}.sheet .phone{width:150px;margin:0 auto}
+  .scrim{padding:0;place-items:end center}.sheet,.confirm{border-radius:20px 20px 0 0;max-height:92dvh;width:100%}
+  .line{flex-wrap:wrap}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"><div class="load"><div class="spin"></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+/* SQ Studio: the queue of short videos and their automatic daily posting.
+   Everything private happens on the server (the sq-studio function). This page only works for a signed-in admin. */
+(function () {
+  "use strict";
+  var SB_URL = "https://vwvbfqrlumvoabzkjxoa.supabase.co", FN = SB_URL + "/functions/v1/sq-studio", BUCKET = "sq-videos";
+  var SECRETS_URL = "https://supabase.com/dashboard/project/vwvbfqrlumvoabzkjxoa/functions/secrets";
+  var HASHTAGS = "#drivingtest #learnerdriver #drivinglessons #highwaycode #drivesq #manchester";
+  var NAMES = { youtube: "YouTube Shorts", instagram: "Instagram Reels", tiktok: "TikTok" }, ORDER = ["youtube", "instagram", "tiktok"];
+  var LOGO = {
+    youtube: '<svg viewBox="0 0 24 24"><path d="M9.5 8.2v7.6l6.6-3.8z"/></svg>',
+    instagram: '<svg viewBox="0 0 24 24"><path d="M12 7.2A4.8 4.8 0 1 0 12 16.8 4.8 4.8 0 0 0 12 7.2zm0 7.9a3.1 3.1 0 1 1 0-6.2 3.1 3.1 0 0 1 0 6.2zM17 5.9a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2zM16.4 2H7.6A5.6 5.6 0 0 0 2 7.6v8.8A5.6 5.6 0 0 0 7.6 22h8.8a5.6 5.6 0 0 0 5.6-5.6V7.6A5.6 5.6 0 0 0 16.4 2zm3.9 14.4a3.9 3.9 0 0 1-3.9 3.9H7.6a3.9 3.9 0 0 1-3.9-3.9V7.6a3.9 3.9 0 0 1 3.9-3.9h8.8a3.9 3.9 0 0 1 3.9 3.9z"/></svg>',
+    tiktok: '<svg viewBox="0 0 24 24"><path d="M16.6 2h-3.2v13.3a2.6 2.6 0 1 1-2.6-2.6c.3 0 .5 0 .8.1V9.5a5.9 5.9 0 1 0 5 5.8V8.6a7.4 7.4 0 0 0 4.3 1.4V6.8A4.3 4.3 0 0 1 16.6 2z"/></svg>'
+  };
+  var I = {
+    up: '<svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>', down: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></svg>',
+    top: '<svg viewBox="0 0 24 24"><path d="M5 4h14M12 20V9M6 14l6-6 6 6"/></svg>', edit: '<svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+    bin: '<svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>', send: '<svg viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>',
+    plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>'
+  };
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  var app = $("#app"), sb = null, S = { tab: "queue", videos: [], posts: [], accounts: {}, settings: null, apps: {}, redirect: "", uploads: [], busy: {} };
+
+  function toast(msg, bad) { var o = $(".toast"); if (o) o.remove(); var t = document.createElement("div"); t.className = "toast" + (bad ? " bad" : ""); t.setAttribute("role", "status"); t.textContent = msg; document.body.appendChild(t); setTimeout(function () { t.remove(); }, bad ? 6000 : 3200); }
+  function fileUrl(p) { return SB_URL + "/storage/v1/object/public/" + BUCKET + "/" + p.split("/").map(encodeURIComponent).join("/"); }
+  function chip(p, off) { return '<span class="chip' + (off ? " off" : "") + '"><i class="pl ' + p + '">' + LOGO[p] + "</i>" + NAMES[p] + "</span>"; }
+  function fn(body) {
+    return sb.auth.getSession().then(function (r) {
+      var tk = r.data.session && r.data.session.access_token; if (!tk) throw new Error("Please sign in again.");
+      return fetch(FN, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tk }, body: JSON.stringify(body) });
+    }).then(function (r) { return r.json().catch(function () { return { ok: false, error: "The server did not answer (" + r.status + "). The sq-studio function may not be deployed yet." }; }); })
+      .then(function (d) { if (!d.ok) throw new Error(d.error || "Something went wrong."); return d; });
+  }
+
+  /* ---------- dates ---------- */
+  function queue() { return S.videos.filter(function (v) { return v.status === "queued"; }).sort(function (a, b) { return a.position - b.position; }); }
+  function sent() { return S.videos.filter(function (v) { return v.status === "sent"; }).sort(function (a, b) { return String(b.sent_at).localeCompare(String(a.sent_at)); }); }
+  function londonToday() { return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date()); }
+  function firstOffset() { return S.settings.last_run_date === londonToday() ? 1 : 0; }
+  function dayLabel(i) {
+    var off = firstOffset() + i, d = new Date(londonToday() + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + off);
+    if (off === 0) return "Today"; if (off === 1) return "Tomorrow";
+    return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  }
+  function timeLabel() { var p = String(S.settings.post_time).slice(0, 5).split(":"), h = +p[0]; return (h % 12 || 12) + (p[1] === "00" ? "" : ":" + p[1]) + (h < 12 ? "am" : "pm"); }
+  function live() { return ORDER.filter(function (p) { return S.accounts[p]; }); }
+  function active() { return live().filter(function (p) { return S.settings.platforms[p] !== false; }); }
+
+  /* ---------- data ---------- */
+  function load() {
+    return Promise.all([
+      sb.from("sq_videos").select("*").order("position"), sb.from("sq_posts").select("id,video_id,platform,status,url,error,updated_at"),
+      sb.from("sq_accounts").select("*"), sb.from("sq_settings").select("*").eq("id", 1).maybeSingle(), fn({ action: "status" }).catch(function (e) { return { apps: {}, redirect: location.origin + location.pathname, down: e.message }; })
+    ]).then(function (r) {
+      if (r[0].error) throw new Error(/sq_videos/.test(r[0].error.message) ? "SQ Studio's database tables are not set up yet." : r[0].error.message);
+      S.videos = r[0].data || []; S.posts = r[1].data || []; S.accounts = {}; (r[2].data || []).forEach(function (a) { S.accounts[a.platform] = a; });
+      S.settings = r[3].data || { enabled: false, post_time: "17:00", platforms: {}, tiktok_privacy: "", tiktok_ai_label: true }; S.settings.platforms = S.settings.platforms || {};
+      S.apps = r[4].apps || {}; S.redirect = r[4].redirect || ""; S.down = r[4].down || "";
+    });
+  }
+  function reload() { return load().then(render).catch(function (e) { toast(e.message, true); }); }
+  var poll = null;
+  function watch() { clearInterval(poll); if (!S.posts.some(function (p) { return p.status === "pending" || p.status === "processing"; })) return; poll = setInterval(function () { fn({ action: "refresh" }).catch(function () {}).then(load).then(function () { if (!$(".scrim")) render(); }); }, 15000); }
+
+  /* ---------- screens ---------- */
+  function render() {
+    var q = queue(), failed = S.posts.filter(function (p) { return p.status === "failed"; }).length, on = S.settings.enabled, ready = on && active().length && q.length;
+    var status = !on ? "Auto-posting is off" : !live().length ? "No accounts connected" : !q.length ? "Queue is empty" : "Next post " + dayLabel(0).toLowerCase() + " at " + timeLabel();
+    var tabs = [["queue", "Queue", q.length], ["posted", "Posted", failed || "", failed], ["accounts", "Accounts", live().length + "/3"], ["settings", "Settings", ""]];
+    app.innerHTML = '<header class="top"><div class="top-in"><div class="brand"><i>SQ</i><div>SQ Studio<small>DriveSQ video posting</small></div></div>' +
+      '<button class="pill" data-go="settings" title="Open settings"><i class="dot' + (ready ? " on" : "") + '"></i><span class="long">' + esc(status) + '</span></button><button class="ghost" data-act="signout">Sign out</button></div>' +
+      '<nav class="tabs" role="tablist">' + tabs.map(function (t) { return '<button class="tab" role="tab" aria-selected="' + (S.tab === t[0]) + '" data-go="' + t[0] + '">' + t[1] + (t[2] !== "" ? ' <b class="' + (t[3] ? "bad" : "") + '">' + t[2] + "</b>" : "") + "</button>"; }).join("") + "</nav></header><main>" +
+      (S.down ? '<div class="note bad" style="margin:0 0 16px">' + esc(S.down) + "</div>" : "") + ({ queue: viewQueue, posted: viewPosted, accounts: viewAccounts, settings: viewSettings })[S.tab]() + "</main>";
+    watch();
+  }
+  function viewQueue() {
+    var q = queue(), n = q[0], h = "";
+    if (n) {
+      var act = active();
+      h += '<section class="card hero"><div class="phone"><video src="' + esc(fileUrl(n.storage_path)) + '" controls playsinline preload="metadata"></video></div><div class="hero-body"><div class="hero-top"><div class="eyebrow">Next up</div><h1>' + esc(n.title) + '</h1>' +
+        '<div class="when">' + (S.settings.enabled && act.length ? dayLabel(0) + " at " + timeLabel() : S.settings.enabled ? "Waiting for an account to be connected" : "Auto-posting is off") + "</div></div>" +
+        '<p class="cap">' + esc([n.caption, n.hashtags].filter(Boolean).join("\n\n")) + '</p><div class="chips">' + (live().length ? live().map(function (p) { return chip(p, S.settings.platforms[p] === false); }).join("") : '<span class="chip">No accounts connected yet</span>') + "</div>" +
+        '<div class="row">' + (live().length ? '<button class="btn pri" data-act="postnow" data-id="' + n.id + '">' + I.send + "Post now</button>" : '<button class="btn pri" data-go="accounts">Connect accounts</button>') +
+        '<button class="btn" data-act="edit" data-id="' + n.id + '">' + I.edit + "Edit</button></div></div></section>";
+    }
+    var days = q.length, lastTxt = days ? "Enough for " + days + (days === 1 ? " day" : " days") : "Add videos to begin";
+    h += '<div class="stats"><div class="card stat"><b>' + q.length + '</b><span>in the queue</span></div><div class="card stat"><b>' + sent().length + '</b><span>sent out</span></div><div class="card stat"><b>' + live().length + '<small style="font-size:15px;color:var(--mute)"> of 3</small></b><span>accounts linked</span></div></div>';
+    h += '<div class="sec"><h2>Add videos</h2><span>MP4, upright, up to 100 MB each</span></div><label class="drop" id="drop"><input type="file" id="pick" accept="video/mp4" multiple hidden><b>Drop videos here or tap to choose</b><span>They join the end of the queue. You can add as many as you like at once.</span></label>';
+    if (S.uploads.length) h += '<div class="card" style="margin-top:12px">' + S.uploads.map(function (u) { return '<div class="up"><span class="n">' + esc(u.name) + "</span>" + (u.error ? '<span style="color:var(--red2);font-weight:600">' + esc(u.error) + "</span>" : u.done ? '<span style="color:var(--green);font-weight:700">Added</span>' : '<span class="bar"><i></i></span>') + "</div>"; }).join("") + "</div>";
+    h += '<div class="sec"><h2>Queue</h2><span>' + lastTxt + "</span></div>";
+    if (!q.length) return h + '<div class="card empty"><b>Nothing queued</b>Add your first videos above. One goes out each day at ' + timeLabel() + ".</div>";
+    return h + '<div class="card">' + q.map(function (v, i) {
+      return '<div class="item"><div class="num">' + (i + 1) + '</div><button class="th" data-act="edit" data-id="' + v.id + '" aria-label="Preview ' + esc(v.title) + '"><video src="' + esc(fileUrl(v.storage_path)) + '#t=2" preload="none" muted playsinline data-lazy></video></button>' +
+        "<div><h3>" + esc(v.title) + "</h3><p>" + dayLabel(i) + (v.caption ? "" : " · no caption yet") + '</p></div><div class="acts">' +
+        '<button class="icon" title="Send to the top" aria-label="Send to the top" data-act="top" data-id="' + v.id + '"' + (i ? "" : " disabled") + ">" + I.top + '</button><button class="icon" title="Move up" aria-label="Move up" data-act="up" data-id="' + v.id + '"' + (i ? "" : " disabled") + ">" + I.up + "</button>" +
+        '<button class="icon" title="Move down" aria-label="Move down" data-act="down" data-id="' + v.id + '"' + (i < q.length - 1 ? "" : " disabled") + ">" + I.down + '</button><button class="icon" title="Edit" aria-label="Edit" data-act="edit" data-id="' + v.id + '">' + I.edit + "</button>" +
+        '<button class="icon" title="Delete" aria-label="Delete" data-act="del" data-id="' + v.id + '" style="color:var(--red)">' + I.bin + "</button></div></div>";
+    }).join("") + "</div>";
+  }
+  function viewPosted() {
+    var list = sent(); if (!list.length) return '<div class="card empty" style="margin-top:8px"><b>Nothing sent yet</b>Videos appear here once they go out, with a link to each post.</div>';
+    var WORD = { posted: "Posted", failed: "Failed", processing: "Processing", pending: "Sending" };
+    return '<div class="sec" style="margin-top:6px"><h2>Sent out</h2><span>Newest first</span></div><div class="card">' + list.map(function (v) {
+      var ps = S.posts.filter(function (p) { return p.video_id === v.id; }).sort(function (a, b) { return ORDER.indexOf(a.platform) - ORDER.indexOf(b.platform); }), notes = "";
+      var chips = ps.map(function (p) {
+        if (p.error) notes += '<div class="note' + (p.status === "failed" ? " bad" : "") + '"><b>' + NAMES[p.platform] + ":</b> " + esc(p.error) + (p.status === "failed" ? ' <button class="btn sm" style="margin-left:6px" data-act="retry" data-id="' + p.id + '">Retry</button>' : "") + "</div>";
+        var inner = '<i class="pl ' + p.platform + '">' + LOGO[p.platform] + "</i>" + WORD[p.status];
+        return p.url ? '<a class="st ' + p.status + '" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + inner + " ↗</a>" : '<span class="st ' + p.status + '">' + inner + "</span>";
+      }).join("");
+      return '<div class="item"><div class="num"></div><button class="th" data-act="edit" data-id="' + v.id + '" aria-label="Preview"><video src="' + esc(fileUrl(v.storage_path)) + '#t=2" preload="none" muted playsinline data-lazy></video></button><div><h3>' + esc(v.title) + "</h3><p>" +
+        new Date(v.sent_at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) + "</p>" + chips + notes + '</div><div class="acts"><button class="btn sm" data-act="requeue" data-id="' + v.id + '">Queue again</button></div></div>';
+    }).join("") + "</div>";
+  }
+  var GUIDE = {
+    youtube: { site: "Google Cloud Console", url: "https://console.cloud.google.com/apis/credentials", keys: ["YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET"],
+      steps: ["Create a project, then turn on <b>YouTube Data API v3</b>.", "Set up the <b>OAuth consent screen</b> and publish it. In Testing mode Google signs you out every 7 days.", "Create an <b>OAuth client ID</b> of type <b>Web application</b> and add the redirect link below."],
+      note: "Google keeps uploads from a new project private until the project passes its YouTube API check. You can apply for that from the same console." },
+    instagram: { site: "Meta for Developers", url: "https://developers.facebook.com/apps/", keys: ["INSTAGRAM_APP_ID", "INSTAGRAM_APP_SECRET"],
+      steps: ["Your Instagram must be a <b>Business</b> or <b>Creator</b> account (Settings → Account type).", "Create an app and add the <b>Instagram</b> product, then choose <b>API setup with Instagram login</b>.", "Add your Instagram account as a tester, and add the redirect link below under Business login settings."],
+      note: "Posting to your own account works while the app is in development mode. Instagram allows 100 posts a day." },
+    tiktok: { site: "TikTok for Developers", url: "https://developers.tiktok.com/apps/", keys: ["TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET"],
+      steps: ["Create an app and add <b>Login Kit</b> and <b>Content Posting API</b> with <b>Direct Post</b> turned on.", "Add the redirect link below under Login Kit, for Web.", "Submit the app for review. You can connect and test before it is approved."],
+      note: "Until TikTok has audited the app, every post is private (only you can see it). After the audit you can choose public in Settings." }
+  };
+  function viewAccounts() {
+    return '<div class="sec" style="margin-top:6px"><h2>Accounts</h2><span>Connect once. SQ Studio keeps them signed in.</span></div><div class="grid3">' + ORDER.map(function (p) {
+      var a = S.accounts[p], g = GUIDE[p], has = S.apps[p], h = '<section class="card acc"><div class="hd"><i class="pl ' + p + '">' + LOGO[p] + "</i><div><h3>" + NAMES[p] + '</h3><div class="sub">' + (a ? esc(a.account_name || "Connected") : has ? "Ready to connect" : "Needs a one-off setup") + "</div></div>" +
+        '<span class="badge ' + (a ? (a.last_error ? "warn" : "ok") : "todo") + '">' + (a ? (a.last_error ? "Check" : "Connected") : has ? "Ready" : "Setup") + "</span></div>";
+      if (a && a.last_error) h += '<div class="note bad">' + esc(a.last_error) + "</div>";
+      var guide = '<ol class="steps"><li>Open <a href="' + g.url + '" target="_blank" rel="noopener">' + g.site + " ↗</a>.</li>" + g.steps.map(function (s) { return "<li>" + s + "</li>"; }).join("") + '<li>Redirect link:<br><button class="copy" data-copy="' + esc(S.redirect) + '">' + esc(S.redirect) + "</button></li>" +
+        '<li>Add the two keys it gives you as secrets in <a href="' + SECRETS_URL + '" target="_blank" rel="noopener">Supabase ↗</a>, named exactly:<br>' + g.keys.map(function (k) { return '<button class="copy" data-copy="' + k + '">' + k + "</button>"; }).join("") + "</li><li>Come back here and press Connect.</li></ol>";
+      if (a) h += '<p class="sub" style="font-weight:500;color:var(--ink2)">' + g.note + '</p><div class="row" style="margin-top:auto"><button class="btn sm" data-act="connect" data-p="' + p + '">Reconnect</button><button class="btn sm danger" data-act="disconnect" data-p="' + p + '">Disconnect</button></div>';
+      else if (has) h += '<p class="sub" style="font-weight:500;color:var(--ink2)">' + g.note + '</p><button class="btn dark" style="margin-top:auto" data-act="connect" data-p="' + p + '">Connect ' + NAMES[p].split(" ")[0] + "</button><details><summary>Setup steps</summary>" + guide + "</details>";
+      else h += guide + '<p class="sub" style="font-weight:500;color:var(--ink2)">' + g.note + '</p><button class="btn" data-act="recheck">I have added the keys</button>';
+      return h + "</section>";
+    }).join("") + "</div>";
+  }
+  function viewSettings() {
+    var s = S.settings, tp = s.tiktok_privacy || "SELF_ONLY";
+    return '<div class="sec" style="margin-top:6px"><h2>Posting</h2><span>Changes save straight away</span></div><div class="card set">' +
+      '<div class="line"><div class="t"><b>Post automatically every day</b><span>The next video in the queue goes out at the time below.</span></div><input type="checkbox" class="sw" data-set="enabled"' + (s.enabled ? " checked" : "") + ' aria-label="Post automatically every day"></div>' +
+      '<div class="line"><div class="t"><b>Time of day</b><span>UK time. Early evening suits learners and parents.</span></div><input type="time" class="in" data-set="post_time" value="' + esc(String(s.post_time).slice(0, 5)) + '" aria-label="Time of day"></div></div>' +
+      '<div class="sec"><h2>Where to post</h2><span>Only connected accounts are used</span></div><div class="card set">' + ORDER.map(function (p) {
+        return '<div class="line"><i class="pl ' + p + '" style="width:34px;height:34px;border-radius:10px">' + LOGO[p].replace("<svg", '<svg style="width:18px;height:18px"') + '</i><div class="t"><b>' + NAMES[p] + "</b><span>" + (S.accounts[p] ? esc(S.accounts[p].account_name || "Connected") : "Not connected") + '</span></div><input type="checkbox" class="sw" data-plat="' + p + '"' + (s.platforms[p] !== false ? " checked" : "") + ' aria-label="Post to ' + NAMES[p] + '"></div>';
+      }).join("") + "</div>" +
+      '<div class="sec"><h2>TikTok</h2><span></span></div><div class="card set"><div class="line"><div class="t"><b>Who can see TikTok posts</b><span>TikTok forces "Only me" until it has audited the app.</span></div><select class="in" data-set="tiktok_privacy" aria-label="Who can see TikTok posts">' +
+      [["SELF_ONLY", "Only me"], ["PUBLIC_TO_EVERYONE", "Everyone"], ["FOLLOWER_OF_CREATOR", "Followers"], ["MUTUAL_FOLLOW_FRIENDS", "Friends"]].map(function (o) { return '<option value="' + o[0] + '"' + (tp === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></div>" +
+      '<div class="line"><div class="t"><b>Label videos as AI-generated</b><span>The voice in these videos is computer-made. TikTok asks creators to label that.</span></div><input type="checkbox" class="sw" data-set="tiktok_ai_label"' + (s.tiktok_ai_label ? " checked" : "") + ' aria-label="Label videos as AI-generated"></div></div>';
+  }
+
+  /* ---------- pop-ups ---------- */
+  function closeSheet() { var s = $(".scrim"); if (s) s.remove(); document.body.style.overflow = ""; }
+  function sheet(html) { closeSheet(); var d = document.createElement("div"); d.className = "scrim"; d.innerHTML = html; d.addEventListener("mousedown", function (e) { if (e.target === d) closeSheet(); }); document.body.appendChild(d); document.body.style.overflow = "hidden"; var f = d.querySelector("[autofocus]"); if (f) f.focus(); return d; }
+  function ask(title, text, yes, danger) {
+    return new Promise(function (res) {
+      var d = sheet('<div class="confirm" role="dialog" aria-modal="true"><h2 style="font-size:19px">' + esc(title) + "</h2><p>" + esc(text) + '</p><div class="row" style="justify-content:flex-end"><button class="btn" data-no>Cancel</button><button class="btn ' + (danger ? "pri" : "dark") + '" data-yes autofocus>' + esc(yes) + "</button></div></div>");
+      d.addEventListener("click", function (e) { if (e.target.closest("[data-yes]")) { closeSheet(); res(true); } else if (e.target.closest("[data-no]")) { closeSheet(); res(false); } });
+    });
+  }
+  function editSheet(v) {
+    var d = sheet('<form class="sheet" role="dialog" aria-modal="true"><div class="phone"><video src="' + esc(fileUrl(v.storage_path)) + '" controls playsinline preload="metadata"></video></div><div><h2>Edit video</h2>' +
+      '<label class="f" for="e-t">Title <span id="c-t"></span></label><input class="in" id="e-t" maxlength="100" value="' + esc(v.title) + '" required>' +
+      '<label class="f" for="e-c">Caption <span id="c-c"></span></label><textarea class="in" id="e-c" maxlength="1800" placeholder="What the video is about, in a line or two.">' + esc(v.caption) + "</textarea>" +
+      '<label class="f" for="e-h">Hashtags</label><input class="in" id="e-h" maxlength="300" value="' + esc(v.hashtags) + '">' +
+      '<div class="foot"><button type="button" class="btn" data-ai style="margin-right:auto">Write with AI</button><button type="button" class="btn" data-no>Cancel</button><button class="btn pri">Save</button></div></div></form>');
+    var t = $("#e-t", d), c = $("#e-c", d), count = function () { $("#c-t", d).textContent = t.value.length + "/100"; $("#c-c", d).textContent = c.value.length + "/1800"; }; count(); d.addEventListener("input", count);
+    d.addEventListener("click", function (e) {
+      if (e.target.closest("[data-no]")) return closeSheet();
+      var ai = e.target.closest("[data-ai]"); if (!ai) return; busy(ai, true);
+      fn({ action: "caption", title: t.value, caption: c.value }).then(function (r) { c.value = r.caption; if (r.hashtags) $("#e-h", d).value = r.hashtags; count(); busy(ai, false); toast("Caption written. Check it before saving."); }).catch(function (er) { busy(ai, false); toast(er.message, true); });
+    });
+    $("form", d).addEventListener("submit", function (e) {
+      e.preventDefault(); var patch = { title: t.value.trim(), caption: c.value.trim(), hashtags: $("#e-h", d).value.trim() }; if (!patch.title) return;
+      sb.from("sq_videos").update(patch).eq("id", v.id).then(function (r) { if (r.error) return toast(r.error.message, true); Object.assign(v, patch); closeSheet(); render(); toast("Saved"); });
+    });
+  }
+
+  /* ---------- actions ---------- */
+  function setPos(v, pos) { v.position = pos; render(); return sb.from("sq_videos").update({ position: pos }).eq("id", v.id).then(function (r) { if (r.error) { toast(r.error.message, true); reload(); } }); }
+  function move(id, how) {
+    var q = queue(), i = q.findIndex(function (v) { return v.id === id; }), v = q[i]; if (!v) return;
+    if (how === "top" && i > 0) return setPos(v, q[0].position - 1);
+    if (how === "up" && i > 0) return setPos(v, i === 1 ? q[0].position - 1 : (q[i - 2].position + q[i - 1].position) / 2);
+    if (how === "down" && i < q.length - 1) return setPos(v, i === q.length - 2 ? q[i + 1].position + 1 : (q[i + 1].position + q[i + 2].position) / 2);
+  }
+  function pretty(name) { var s = name.replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ").trim(); return (s.charAt(0).toUpperCase() + s.slice(1)).slice(0, 100) || "Untitled video"; }
+  function upload(files) {
+    var list = Array.prototype.filter.call(files, function (f) { return /mp4$/i.test(f.type) || /\.mp4$/i.test(f.name); });
+    if (!list.length) return toast("Please choose MP4 video files.", true);
+    var pos = S.videos.reduce(function (m, v) { return Math.max(m, v.position); }, 0), chain = Promise.resolve();
+    list.forEach(function (f) {
+      var u = { name: f.name }; S.uploads.push(u);
+      chain = chain.then(function () {
+        if (f.size > 104857600) { u.error = "Over 100 MB"; return render(); }
+        var path = Date.now() + "-" + f.name.toLowerCase().replace(/[^a-z0-9.]+/g, "-").replace(/^-+|-+$/g, "");
+        return sb.storage.from(BUCKET).upload(path, f, { contentType: "video/mp4", cacheControl: "31536000" }).then(function (r) {
+          if (r.error) throw r.error; pos += 1;
+          return sb.from("sq_videos").insert({ title: pretty(f.name), hashtags: HASHTAGS, storage_path: path, bytes: f.size, position: pos }).select().single();
+        }).then(function (r) { if (r.error) throw r.error; S.videos.push(r.data); u.done = true; render(); }).catch(function (e) { u.error = e.message || "Upload failed"; render(); });
+      });
+    });
+    render(); chain.then(function () { var ok = S.uploads.filter(function (u) { return u.done; }).length; if (ok) toast(ok + (ok === 1 ? " video added" : " videos added")); setTimeout(function () { S.uploads = S.uploads.filter(function (u) { return u.error; }); render(); }, 2500); });
+  }
+  function busy(btn, on) { if (!btn) return; if (on) { btn.dataset.html = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<i class="spin"></i>' + btn.textContent; } else if (btn.isConnected) { btn.disabled = false; btn.innerHTML = btn.dataset.html; } }
+  function saveSettings(patch) { Object.assign(S.settings, patch); render(); return sb.from("sq_settings").update(patch).eq("id", 1).then(function (r) { if (r.error) { toast(r.error.message, true); reload(); } else toast("Saved"); }); }
+
+  document.addEventListener("click", function (e) {
+    var cp = e.target.closest("[data-copy]"); if (cp) { navigator.clipboard.writeText(cp.dataset.copy).then(function () { cp.classList.add("done"); setTimeout(function () { cp.classList.remove("done"); }, 1500); }); return; }
+    var go = e.target.closest("[data-go]"); if (go) { S.tab = go.dataset.go; render(); window.scrollTo(0, 0); return; }
+    var b = e.target.closest("[data-act]"); if (!b) return; var act = b.dataset.act, id = b.dataset.id, v = S.videos.find(function (x) { return x.id === id; });
+    if (act === "top" || act === "up" || act === "down") return move(id, act);
+    if (act === "edit" && v) return editSheet(v);
+    if (act === "signout") return sb.auth.signOut().then(function () { location.reload(); });
+    if (act === "recheck") { busy(b, true); return reload().then(function () { if (!ORDER.some(function (p) { return S.apps[p]; })) toast("No keys found yet. Check the secret names match exactly.", true); }); }
+    if (act === "del" && v) return ask("Delete this video?", "“" + v.title + "” is removed from the queue and its file is deleted. This cannot be undone.", "Delete", true).then(function (y) {
+      if (!y) return; sb.from("sq_videos").delete().eq("id", id).then(function (r) { if (r.error) return toast(r.error.message, true); sb.storage.from(BUCKET).remove([v.storage_path]); S.videos = S.videos.filter(function (x) { return x.id !== id; }); render(); toast("Deleted"); });
+    });
+    if (act === "postnow" && v) { var to = active(); if (!to.length) return toast("Turn on at least one connected account in Settings.", true);
+      return ask("Post this now?", "“" + v.title + "” goes out straight away to " + to.map(function (p) { return NAMES[p]; }).join(", ") + ". Tomorrow's post still happens as normal.", "Post now").then(function (y) {
+        if (!y) return; var nb = $('[data-act="postnow"]'); busy(nb, true); fn({ action: "post_now", video_id: id, platforms: to }).then(function () { S.tab = "posted"; toast("Sent. Check each post below."); return reload(); }).catch(function (er) { busy(nb, false); toast(er.message, true); });
+      }); }
+    if (act === "retry") { busy(b, true); return fn({ action: "retry", post_id: id }).then(reload).catch(function (er) { busy(b, false); toast(er.message, true); }); }
+    if (act === "requeue" && v) { var end = S.videos.reduce(function (m, x) { return Math.max(m, x.position); }, 0) + 1; return sb.from("sq_videos").update({ status: "queued", position: end, sent_at: null }).eq("id", id).then(function (r) { if (r.error) return toast(r.error.message, true); toast("Added to the end of the queue"); reload(); }); }
+    if (act === "connect") { busy(b, true); return fn({ action: "connect", platform: b.dataset.p }).then(function (d) { location.href = d.url; }).catch(function (er) { busy(b, false); toast(er.message, true); }); }
+    if (act === "disconnect") return ask("Disconnect " + NAMES[b.dataset.p] + "?", "SQ Studio stops posting there until you connect again. Nothing already posted is removed.", "Disconnect", true).then(function (y) { if (y) fn({ action: "disconnect", platform: b.dataset.p }).then(function () { toast("Disconnected"); return reload(); }).catch(function (er) { toast(er.message, true); }); });
+  });
+  document.addEventListener("change", function (e) {
+    var t = e.target; if (t.id === "pick") return upload(t.files);
+    if (t.dataset.plat) { var pl = Object.assign({}, S.settings.platforms); pl[t.dataset.plat] = t.checked; return saveSettings({ platforms: pl }); }
+    if (t.dataset.set === "enabled" && t.checked && !live().length) toast("Auto-posting is on. Connect an account so it has somewhere to post.");
+    if (t.dataset.set) { var p = {}; p[t.dataset.set] = t.type === "checkbox" ? t.checked : t.value; if (t.dataset.set === "post_time" && !t.value) return; saveSettings(p); }
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeSheet(); });
+  ["dragover", "dragleave", "drop"].forEach(function (ev) { document.addEventListener(ev, function (e) { var d = e.target.closest && e.target.closest("#drop"); if (!d) return; e.preventDefault(); d.classList.toggle("over", ev === "dragover"); if (ev === "drop") upload(e.dataTransfer.files); }); });
+  /* small pictures in the lists load only when they scroll into view */
+  var io = "IntersectionObserver" in window ? new IntersectionObserver(function (es) { es.forEach(function (x) { if (x.isIntersecting) { x.target.preload = "metadata"; x.target.removeAttribute("data-lazy"); io.unobserve(x.target); } }); }, { rootMargin: "200px" }) : null;
+  new MutationObserver(function () { if (io) document.querySelectorAll("video[data-lazy]").forEach(function (v) { io.observe(v); }); }).observe(app, { childList: true, subtree: true });
+
+  /* ---------- sign-in and start ---------- */
+  function gate(msg) {
+    app.innerHTML = '<div class="gate"><form><div class="brand"><i style="color:#fff">SQ</i><div>SQ Studio<small>DriveSQ video posting</small></div></div><label class="f" for="g-e" style="margin-top:0">Admin email</label><input class="in" id="g-e" type="email" autocomplete="username" required autofocus>' +
+      '<label class="f" for="g-p">Password</label><input class="in" id="g-p" type="password" autocomplete="current-password" required><div class="err" role="alert">' + esc(msg || "") + '</div><button class="btn pri" style="width:100%">Sign in</button></form></div>';
+    $("form", app).addEventListener("submit", function (e) {
+      e.preventDefault(); var b = $("button", app); busy(b, true);
+      fetch(SB_URL + "/functions/v1/admin-login", { method: "POST", headers: { "Content-Type": "application/json", apikey: S.key, Authorization: "Bearer " + S.key }, body: JSON.stringify({ email: $("#g-e").value.trim(), password: $("#g-p").value }) })
+        .then(function (r) { return r.json(); }).then(function (d) {
+          if (!d.ok) throw new Error(d.error || "Sign-in failed."); if (!d.session) throw new Error(d.sessionError || "Signed in, but no secure session came back.");
+          return sb.auth.setSession({ access_token: d.session.access_token, refresh_token: d.session.refresh_token });
+        }).then(function (r) { if (r.error) throw r.error; start(); }).catch(function (er) { busy(b, false); $(".err", app).textContent = er.message || "Sign-in failed."; });
+    });
+  }
+  function fatal(title, text) { app.innerHTML = '<main><div class="card empty" style="margin-top:40px"><b>' + esc(title) + "</b>" + esc(text) + "</div></main>"; }
+  function start() {
+    app.innerHTML = '<div class="load"><div class="spin"></div></div>';
+    sb.auth.getSession().then(function (r) {
+      var ses = r.data.session; if (!ses || ((ses.user.app_metadata || {}).role !== "admin")) return gate();
+      var q = new URLSearchParams(location.search), code = q.get("code"), state = q.get("state"), oerr = q.get("error_description") || q.get("error");
+      var back = Promise.resolve();
+      if (code || oerr) {
+        history.replaceState(null, "", location.pathname); S.tab = "accounts";
+        if (code && state) back = fn({ action: "exchange", code: code, state: state }).then(function (d) { setTimeout(function () { toast(NAMES[d.platform] + " connected" + (d.account_name ? ": " + d.account_name : "")); }, 300); }).catch(function (e) { setTimeout(function () { toast(e.message, true); }, 300); });
+        else setTimeout(function () { toast("The sign-in was cancelled: " + oerr, true); }, 300);
+      }
+      return back.then(load).then(render);
+    }).catch(function (e) { fatal("SQ Studio could not start", e.message); });
+  }
+  /* The site's public key lives in one shared script, so it is read from there and not repeated here. */
+  fetch("/booking-capture.js").then(function (r) { return r.text(); }).then(function (t) {
+    var m = t.match(/SB_KEY\s*=\s*'([^']+)'/); if (!m || !window.supabase) throw new Error("A file SQ Studio needs did not load. Refresh the page.");
+    S.key = m[1]; sb = window.supabase.createClient(SB_URL, S.key); start();
+  }).catch(function (e) { fatal("SQ Studio could not start", e.message); });
+})();
+</script>
+</body>
+</html>
