@@ -71,6 +71,8 @@ node guide.js guide-roundabouts    # one guide
 A second format: you make a mistake on your test, the examiner picks up the pen, the video rewinds and shows what went wrong and how to do it properly. It has a dashboard view, the examiner's clipboard, numbered call-outs, a three-step strip and word-by-word captions. Output is 1080 x 1920.
 
 ```
+python3 stories.py                                        # writes stories/*.json and story-manifest.json from the scripts in stories.py
+node story.js <slug> --sheet /tmp/check                   # one frame per spoken line, tiled into <slug>.sheet.jpg
 node story.js <slug> --stills L0+0.8,L5+2 /tmp/check     # still frames; L5+2 means 2 seconds into line 5
 node story.js <slug>                                      # full video, about 4 minutes
 ```
@@ -84,3 +86,7 @@ Each story is one file in `stories/`. The voice is made first (`story_tts.py`) a
 - `overlays`: `clip` (clipboard), `rew`, `pill`, `mph`, `ring`, `arrow`, `steps`, `end`.
 
 Worlds are built in `story.html` (`tjunction` so far). An instructor should check the rule in each story before it is posted.
+
+Stories are written in `stories.py`, one `story(...)` call each. A slug must not match one in `manifest.json` or `guide-manifest.json`: the upload would replace that video. Worlds: `tjunction` (stop sign, optional wall) and `straight` (zebra crossing, traffic lights, speed limit sign). `node upload.js <slug>` reads the title, caption and hashtags from `story-manifest.json`.
+
+Tone: short lines with a beat between them, said to the viewer in the present tense. Open on the drive, let the learner think it went well ("Perfect, right?"), the examiner picks up the pen, rewind, name the fault, give a two or three step fix, then loop back to the start.

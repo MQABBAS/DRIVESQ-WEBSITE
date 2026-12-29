@@ -16,9 +16,9 @@ def trim(a, thr=0.012, pad=0.03):
 
 t, clips, timing = 0.3, [], []
 for l in S['lines']:
-    a, _ = k.create(l['text'], voice=voice, speed=l.get('speed', 1.08), lang='en-gb'); a = trim(a)
+    a, _ = k.create(l['text'], voice=voice, speed=l.get('speed', S.get('speed', 1.12)), lang='en-gb'); a = trim(a)
     a = np.interp(np.arange(0, len(a), PITCH), np.arange(len(a)), a).astype(np.float32)
-    t += l.get('gap', 0.22); clips.append((t, a)); timing.append([round(t, 3), round(len(a) / sr, 3)]); t += len(a) / sr
-out = np.zeros(int((t + S.get('tail', 3.4)) * sr), dtype=np.float32)
+    t += l.get('gap', 0.3); clips.append((t, a)); timing.append([round(t, 3), round(len(a) / sr, 3)]); t += len(a) / sr
+out = np.zeros(int((t + S.get('tail', 0.9)) * sr), dtype=np.float32)
 for st, a in clips: i = int(st * sr); out[i:i + len(a)] += a
 sf.write(sys.argv[2], np.clip(out, -1, 1), sr); json.dump(timing, open(sys.argv[3], 'w'))
