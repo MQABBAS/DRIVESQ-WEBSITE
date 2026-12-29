@@ -14,7 +14,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk";
 
-const env = (k: string) => Deno.env.get(k) || "";
+const env = (k: string) => (Deno.env.get(k) || "").trim();   // trimmed: a key pasted with a stray space or line break is rejected by the platforms
 const SUPABASE_URL = env("SUPABASE_URL") || "https://vwvbfqrlumvoabzkjxoa.supabase.co";
 const SERVICE_KEY = env("SUPABASE_SERVICE_ROLE_KEY") || env("SERVICE_ROLE_KEY");
 const REDIRECT = env("SQ_STUDIO_REDIRECT") || "https://www.drivesq.co.uk/sq-studio.html";
