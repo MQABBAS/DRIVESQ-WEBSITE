@@ -182,11 +182,16 @@ async function send(videoId: string, platforms: string[]) {
 async function scheduleOne(s: any) {
   if (!s.enabled) return "off";
   const parts: any = {}; new Intl.DateTimeFormat("en-GB", { timeZone: s.tz || "Europe/London", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).forEach((x) => parts[x.type] = x.value);
-  const today = parts.year + "-" + parts.month + "-" + parts.day, now = parts.hour + ":" + parts.minute;
-  if (s.last_run_date === today || now < String(s.post_time).slice(0, 5)) return "not due";
+  const today = parts.year + "-" + parts.month + "-" + parts.day, now = +parts.hour * 60 + +parts.minute;
+  // Several posts a day: the first at post_time, the rest spread after it (at most 3 hours apart, done by 11pm). One goes out per due time; times missed while switched off are skipped, not sent in a burst.
+  const [h, m] = String(s.post_time).slice(0, 5).split(":").map(Number), n = Math.min(10, Math.max(1, +s.posts_per_day || 1)), gap = n > 1 ? Math.max(20, Math.min(180, Math.floor((1380 - (h * 60 + m)) / (n - 1)))) : 0;
+  const due = Array.from({ length: n }, (_, k) => Math.min(1430, h * 60 + m + k * gap)).filter((t) => t <= now).length, isToday = s.last_run_date === today, done = isToday ? (+s.sent_today || 1) : 0;
+  if (done >= due) return "not due";
   const on = (await connected(s.id)).filter((p: string) => (s.platforms || {})[p] !== false); if (!on.length) return "no accounts";
   const { data: next } = await sb.from("sq_videos").select("id").eq("channel_id", s.id).eq("status", "queued").order("position").limit(1).maybeSingle(); if (!next) return "queue empty";
-  const { data: claimed } = await sb.from("sq_channels").update({ last_run_date: today }).eq("id", s.id).or("last_run_date.is.null,last_run_date.neq." + today).select("id");
+  // The claim only succeeds if nobody else has moved this channel on since we read it, so two runs can never post the same slot. Each channel is claimed on its own row.
+  const claim = sb.from("sq_channels").update({ last_run_date: today, sent_today: due }).eq("id", s.id);
+  const { data: claimed } = await (isToday ? claim.eq("last_run_date", today).eq("sent_today", +s.sent_today || 0) : claim.or("last_run_date.is.null,last_run_date.neq." + today)).select("id");
   if (!claimed || !claimed.length) return "already running";
   await send(next.id, on); return "sent";
 }

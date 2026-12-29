@@ -200,13 +200,21 @@ label.f{display:block;font-weight:700;font-size:13px;margin:14px 0 6px}label.f s
   function queue() { return S.videos.filter(function (v) { return v.status === "queued"; }).sort(function (a, b) { return a.position - b.position; }); }
   function sent() { return S.videos.filter(function (v) { return v.status === "sent"; }).sort(function (a, b) { return String(b.sent_at).localeCompare(String(a.sent_at)); }); }
   function londonToday() { return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date()); }
-  function firstOffset() { return S.settings.last_run_date === londonToday() ? 1 : 0; }
+  /* The day's posting times: the first at the chosen time, the rest spread out after it (at most 3 hours apart, finishing by 11pm). The server uses the same sum. */
+  function perDay() { return Math.min(10, Math.max(1, +S.settings.posts_per_day || 1)); }
+  function slots() { var p = String(S.settings.post_time).slice(0, 5).split(":"), n = perDay(), start = +p[0] * 60 + +p[1], gap = n > 1 ? Math.max(20, Math.min(180, Math.floor((1380 - start) / (n - 1)))) : 0, out = []; for (var k = 0; k < n; k++) out.push(Math.min(1430, start + k * gap)); return out; }
+  function slotOf(i) {
+    var sl = slots(), n = sl.length, t = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date()).split(":"), now = +t[0] * 60 + +t[1];
+    var done = S.settings.last_run_date === londonToday() ? (+S.settings.sent_today || 1) : 0, passed = sl.filter(function (m) { return m <= now; }).length, left = passed > done ? sl.slice(passed - 1) : sl.slice(done);
+    if (i < left.length) return { off: 0, min: left[i] }; var j = i - left.length; return { off: 1 + Math.floor(j / n), min: sl[j % n] };
+  }
+  function clock(m) { var h = Math.floor(m / 60), mm = m % 60; return (h % 12 || 12) + (mm ? ":" + (mm < 10 ? "0" : "") + mm : "") + (h < 12 ? "am" : "pm"); }
   function dayLabel(i) {
-    var off = firstOffset() + i, d = new Date(londonToday() + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + off);
+    var off = slotOf(i).off, d = new Date(londonToday() + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + off);
     if (off === 0) return "Today"; if (off === 1) return "Tomorrow";
     return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
   }
-  function timeLabel() { var p = String(S.settings.post_time).slice(0, 5).split(":"), h = +p[0]; return (h % 12 || 12) + (p[1] === "00" ? "" : ":" + p[1]) + (h < 12 ? "am" : "pm"); }
+  function timeLabel(i) { return clock(slotOf(i || 0).min); }
   function live() { return ORDER.filter(function (p) { return S.accounts[p]; }); }
   function active() { return live().filter(function (p) { return S.settings.platforms[p] !== false; }); }
 
@@ -259,10 +267,10 @@ label.f{display:block;font-weight:700;font-size:13px;margin:14px 0 6px}label.f s
     h += '<div class="sec"><h2>Add videos</h2><span>MP4, upright or landscape, up to 100 MB each</span></div><label class="drop" id="drop"><input type="file" id="pick" accept="video/mp4" multiple hidden><b>Drop videos here or tap to choose</b><span>They join the end of the queue. You can add as many as you like at once.</span></label>';
     if (S.uploads.length) h += '<div class="card" style="margin-top:12px">' + S.uploads.map(function (u) { return '<div class="up"><span class="n">' + esc(u.name) + "</span>" + (u.error ? '<span style="color:var(--red2);font-weight:600">' + esc(u.error) + "</span>" : u.done ? '<span style="color:var(--green);font-weight:700">Added</span>' : '<span class="bar"><i></i></span>') + "</div>"; }).join("") + "</div>";
     h += '<div class="sec"><h2>Queue</h2><span>' + lastTxt + "</span></div>";
-    if (!q.length) return h + '<div class="card empty"><b>Nothing queued</b>Add your first videos above. One goes out each day at ' + timeLabel() + ".</div>";
+    if (!q.length) return h + '<div class="card empty"><b>Nothing queued</b>Add your first videos above. ' + (perDay() > 1 ? perDay() + " go out each day, from " + clock(slots()[0]) : "One goes out each day at " + clock(slots()[0])) + ".</div>";
     return h + '<div class="card">' + q.map(function (v, i) {
       return '<div class="item"><div class="num">' + (i + 1) + '</div><button class="th" data-act="edit" data-id="' + v.id + '" aria-label="Preview ' + esc(v.title) + '"><video src="' + esc(fileUrl(v.storage_path)) + '#t=2" preload="none" muted playsinline data-lazy></video></button>' +
-        "<div><h3>" + esc(v.title) + "</h3><p>" + dayLabel(i) + (v.caption ? "" : " · no caption yet") + '</p></div><div class="acts">' +
+        "<div><h3>" + esc(v.title) + "</h3><p>" + dayLabel(i) + (perDay() > 1 ? " at " + timeLabel(i) : "") + (v.caption ? "" : " · no caption yet") + '</p></div><div class="acts">' +
         '<button class="icon" title="Send to the top" aria-label="Send to the top" data-act="top" data-id="' + v.id + '"' + (i ? "" : " disabled") + ">" + I.top + '</button><button class="icon" title="Move up" aria-label="Move up" data-act="up" data-id="' + v.id + '"' + (i ? "" : " disabled") + ">" + I.up + "</button>" +
         '<button class="icon" title="Move down" aria-label="Move down" data-act="down" data-id="' + v.id + '"' + (i < q.length - 1 ? "" : " disabled") + ">" + I.down + '</button><button class="icon" title="Edit" aria-label="Edit" data-act="edit" data-id="' + v.id + '">' + I.edit + "</button>" +
         '<button class="icon" title="Delete" aria-label="Delete" data-act="del" data-id="' + v.id + '" style="color:var(--red)">' + I.bin + "</button></div></div>";
@@ -315,7 +323,8 @@ label.f{display:block;font-weight:700;font-size:13px;margin:14px 0 6px}label.f s
       '<div class="row" style="margin-top:16px"><button class="btn sm" data-act="newchannel">' + I.plus + 'New channel</button><button class="btn sm danger" data-act="delchannel"' + (S.channels.length > 1 ? "" : ' disabled title="This is your only channel"') + ">Delete this channel</button></div></div>" +
       '<div class="sec"><h2>Posting</h2><span>Applies to ' + esc(s.name) + ' only</span></div><div class="card set">' +
       '<div class="line"><div class="t"><b>Post automatically every day</b><span>The next video in the queue goes out at the time below.</span></div><input type="checkbox" class="sw" data-set="enabled"' + (s.enabled ? " checked" : "") + ' aria-label="Post automatically every day"></div>' +
-      '<div class="line"><div class="t"><b>Time of day</b><span>UK time. Early evening suits learners and parents.</span></div><input type="time" class="in" data-set="post_time" value="' + esc(String(s.post_time).slice(0, 5)) + '" aria-label="Time of day"></div></div>' +
+      '<div class="line"><div class="t"><b>Time of day</b><span>UK time. Early evening suits learners and parents.</span></div><input type="time" class="in" data-set="post_time" value="' + esc(String(s.post_time).slice(0, 5)) + '" aria-label="Time of day"></div>' +
+      '<div class="line"><div class="t"><b>Videos per day</b><span>' + (perDay() > 1 ? "Goes out at " + slots().map(clock).join(", ") + ". " : "") + 'With ' + queue().length + ' in the queue, that is ' + Math.ceil(queue().length / perDay()) + ' days of posts.</span></div><select class="in" data-set="posts_per_day" aria-label="Videos per day">' + [1, 2, 3, 4, 5, 6, 8, 10].map(function (n) { return '<option value="' + n + '"' + (perDay() === n ? " selected" : "") + ">" + n + " a day</option>"; }).join("") + "</select></div></div>" +
       '<div class="sec"><h2>Where to post</h2><span>Only connected accounts are used</span></div><div class="card set">' + ORDER.map(function (p) {
         return '<div class="line"><i class="pl ' + p + '" style="width:34px;height:34px;border-radius:10px">' + LOGO[p].replace("<svg", '<svg style="width:18px;height:18px"') + '</i><div class="t"><b>' + NAMES[p] + "</b><span>" + (S.accounts[p] ? esc(S.accounts[p].account_name || "Connected") : "Not connected") + '</span></div><input type="checkbox" class="sw" data-plat="' + p + '"' + (s.platforms[p] !== false ? " checked" : "") + ' aria-label="Post to ' + NAMES[p] + '"></div>';
       }).join("") + "</div>" +
@@ -335,7 +344,7 @@ label.f{display:block;font-weight:700;font-size:13px;margin:14px 0 6px}label.f s
   }
   function channelSheet() {
     var d = sheet('<div class="confirm wide" role="dialog" aria-modal="true"><h2 style="font-size:19px">Channels</h2><div class="clist">' + S.channels.map(function (c) {
-      return '<button class="crow" data-ch="' + c.id + '" aria-current="' + (c.id === S.ch) + '"><i>' + esc(c.name.slice(0, 2).toUpperCase()) + "</i><div><b>" + esc(c.name) + "</b><small>" + (c.enabled ? "Auto-posting on · " + String(c.post_time).slice(0, 5) : "Auto-posting off") + "</small></div></button>";
+      return '<button class="crow" data-ch="' + c.id + '" aria-current="' + (c.id === S.ch) + '"><i>' + esc(c.name.slice(0, 2).toUpperCase()) + "</i><div><b>" + esc(c.name) + "</b><small>" + (c.enabled ? "Auto-posting on · " + (+c.posts_per_day > 1 ? c.posts_per_day + " a day from " : "") + String(c.post_time).slice(0, 5) : "Auto-posting off") + "</small></div></button>";
     }).join("") + '</div><div class="row" style="justify-content:space-between"><button class="btn" data-new>' + I.plus + 'New channel</button><button class="btn" data-no>Close</button></div></div>');
     d.addEventListener("click", function (e) {
       if (e.target.closest("[data-no]")) return closeSheet(); if (e.target.closest("[data-new]")) return newChannelSheet();
@@ -443,7 +452,7 @@ label.f{display:block;font-weight:700;font-size:13px;margin:14px 0 6px}label.f s
     if (t.dataset.chan) { var cp = {}; cp[t.dataset.chan] = t.value.trim(); if (t.dataset.chan === "name" && !cp.name) { t.value = S.settings.name; return toast("A channel needs a name.", true); } return saveSettings(cp); }
     if (t.dataset.plat) { var pl = Object.assign({}, S.settings.platforms); pl[t.dataset.plat] = t.checked; return saveSettings({ platforms: pl }); }
     if (t.dataset.set === "enabled" && t.checked && !live().length) toast("Auto-posting is on. Connect an account so it has somewhere to post.");
-    if (t.dataset.set) { var p = {}; p[t.dataset.set] = t.type === "checkbox" ? t.checked : t.value; if (t.dataset.set === "post_time" && !t.value) return; saveSettings(p); }
+    if (t.dataset.set) { var p = {}; p[t.dataset.set] = t.type === "checkbox" ? t.checked : t.value; if (t.dataset.set === "post_time" && !t.value) return; if (t.dataset.set === "posts_per_day") p.posts_per_day = +t.value; saveSettings(p); }
   });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeSheet(); });
   ["dragover", "dragleave", "drop"].forEach(function (ev) { document.addEventListener(ev, function (e) { var d = e.target.closest && e.target.closest("#drop"); if (!d) return; e.preventDefault(); d.classList.toggle("over", ev === "dragover"); if (ev === "drop") upload(e.dataTransfer.files); }); });
