@@ -1,27 +1,49 @@
 # DriveSQ video engine
 
-Renders short vertical (720x1280, 30 fps) 3D road-rule videos from a script file. Each video is one JSON file in `scripts/`: the actors and where they drive, the camera shots, the captions, the quiz, the Highway Code rule card and the end card.
+Makes 30-second upright driving-tip videos (720 x 1280, 30 fps) with a British voiceover, for YouTube Shorts, Instagram Reels and TikTok. Each video is drawn in 3D in the browser, captured frame by frame, and joined with the voice track.
 
-## Make a video
+## Files
+
+| File | What it does |
+|---|---|
+| `build-scripts.js` | The list of videos (`V`) and the scene functions. Writes one file per video into `scripts/`, plus `manifest.json` (title, caption and hashtags for posting). |
+| `scene.html` | Draws a script: roads, junctions, roundabouts, motorways, vehicles, labels, quiz, rule card, end card. |
+| `render.js` | Renders one script to `out/<slug>.mp4` with voice and sound effects. |
+| `tts.py` | Speaks the script's `voiceover` lines with a British voice (kokoro-onnx). |
+| `render-all.sh` | Renders every script, three at a time. |
+| `sheet.sh` | Writes still frames of chosen scripts for checking. |
+| `upload.js` | Sends finished videos into the SQ Studio queue. |
+
+## One-off setup
 
 ```
 npm install
-python3 -m http.server 8777 &      # from this folder
-node render.js cyclist-overtake     # writes out/cyclist-overtake.mp4
-node render.js cyclist-overtake out/x.mp4 --stills 3,12,18   # still frames only, for checking
+pip install kokoro-onnx soundfile
+mkdir -p voice   # then download kokoro-v1.0.onnx and voices-v1.0.bin into it from
+                 # https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/
+python3 -m http.server 8777 &   # render.js loads scene.html from this
 ```
 
-A 30 second video takes about 50 seconds to render. `out/` and `node_modules/` are not committed.
+`voice/`, `out/` and `node_modules/` are not committed.
 
-## Script format
+## Making videos
 
-- `actors`: `kind` is `learner`, `car`, `van` or `bike`. `z` is distance along the road over time, `x` is position across it. Negative `x` is the left of the road as the driver sees it, so UK traffic drives at about `x = -1.8`.
-- `shots`: camera position and look-at point, relative to the actor in `follow`.
-- `captions`: `[start, end, text]`. Wrap the word to highlight in `<em>`.
-- `quiz`, `gap`, `rule`, `end`: the on-screen cards.
+```
+node build-scripts.js                                   # rewrite scripts/ and manifest.json
+node render.js <slug> /tmp/check/<slug>.mp4 --stills 3,8,12.5,17.5,22   # still frames only
+node render.js <slug>                                   # full video with voice, about 2 minutes
+bash render-all.sh                                      # everything
+SQ_INGEST_KEY=... node upload.js <slug> ...             # add to the SQ Studio queue
+```
 
-## Rules for scripts
+Always look at the stills before a full render: the learner car must be in shot and clear of the quiz buttons, and every vehicle the captions mention must be visible.
 
-- Every rule quoted must be checked against the current Highway Code before the video is published.
-- There is no voice track. Videos are captioned so they work muted; add a voiceover or sound when posting.
-- Only a straight two-way road exists so far. Junctions, roundabouts and dual carriageways need new scenes.
+## Writing a video
+
+Each entry in `V` is: slug, topic tag, scene function, its arguments, three hook lines, the question, three options, the index of the right answer, four explanation lines, and the rule card (title and source).
+
+Coordinates: `z` is forward (north), `x` is to the right. Traffic heading north drives at `x = -1.8` (the UK drives on the left). A path is a list of `[time, x, z]` points; vehicles move at a steady speed between points and ease into and out of stops.
+
+Timing is fixed: story hook 0 to 6.5 s, question and quiz 6.5 to 13.1 s (answer shown at 11.4 s), the answer acted out 13.1 to 25.1 s, end card from 25.4 s.
+
+Quote a Highway Code rule number only when certain of it. Otherwise use a section label such as "Highway Code · Junctions". An instructor should check each rule before a video is posted.
