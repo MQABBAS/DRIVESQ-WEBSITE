@@ -158,7 +158,7 @@ const CTA = ['Learn it properly<br>with Drive<b>SQ</b>', 'Pass first time<br>wit
 for (const f of fs.readdirSync(OUT)) fs.unlinkSync(path.join(OUT, f));
 V.forEach(([slug, tag, scene, arg, hook, q, options, answer, explain, rule], i) => { const sc = scene(arg), hT = [0.2, 2.3, 4.4, 6.5], eT = [13.1, 16.1, 19.1, 22.1, 25.1];
   const captions = [...hook.map((h, k) => [hT[k], hT[k + 1], h]), [6.5, 9.2, q], ...explain.map((h, k) => [eT[k], eT[k + 1], h])];
-  const voiceover = [[0.2, hook.map(strip).join(' '), 6.1], [6.6, strip(q), 2.4], [11.45, 'ABC'[answer] + '. ' + options[answer] + '.', 1.6], ...explain.map((h, k) => [eT[k] + 0.05, strip(h), 2.9]), [25.6, 'Learn it properly, with Drive S Q. Book your lessons at drive S Q dot co dot U K.', 4.3]];
+  const voiceover = [[0.2, hook.map(strip).join(' '), 6.1], [6.6, strip(q), 2.4], [11.45, options[answer] + '.', 1.6], ...explain.map((h, k) => [eT[k] + 0.05, strip(h), 2.9]), [25.6, ['Learn it properly, with Drive S Q.', 'Pass first time, with Drive S Q.', 'Lessons that make sense. Drive S Q.'][i % 3] + ' Book your lessons today.', 4.3]];
   const S = { slug, title: strip(hook.join(' ')), tag, duration: 30, voice: i % 2 ? 'bf_emma' : 'bm_george', ...sc, cabins: [[5.5, 6.5, 'worried'], [24.2, 25.1, 'happy'], ...(sc.cabins || [])], captions, voiceover,
     quiz: { at: [6.5, 13.1], reveal: 11.4, answer, options }, rule: { at: [19.1, 25.1], title: rule[0], sub: rule[1] }, end: { from: 25.4, title: CTA[i % 3], line: 'Driving lessons across Greater Manchester', url: 'drivesq.co.uk', follow: 'Follow for a new driving tip every day' } };
   fs.writeFileSync(path.join(OUT, slug + '.json'), JSON.stringify(S)); });
