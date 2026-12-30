@@ -134,3 +134,9 @@ Run it after `generate_gm.py` and before `generate_resources.py`.
 - The postcode tool runs in the browser from `dsq-sectors.js`; centre positions come from each centre's postcode sector in `CPC`.
 - Neither page talks about instructor badge types in its own sections. The site-wide footer notice is separate and unchanged.
 - To refresh `AUTO_M`: count `waiting_list` rows with a Greater Manchester postcode by month, and those whose lesson type contains "auto".
+
+## Bolton flagship page (`generate_bolton_landing.py`)
+
+Builds `driving-lessons-bolton.html` in the same frame as the Manchester flagship (booking form in the hero). Run `python3 generate_bolton_landing.py` after `generate_manchester_landing.py`.
+Refresh `ENQ_B` from `waiting_list` (postcodes BL1 to BL7, totals only; districts with fewer than 4 enquiries are grouped) and re-check the PassMeFast price note.
+Rules: no instructor badge talk, no invented reviews, nothing about any one person.
