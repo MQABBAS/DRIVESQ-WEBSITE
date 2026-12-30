@@ -20,6 +20,9 @@ ENQ = {"n": 561, "from": "27 August", "to": "30 December 2026", "manual": 299, "
                 ("SK3", "Stockport: Edgeley, Cheadle Heath", 17), ("M20", "Didsbury, Withington", 16), ("M27", "Swinton, Pendlebury", 15), ("M30", "Eccles", 15),
                 ("SK8", "Cheadle, Gatley", 15), ("M40", "Moston, Newton Heath", 14), ("M18", "Gorton, Abbey Hey", 14), ("SK5", "Reddish", 14)],
        "when": [("Afternoon, 12 to 6pm", 238), ("Evening, 6pm to midnight", 180), ("Morning, 6am to noon", 111), ("Night, midnight to 6am", 32)]}
+# Automatic share of DriveSQ's Greater Manchester enquiries by month (booking system totals; December counted to the 30th).
+AUTO_M = [("September 2026", 50, 15), ("October 2026", 52, 20), ("November 2026", 209, 105), ("December 2026", 248, 107)]
+CPC = {"cheetham-hill": "M8 0", "west-didsbury": "M21 7", "sale": "M33 7", "chadderton": "OL9 9", "bredbury": "SK6 2", "bury": "BL9 6", "rochdale": "OL16 5", "bolton": "BL3 2", "atherton": "M46 0"}
 pc = lambda a, b: f"{round(100 * a / b)}%"
 
 # Other schools' Manchester pages, as shown on CHECKED. Link is nofollow: these are citations, not recommendations.
@@ -45,6 +48,8 @@ I.SRC.update({"hc_tram": ("The Highway Code — tramways, rules 300 to 307", "ht
               "g_air": ("GOV.UK — Government backs local plans for clean air in Greater Manchester", "https://www.gov.uk/government/news/government-backs-local-plans-for-clean-air-in-greater-manchester--2"),
               "mcc_bus": ("Manchester City Council — bus gates", "https://www.manchester.gov.uk/parking/tickets-and-fines/bus-gates"),
               "gm_roads": ("OS Open Roads — roundabouts, dual carriageways and motorway junctions (Contains OS data © Crown copyright and database right 2026)", "https://www.ordnancesurvey.co.uk/products/os-open-roads"),
+              "g_auto": ("GOV.UK — upgrade an automatic car licence to a manual one", "https://www.gov.uk/automatic-driving-licence-to-manual"),
+              "g_test": ("GOV.UK — driving test: what happens during the test", "https://www.gov.uk/driving-test/what-happens-during-test"),
               "dsq_enq": ("DriveSQ booking system — enquiry totals by postcode district, 27 August to 30 December 2026", "https://www.drivesq.co.uk/driving-lessons-manchester.html#demand")})
 
 
@@ -60,6 +65,57 @@ def review_banner():
             'border:1px solid rgba(209,10,17,.35);border-radius:16px;padding:18px 22px;color:inherit"><span style="color:#fbbc04;font-size:1.5rem;letter-spacing:3px" aria-hidden="true">★★★★★</span>'
             '<span style="font-family:Oswald,sans-serif;font-size:1.35rem;font-weight:700">5/5 on Google</span><span style="font-size:1rem">from 220+ reviews</span>'
             '<span style="font-size:.85rem;opacity:.8">Read them on Google →</span></a></div></section>')
+
+
+def auto_share(k, y=Y):
+    c = DG["centres"][k]; a, t = c["auto"].get(y), c["years"].get(y)
+    return (a["n"], round(100 * a["n"] / t["n"]), a["p"]) if a and t and a.get("n") and t.get("n") else None
+
+
+def nat_auto(y):
+    a, t = DG["national"]["auto"][y], DG["national"]["years"][y]
+    return a["n"], round(100 * a["n"] / t["n"], 1), a["p"]
+
+
+def finder_sec(alt=False):
+    """Postcode in, nearest test centre out. Worked out in the browser from OS Code-Point Open sector points; nothing is sent anywhere."""
+    sectors = json.loads(re.search(r"window\.DSQ_SECTORS=(\{.*?\});?", open(os.path.join(HERE, "dsq-sectors.js"), encoding="utf-8").read(), re.S).group(1))
+    data = []
+    for k in GC:
+        sh = auto_share(k); la, lo = sectors[CPC[k]]
+        data.append({"n": SG[k]["short"], "u": GMOD.gcpage(k), "la": la, "lo": lo, "p": SG[k]["p"], "f": SG[k]["first"], "m": SG[k]["manual"], "a": SG[k]["auto"], "s": sh[1] if sh else None})
+    js = ("(function(){var F=document.getElementById('dsqFind');if(!F)return;var C=" + json.dumps(data, separators=(",", ":")) + ",out=document.getElementById('dsqFout');"
+          "function hav(a,b,c,d){var R=3958.8,r=Math.PI/180,x=Math.sin((c-a)*r/2),y=Math.sin((d-b)*r/2);return 2*R*Math.asin(Math.sqrt(x*x+Math.cos(a*r)*Math.cos(c*r)*y*y));}"
+          "function place(v){var S=window.DSQ_SECTORS||{};v=v.toUpperCase().replace(/[^A-Z0-9]/g,'');if(!v)return null;var m=v.match(/^([A-Z]{1,2}\\d{1,2}[A-Z]?)(\\d)[A-Z]{0,2}$/);"
+          "if(m&&S[m[1]+' '+m[2]])return{p:S[m[1]+' '+m[2]],l:m[1]+' '+m[2]};var o=(v.match(/^([A-Z]{1,2}\\d{1,2}[A-Z]?)$/)||[])[1]||(m&&m[1]);if(!o)return null;var la=0,lo=0,n=0;"
+          "for(var k in S){if(k.split(' ')[0]===o){la+=S[k][0];lo+=S[k][1];n++;}}return n?{p:[la/n,lo/n],l:o}:null;}"
+          "function esc(s){return String(s).replace(/[&<>\"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c];});}"
+          "F.addEventListener('submit',function(ev){ev.preventDefault();var r=place(document.getElementById('dsqPc').value);"
+          "if(!r){out.innerHTML='<p><b>We could not place that postcode.</b> Try the first half only, for example M14 or SK3.</p>';return;}"
+          "var L=C.map(function(c){return{c:c,d:hav(r.p[0],r.p[1],c.la,c.lo)};}).sort(function(a,b){return a.d-b.d;});"
+          "if(L[0].d>15){out.innerHTML='<p><b>'+esc(r.l)+' is more than 15 miles from the nine Greater Manchester test centres.</b> Use GOV.UK to find your nearest centre.</p>';return;}"
+          "var n=L[0],h='<h3 style=\"font-family:Oswald,sans-serif;font-size:1.15rem;margin:14px 0 8px\">Nearest test centre to '+esc(r.l)+': <a href=\"'+n.c.u+'\">'+esc(n.c.n)+'</a>, about '+n.d.toFixed(1)+' miles</h3>';"
+          "h+='<div class=\"sol-wrap\"><table class=\"sol-tbl\"><thead><tr><th>Test centre</th><th>Distance</th><th>Pass rate</th><th>First attempt</th><th>Manual</th><th>Automatic</th><th>Tests taken in an automatic</th></tr></thead><tbody>';"
+          "L.slice(0,4).forEach(function(x,i){var c=x.c;h+='<tr><td><a href=\"'+c.u+'\">'+esc(c.n)+'</a>'+(i?'':' <b>(nearest)</b>')+'</td><td>'+x.d.toFixed(1)+' mi</td><td>'+c.p+'%</td><td>'+c.f+'%</td><td>'+c.m+'%</td><td>'+c.a+'%</td><td>'+(c.s==null?'':c.s+'%')+'</td></tr>';});"
+          "h+='</tbody></table></div><p class=\"sol-note mt-2\">A booked test can only be moved to one of the three centres nearest to it, so the three rows under the nearest are roughly your alternatives. DriveSQ covers '+esc(r.l)+': <a href=\"#booking\">book lessons</a>.</p>';out.innerHTML=h;});})();")
+    form = ('<form id="dsqFind" class="reveal" style="max-width:820px;display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end" novalidate><div style="flex:1 1 220px"><label for="dsqPc" style="display:block;font-weight:600;margin-bottom:6px">'
+            'Your postcode, or just the first half</label><input type="text" id="dsqPc" name="dsqPc" autocomplete="postal-code" placeholder="M14 5 or SK3" required style="width:100%;padding:12px 14px;border:1px solid #cfcfcf;border-radius:10px;font-size:1rem"></div>'
+            '<button type="submit" class="dsqx-btn dsqx-btn--red" style="border:0"><i class="bi bi-geo-alt"></i>Find my test centre</button></form><div id="dsqFout" aria-live="polite"></div>'
+            '<script src="/dsq-sectors.js" defer></script><script>' + js + "</script>")
+    return sec("finder", "Free tool", "Which test centre is nearest to your postcode?", f"Type a postcode to see your nearest Greater Manchester test centre and its {Y} pass rates, manual and automatic. It is worked out in your browser: nothing is sent anywhere.",
+               form + note(f"Distances are straight-line from the middle of your postcode sector. Pass rates: {src('data', 'DVSA')}. Postcode points: OS Code-Point Open, © Crown copyright and database right 2026."), alt=alt)
+
+
+def auto_trend_sec(short=False, alt=False):
+    rows = [(m, str(n), str(a), f"<b>{pc(a, n)}</b>") for m, n, a in AUTO_M]
+    t = table(["Month", "Greater Manchester enquiries", "Asked for automatic", "Automatic share"], rows,
+              "DriveSQ's own booking system. Totals only. December is counted to the 30th. Enquiry numbers grew over the period, so the early months are small samples.")
+    n0, s0, _ = nat_auto("2015-16"); n1, s1, _ = nat_auto(Y)
+    p = prose(f"<b>Learners are moving to automatic.</b> In September, {pc(AUTO_M[0][2], AUTO_M[0][1])} of the people who asked DriveSQ for lessons in Greater Manchester wanted an automatic. By November it was {pc(AUTO_M[2][2], AUTO_M[2][1])}, "
+              f"and December was {pc(AUTO_M[3][2], AUTO_M[3][1])}. Across the whole period it is {pc(ENQ['auto'], ENQ['n'])}.",
+              f"DVSA's test figures show the same move nationally: {n1:,} driving tests were taken in an automatic in {Y}, which is {s1:g}% of all car tests. Ten years earlier it was {n0:,}, or {s0:g}%. Source: {src('data', 'DVSA')}."
+              + ("" if not short else ' See the full picture in <a href="automatic-driving-lessons-manchester.html">automatic driving lessons in Manchester</a>.'))
+    return sec("automatic", "DriveSQ data", "Manchester learners are switching to automatic", "From DriveSQ's own enquiries, month by month, and DVSA's test counts.", t + p, alt=alt)
 
 
 def cost_sec():
@@ -191,8 +247,8 @@ def services_sec():
 
 
 def who_sec():
-    c = cards([("bi-patch-check", "ADI or trainee: we tell you", "DriveSQ's instructors are DVSA-approved driving instructors (green badge) and trainee instructors with a DVSA licence (pink badge). We tell you which you are booking. Motorway lessons are always with an approved instructor."),
-               ("bi-gear-wide-connected", "Dual-controlled cars", "Every lesson car has dual controls. Manual and automatic are available, at the same price."),
+    c = cards([("bi-gear-wide-connected", "Dual-controlled cars", "Every lesson car has dual controls. Manual and automatic are available, at the same price."),
+               ("bi-lightning-charge", "Automatic on request", f"{pc(ENQ['auto'], ENQ['n'])} of our Greater Manchester enquiries now ask for automatic. Choose Automatic in the form and we match you to an automatic car."),
                ("bi-gender-female", "Female instructors", "Ask for a female instructor in the form. We tell you straight away whether one covers your postcode."),
                ("bi-translate", "English, Urdu and Punjabi", "Lessons can be taught in English, Urdu or Punjabi. The driving test itself is in English or Welsh.")])
     return sec("who", "Who teaches you", "Your instructor and your car", "", c)
@@ -246,7 +302,7 @@ def build():
     price = sec("prices", "Prices", "Driving lesson prices in Manchester", "One price for manual and automatic. No booking fee and nothing to pay until an instructor is confirmed.",
                 price_cards().replace("(£40 for a single hour)", "").replace(f" (£{PRICE['single']} for a single hour)", ""))
     secs = [kpis([("£35/hr", "manual or automatic, 2 hrs+"), ("£330", "first 10 hours, new learners"), ("5/5", "on Google, 220+ reviews"), (fmt(SG[BEST]["p"]), f"best local pass rate ({SG[BEST]['short']})")]),
-            review_banner(), price, cost_sec(), demand_sec(), centres_sec(), roads_sec(), plan_sec(), services_sec(), areas_sec(), who_sec(), rules_sec(), fails_sec(), compare_sec(), how_sec(),
+            review_banner(), finder_sec(), price, cost_sec(), demand_sec(), auto_trend_sec(short=True, alt=True), centres_sec(), roads_sec(), plan_sec(), services_sec(), areas_sec(), who_sec(), rules_sec(), fails_sec(), compare_sec(), how_sec(),
             passes_sec(4, 0, where="Manchester").replace(" Manchester pass photos go here as our Birmingham learners pass.", ""),
             protect_sec("Manchester"), app_sec(where="Manchester").replace("Most Birmingham driving schools give", "Most driving schools give"),
             sources(["data", "gwaits", "gm_roads", "g_fees", "g_prov", "g_ready", "g_rules", "g_book", "g_move", "g_change", "hc_tram", "g_mway", "mcc_bus", "g_air", "g_fail", "g_practice", "g_eyes", "dsq_enq", "app"]),
@@ -263,13 +319,14 @@ def build():
                       [L.faq_schema(fq), crumb, svc, school_schema()], (eyebrow, h1, sub, ticks, ctas), secs)
 
 
-def shell_page(title, desc, kw, schema, hb, secs):
+def shell_page(title, desc, kw, schema, hb, secs, fname=None):
+    fname = fname or F
     """The homepage was redesigned on 28 December 2026, so the shared shell (head, nav, hero frame, footer) is taken from a page the generators
     already wrote in the dark design (SHELL) instead of from index.html."""
     sh = open(os.path.join(HERE, SHELL), encoding="utf-8").read()
     hs, he, ms, me = sh.index("<header"), sh.index("</header>") + 9, sh.index('<main id="main">'), sh.index("</main>")
     head, nav, mid, tail = sh[:sh.index("</head>")], sh[sh.index("</head>"):hs], sh[he:ms], sh[me:]
-    t, d, u = e(title), e(desc), f"{L.SITE}/{F}"
+    t, d, u = e(title), e(desc), f"{L.SITE}/{fname}"
     head = re.sub(r'<script type="application/ld\+json">.*?</script>\s*', "", head, flags=re.S)
     head = re.sub(r"<title>.*?</title>", f"<title>{t}</title>", head, count=1, flags=re.S)
     for attr, name, val in (("name", "description", d), ("name", "keywords", e(kw)), ("property", "og:title", t), ("property", "og:description", d), ("property", "og:url", u),
@@ -285,7 +342,7 @@ def shell_page(title, desc, kw, schema, hb, secs):
     hero_html = L.hero(eyebrow, h1, sub, ticks, ctas)
     bk = [x for x in secs if "DRIVESQ-INLINE-BOOKING-V1" in x]; rest = [x for x in secs if "DRIVESQ-INLINE-BOOKING-V1" not in x]
     assert len(bk) == 1
-    form = bk[0].replace("5★ from 180 Google reviews", "5/5 on Google from 220+ reviews").replace("e.g. B90 4AA", "e.g. M14 5AB")
+    form = bk[0].replace("5★ from 180 Google reviews", "5/5 on Google from 220+ reviews").replace("ADI &amp; PDI instructors", "Dual-controlled cars").replace("e.g. B90 4AA", "e.g. M14 5AB")
     # the booking form takes the place of the animated car, so it is the first thing on the page: beside the title on a computer, straight under it on a phone
     a, b = hero_html.index("<!-- DSQX:CAR START"), hero_html.index("<!-- DSQX:CAR END -->") + len("<!-- DSQX:CAR END -->")
     hero_html = hero_html[:a] + '<div class="col-lg-6 order-2 order-lg-1 dsq-book-top" data-dsq-top>' + form + "</div>" + hero_html[b:]

@@ -123,3 +123,14 @@ Run it after `generate_gm.py` and before `generate_resources.py`.
   `OTHERS` and `CHECKED` (other schools' published prices and the date they were read), and the GOV.UK fees in `cost_sec()`.
 - Rules: no "number 1" or ranking claims, no quoted reviews (only the 5/5, 220+ Google banner), no test routes, every fact linked in the sources list.
 - `improve.html` and `summer.html` are old copies of the home page: both are `noindex,follow` with a canonical to the home page, and neither is in the sitemap.
+
+## The automatic Manchester page (generate_manchester_auto.py, December 2026)
+
+`python3 generate_manchester_auto.py` rebuilds `automatic-driving-lessons-manchester.html` (title "Automatic Driving Lessons Manchester"). Run it straight after
+`generate_manchester_landing.py`, which it imports.
+
+- Its own material: `AUTO_M` in the landing generator (automatic share of DriveSQ's Greater Manchester enquiries by month, from the booking system; totals only),
+  DVSA automatic test counts and pass rates per centre and for Great Britain, the GOV.UK licence rules, and the postcode test centre tool (`finder_sec()`).
+- The postcode tool runs in the browser from `dsq-sectors.js`; centre positions come from each centre's postcode sector in `CPC`.
+- Neither page talks about instructor badge types in its own sections. The site-wide footer notice is separate and unchanged.
+- To refresh `AUTO_M`: count `waiting_list` rows with a Greater Manchester postcode by month, and those whose lesson type contains "auto".
