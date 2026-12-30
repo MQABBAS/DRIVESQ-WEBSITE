@@ -82,7 +82,7 @@ begin
       slabel := public.wa_src_label(left(sref, 1));
       if slabel is not null then
         select r.page into spage from public.wa_src_refs r where r.ref = sref;
-        new.notes := new.notes || E'\nSource: ' || slabel || ' (website WhatsApp button)' || case when spage is not null then E'\nLanding: ' || spage else '' end;
+        new.notes := new.notes || E'\nSource: ' || slabel || ' (website WhatsApp button)' || E'\nWhatsApp ref: ' || sref || case when spage is not null then E'\nLanding: ' || spage else '' end;
       end if;
     end if;
   exception when others then

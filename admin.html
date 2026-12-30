@@ -12536,6 +12536,8 @@ async function openRefFull(refId){
   const details=[field('Name',[['referral',r.student_name],['booking',w&&w.student_name],['roster',prof&&prof.name]]),field('Phone',[['referral',r.student_phone],['booking',w&&w.student_phone],['roster',prof&&prof.phone]]),
     field('Postcode',[['booking',(w&&w.postcode)||bk.postcode],['referral',rn.postcode],['roster',pn.postcode]]),field('Lessons / gearbox',[['booking',bk.gear||gearW],['referral',rn.gear],['roster',(prof&&prof.lesson_type)||pn.gear]]),
     field('Availability',[['booking',bk.avail],['referral',rn.avail],['roster',(prof&&prof.availability)||pn.avail]]),field('Address / pick-up',[['booking',bk.addr],['referral',rn.addr],['roster',(prof&&prof.address)||pn.addr]]),field('Email',[['booking',bk.email]]),
+    (()=>{try{if(!w)return '';const ln=k=>{const m=String(w.notes||'').match(new RegExp('(?:^|\\n)\\s*'+k+':\\s*([^\\n]+)','i'));return m?m[1].trim():'';};
+      return field('Came from',[['booking',window.DSQNumbers.sourceEmoji(w)+' '+window.DSQNumbers.sourceOf(w)]])+(ln('Landing')||ln('Page')?field('Website page',[['booking',ln('Landing')||ln('Page')]]):'')+(ln('WhatsApp ref')||ln('Ref')?field('Reference code',[['booking',ln('WhatsApp ref')||ln('Ref')]]):'');}catch(e){return '';}})(),
     bk.female?field('Instructor wish',[['booking',bk.female]]):'',...bk.extra.map(e=>field(e[0],[['booking',e[1]]]))].join('');
   const fmt=d=>d?new Date(d).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
   const timeline=[];String(r.admin_notes||'').split('\n').filter(l=>l.trim()).forEach(l=>{const p=_noteSplit(l);if(/^\s*🔧/.test(p.t))return;timeline.push({sort:Date.parse(p.d)||t0,kind:'note',text:p.t,d:p.d,process:_NOTE_PROCESS.test(p.t)});});
@@ -19868,6 +19870,19 @@ document.addEventListener('click',e=>{
   }
 
   /* ---------- render ---------- */
+  /* Which website page each enquiry first landed on, with the students behind each page (open a row to see them). */
+  function pagesCard(rows) {
+    const pageOf = r => line(r.notes, "Landing") || line(r.notes, "Page"), m = {};
+    rows.forEach(r => { const k = pageOf(r); if (!k) return; (m[k] = m[k] || { k, list: [], b: 0 }); m[k].list.push(r); if (r._state === "Booked") m[k].b++; });
+    const all = Object.values(m).sort((x, y) => y.list.length - x.list.length || y.b - x.b), withPage = all.reduce((a, x) => a + x.list.length, 0);
+    const day = d => { try { return new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short" }); } catch (e) { return ""; } };
+    const emo = r => { try { return N().sourceEmoji(r); } catch (e) { return ""; } };
+    const body = all.slice(0, 40).map(x => `<details style="border-top:1px solid var(--bdr)"><summary style="cursor:pointer;padding:7px 4px;display:flex;gap:10px;align-items:center;font-size:.8rem"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${h(x.k)}</span><b>${x.list.length}</b><span class="muted" style="min-width:74px;text-align:right">${x.b} booked</span></summary>
+      <div style="padding:2px 4px 10px 14px;font-size:.76rem">${x.list.map(r => `<div style="padding:3px 0;display:flex;gap:8px;flex-wrap:wrap"><span>${emo(r)}</span><b>${h(r.student_name || "No name")}</b><span class="muted">${h(day(r.created_at))}</span><span class="muted">${h(sourceOf(r))}</span>${line(r.notes, "WhatsApp ref") ? `<span class="muted">Ref ${h(line(r.notes, "WhatsApp ref"))}</span>` : ""}<span style="color:${r._state === "Booked" ? "#16a34a" : "var(--txt4)"}">${h(r._state || "")}</span></div>`).join("")}</div></details>`).join("");
+    return `<div class="dsq-card p-3" id="dsqePages"><div class="section-label"><i class="bi bi-file-earmark-text me-2" style="color:var(--gold)"></i>Website pages that bring enquiries <span class="muted" style="font-weight:400">· ${withPage} of ${rows.length} enquiries in these dates have a page · tap a page to see its students</span></div>
+      ${body || '<div class="muted" style="font-size:.8rem;padding:8px 0">No enquiry in these dates has a page recorded yet.</div>'}
+      <div class="muted" style="font-size:.72rem;margin-top:8px">The page is the first one they landed on. Phone calls, and WhatsApp chats with no code, have no page.</div></div>`;
+  }
   function group(rows, keyFn) {
     const m = {}; rows.forEach(r => { const k = keyFn(r); (m[k] = m[k] || { k, n: 0, b: 0 }); m[k].n++; if (r._state === "Booked") m[k].b++; });
     return Object.values(m).sort((x, y) => y.n - x.n || y.b - x.b);
@@ -20131,7 +20146,7 @@ document.addEventListener('click',e=>{
           ${table("Where enquiries come from", "bi-signpost-split", group(rows, sourceOf), "Source")}
           ${table("How they got in touch", "bi-chat-dots", group(rows, channelOf), "Channel")}
         </div>
-        <div style="margin-top:12px">${table("Website pages that bring enquiries", "bi-file-earmark-text", group(rows.filter(r => line(r.notes, "Landing") || line(r.notes, "Page")), r => line(r.notes, "Landing") || line(r.notes, "Page")).slice(0, 15), "Page")}</div>
+        <div style="margin-top:12px">${pagesCard(rows)}</div>
       </div>
 
       <div class="dsqe-pane" data-pane="gads"${pane("gads")}>
