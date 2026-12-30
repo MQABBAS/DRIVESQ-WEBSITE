@@ -111,3 +111,15 @@ One page per lesson type per Greater Manchester place, so "automatic driving les
 - What makes each page differ: the place's postcode district and sectors, nearest test centres and distances, DVSA automatic and manual pass rates, waits by month and women's and men's pass rates for those centres, and OS road counts within a mile.
 - Each place's main page gets a "Lesson types in {place}" block (markers `DSQ-GM-SVC`); the GM hub gets links to the seven hubs (`DSQ-GM-SVCHUB`).
 - Known limit: pages for neighbouring places are about 85% the same text. If Search Console shows them as "Crawled, not indexed", add more per-place content before adding more pages.
+
+## The main Manchester page (generate_manchester_landing.py, December 2026)
+
+`python3 generate_manchester_landing.py` rebuilds `driving-lessons-manchester.html`, the one page aimed at the search "driving lessons manchester".
+Run it after `generate_gm.py` and before `generate_resources.py`.
+
+- The booking form sits in the page header (beside the title on a computer, under it on a phone). The page frame (head, menu, footer) is copied from
+  `greater-manchester-driving-test-centres-compared.html`, because the home page was redesigned and no longer has the dark header the generators expect.
+- Refresh by hand when they change: `ENQ` (DriveSQ's own enquiry totals by postcode district; totals only, never anything about a person),
+  `OTHERS` and `CHECKED` (other schools' published prices and the date they were read), and the GOV.UK fees in `cost_sec()`.
+- Rules: no "number 1" or ranking claims, no quoted reviews (only the 5/5, 220+ Google banner), no test routes, every fact linked in the sources list.
+- `improve.html` and `summer.html` are old copies of the home page: both are `noindex,follow` with a canonical to the home page, and neither is in the sitemap.
