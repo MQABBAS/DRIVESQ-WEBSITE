@@ -4663,6 +4663,17 @@ async function renewStudent(profileId, studentName, instrId) {
 const DAYS=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 const MS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const typeColors={'Manual':'#3b82f6','Automatic':'#22c55e','Mock Test':'#ef4444','Intensive':'#f97316','Pass Plus':'#a855f7','Refresher':'#eab308'};
+/* UK mobiles are SHOWN as 07... everywhere in admin (people found 44... confusing). Display only: the saved number,
+   WhatsApp links and phone links are never changed. */
+function ukPhone(p){const t=String(p==null?'':p).trim();const d=t.replace(/[\s\-().]/g,'');const m=d.match(/^(?:\+44|0044|44)0?(7\d{9})$/);return m?'0'+m[1]:t;}
+window.ukPhone=ukPhone;
+(function(){
+  const RE=/(^|[^\d\/=+.\w])(?:\+44|0044|44)[ ]?0?(7\d{3})[ ]?(\d{3})[ ]?(\d{3})(?!\d)/g, SKIP={SCRIPT:1,STYLE:1,TEXTAREA:1,INPUT:1,SELECT:1,OPTION:1,CODE:1,PRE:1};
+  const fixNode=n=>{const v=n.nodeValue;if(!v||v.length<12||v.indexOf('44')<0)return;const p=n.parentNode;if(!p||SKIP[p.nodeName]||p.isContentEditable)return;const w=v.replace(RE,(m,pre,a,b,c)=>pre+'0'+a+' '+b+c);if(w!==v)n.nodeValue=w;};
+  const walk=root=>{if(!root)return;if(root.nodeType===3){fixNode(root);return;}if(root.nodeType!==1||SKIP[root.nodeName])return;const tw=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;const list=[];while((n=tw.nextNode()))list.push(n);list.forEach(fixNode);};
+  const start=()=>{try{walk(document.body);new MutationObserver(ms=>{for(const m of ms){if(m.type==='characterData')fixNode(m.target);else m.addedNodes.forEach(walk);}}).observe(document.body,{childList:true,subtree:true,characterData:true});}catch(e){}};
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
 function normalizePhone(raw){
   let p = (raw||'').replace(/[\s\-\(\)\.]/g,'');
   if(p.startsWith('+44')) p = '0' + p.slice(3);
@@ -7319,7 +7330,7 @@ function waStudentCredentials(){
 function instrNewStudentMsg(d,opts){
   opts=opts||{};const B=opts.portal?'**':'*';const b=t=>B+t+B;
   const first=(d.instrName||'').split(' ')[0]||'there';
-  const fmtP=p=>{const x=String(p||'').replace(/\D/g,'');return x.length===11&&x[0]==='0'?x.slice(0,5)+' '+x.slice(5):String(p||'').trim();};
+  const fmtP=p=>{p=ukPhone(p);const x=String(p||'').replace(/\D/g,'');return x.length===11&&x[0]==='0'?x.slice(0,5)+' '+x.slice(5):String(p||'').trim();};
   const notes=String(d.notes||'');
   const get=k=>{const m=notes.match(new RegExp('(?:^|\\n)\\s*'+k+':\\s*([^\\n]+)','i'));return m?m[1].trim():'';};
   const cleanNotes=_instrNotes(notes);
