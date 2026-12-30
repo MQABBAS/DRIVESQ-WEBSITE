@@ -91,7 +91,7 @@
   /** Which free route: used to break the free group down. */
   function freeKindOf(r) {
     const s = sourceOf(r);
-    if (/^pullaway seo/i.test(s)) return "PullAway SEO pages";
+    if (/^pullaway seo|pullaway\.co\.uk/i.test(s)) return "PullAway SEO pages";
     if (/^google search/i.test(s)) return "Google search";
     if (/^google maps/i.test(s)) return "Google Maps";
     if (/^other search/i.test(s)) return "Other search engines";
@@ -100,7 +100,7 @@
     return "SQ Driving School website (other)";
   }
   /** One emoji per source, the same ones the website puts in the WhatsApp message. Used everywhere a source is shown. */
-  const SOURCE_KEYS = [["ads", "🔵", "Google Ads"], ["search", "🟢", "Google and other search (free)"], ["ai", "🟣", "AI assistant"], ["insta", "🟡", "Instagram and Facebook"], ["sister", "🟠", "PullAway or SQ Driving School"],
+  const SOURCE_KEYS = [["ads", "🔵", "Google Ads"], ["search", "🟢", "Google and other search (free)"], ["ai", "🟣", "AI assistant"], ["insta", "🟡", "Instagram and Facebook"], ["sister", "🟠", "PullAway or SQ Driving School (counts as SEO)"],
     ["direct", "⚪", "Direct, friend or other"], ["unknown", "⚫", "Unknown"]];
   function sourceKeyOf(r) {
     const s = sourceOf(r), n = String((r && r.notes) || "");
@@ -108,7 +108,7 @@
     if (/instagram|facebook|meta ads|^social/i.test(s)) return "insta";
     if (/^ai assistant/i.test(s)) return "ai";
     if (/^(google search|other search|google maps)/i.test(s)) return "search";
-    if (/^pullaway|sq driving school/i.test(s) || /\[SQ DRIVING SCHOOL\]/i.test(n)) return "sister";
+    if (/^pullaway|sq driving school|pullaway\.co\.uk|sqdrivingschool\.com/i.test(s) || /\[SQ DRIVING SCHOOL\]/i.test(n)) return "sister";
     if (/^(whatsapp|not recorded|website \(before tracking\))/i.test(s)) return "unknown";
     return "direct";
   }
@@ -118,7 +118,8 @@
     if (/(instagram|facebook|meta) ads/i.test(s)) return "ig";
     if (/^google ads/i.test(s)) return "g";
     /* free (no ad cost): search, Maps, AI assistants, people who came direct, and anyone from the SQ Driving School website */
-    if (/^(google search|other search|google maps|ai assistant|direct|pullaway seo)/i.test(s) || /\[SQ DRIVING SCHOOL\]/i.test((r && r.notes) || "")) return "seo";
+    /* owner's rule: anything that came from SQ Driving School or PullAway counts as SEO (free), whatever button they used */
+    if (/^(google search|other search|google maps|ai assistant|direct|pullaway seo|sq driving school)/i.test(s) || /pullaway\.co\.uk|sqdrivingschool\.com/i.test(s) || /\[SQ DRIVING SCHOOL\]/i.test((r && r.notes) || "")) return "seo";
     if (/^whatsapp/i.test(s)) return "wa";
     return "other";
   }
