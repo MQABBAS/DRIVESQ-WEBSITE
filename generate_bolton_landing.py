@@ -10,8 +10,7 @@ CHECKED = "30 December 2026"
 ENQ_B = {"n": 28, "auto": 14, "from": "12 September", "to": "27 December 2026", "nov_dec": 25, "districts": [("BL1", "Town centre, Halliwell, Heaton, Smithills", 4), ("BL2", "Breightmet, Tonge, Harwood, Bradshaw", 6),
          ("BL3", "Great Lever, Deane, Little Lever, Daubhill", 7), ("BL4", "Farnworth, Kearsley", 7), ("BL5, BL6, BL7", "Westhoughton, Horwich, Lostock, Bromley Cross, Egerton", 4)]}
 B, NEAR = SG["bolton"], ["bolton", "atherton", "bury"]
-I.SRC.update({"dsq_enq_b": ("DriveSQ booking system: enquiry totals from BL1 to BL7 postcodes, 12 September to 27 December 2026", L.SITE + "/" + F + "#demand"),
-              "pmf_b": ("PassMeFast: driving lessons in Bolton (average hourly rate)", "https://passmefast.co.uk/areas/greater-manchester/bolton/driving-lessons-bolton")})
+I.SRC.update({"dsq_enq_b": ("DriveSQ booking system: enquiry totals from BL1 to BL7 postcodes, 12 September to 27 December 2026", L.SITE + "/" + F + "#demand")})
 lk = lambda f, t: f'<a href="{f}">{t}</a>' if os.path.exists(os.path.join(ML.HERE, f)) else t
 
 
@@ -82,12 +81,11 @@ def build():
     assert len(title) <= 60 and 70 <= len(desc) <= 160, (len(title), len(desc))
     fq = faqs_b()
     price = sec("prices", "Prices", "Driving lesson prices in Bolton", "One price for manual and automatic. No booking fee and nothing to pay until an instructor is confirmed.",
-                price_cards().replace("(£40 for a single hour)", "").replace(f" (£{PRICE['single']} for a single hour)", "") +
-                ML.note(f"For comparison, {src('pmf_b', 'PassMeFast')} puts the average Bolton instructor at about £35 an hour. Checked {CHECKED}."))
+                price_cards().replace("(£40 for a single hour)", "").replace(f" (£{PRICE['single']} for a single hour)", ""))
     secs = [kpis([("£35/hr", "manual or automatic, 2 hrs+"), ("£330", "first 10 hours, new learners"), (fmt(B["p"]), f"Bolton test centre pass rate {Y}"), (f"{B['med']:g} wks", f"median test wait, {B['wmo']}")]),
             ML.review_banner(), price, centre_sec(), demand_b_sec(), near_sec(), age_sec(), areas_b_sec(), ML.rules_sec(), ML.how_sec(),
             protect_sec("Bolton"), app_sec(where="Bolton").replace("Most Birmingham driving schools give", "Most driving schools give"),
-            sources(["data", "gwaits", "g_fees", "g_rules", "g_book", "g_move", "g_change", "dsq_enq_b", "pmf_b", "app"]),
+            sources(["data", "gwaits", "g_fees", "g_rules", "g_book", "g_move", "g_change", "dsq_enq_b", "app"]),
             faq_html(fq).replace("Driving lessons in Birmingham: FAQs", "Driving lessons in Bolton: FAQs").replace("bhamFaq", "boltonFaq"),
             '<div class="sol-form" id="book">' + G.form("Book driving lessons in Bolton", "Send your postcode: we confirm an instructor who covers your area before you pay anything. A real person replies, usually within the hour.", G.LESSON_OPTS) + "</div>"]
     u = f"{L.SITE}/{F}"

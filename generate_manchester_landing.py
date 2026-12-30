@@ -216,11 +216,12 @@ def rules_sec():
 
 
 def compare_sec():
-    rows = "".join(f'<tr><td><a href="{u}" target="_blank" rel="nofollow noopener">{e(n)}</a></td><td>{e(p)}</td></tr>' for n, p, u in OTHERS)
-    return sec("compare", "Compared", "Driving lesson prices in Manchester compared", "What each school shows on its own Manchester page.",
+    # no other school is named on the page: the names in OTHERS are only our record of where each price was read
+    rows = "".join(f'<tr><td>{"A national driving school" if i < 5 else "Another national school"} ({i + 1})</td><td>{e(p)}</td></tr>' for i, (n, p, u) in enumerate(OTHERS))
+    return sec("compare", "Compared", "Driving lesson prices in Manchester compared", "What six national driving schools show on their own Manchester pages.",
                f'<div class="sol-wrap reveal"><table class="sol-tbl"><thead><tr><th>School</th><th>Price shown on its Manchester page</th></tr></thead><tbody>'
                f'<tr><td><b>DriveSQ</b></td><td>£{PRICE["hr"]} an hour (2 hours or more), manual or automatic; 10 hours £{PRICE["block"]}; first 10 hours £{PRICE["new"]}</td></tr>{rows}</tbody></table></div>' +
-               note(f"Read from each school's own page on {CHECKED}. Prices change and some depend on postcode, so check the school's page before you compare."), alt=True)
+               note(f"Read from each school's own Manchester page on {CHECKED}. We do not name them. Prices change and some depend on postcode, so check any school's own page before you compare."), alt=True)
 
 
 def areas_sec():
