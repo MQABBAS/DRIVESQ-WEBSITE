@@ -18,7 +18,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 /* bump this whenever the function changes: the admin screen compares it and warns when the copy deployed in Supabase is out of date */
-const FN_VERSION = "2026-12-06-welcome-at-assign";
+const FN_VERSION = "2026-12-31-algorithms";
 const env = (k: string) => Deno.env.get(k) || "";
 const SUPABASE_URL = env("SUPABASE_URL") || "https://vwvbfqrlumvoabzkjxoa.supabase.co";
 const SERVICE_KEY = env("SUPABASE_SERVICE_ROLE_KEY") || env("SERVICE_ROLE_KEY");
@@ -195,6 +195,10 @@ async function sendButtons(to: string, text: string, buttons: { id: string; titl
 /* ---------- settings ---------- */
 const DEFAULT_CFG = {
   enabled: false,                  // master switch
+  algo: "classic",                 // how the next instructor is chosen: "classic" (the original order, unchanged), "balanced", "nearest", "converters", "fair". Anything else = classic
+  weights: { dist: 40, rate: 30, hier: 20, idle: 10 },   // balanced: points for distance, booked rate, your hierarchy and idle days
+  shares: { on: false, franchiseGiven: 4, franchiseBooked: 2, catchupMax: 2, referralFloor: 1 },   // weekly shares (only when on AND algo is not classic): each franchise instructor is GIVEN franchiseGiven students a week; fewer than franchiseBooked booked last week = that many extra this week (never more than catchupMax); each referral instructor is given at least referralFloor a week
+  rateFrom: "2026-11-01",          // booked rates are counted from this day (and never further back than 90 days)
   mode: "assign",                  // "assign" = assign + message; "suggest" = only tell the admin who it would pick (no messages, no assignment)
   since: "",                       // only bookings created after this moment are touched (set when you switch it on)
   sources: ["[WEB]"],              // which bookings: [WEB] = website booking forms
@@ -435,8 +439,11 @@ async function candidateData(sb: any) {
   const traits = (tr && tr.value) || {}, packages = (pk && pk.value && pk.value.by) || {}, mon = mondayLondon().getTime();
   const tiers = { ...PKG_TIERS, ...((pk && pk.value && pk.value.tiers) || {}) }, frStart = (pk && pk.value && pk.value.frStart) || {};
   const stats: any = {}, midnight = londonMidnightToday();
+  let rateFrom = 0; try { const { data: cf } = await sb.from("growth_settings").select("value").eq("key", "auto_assign_cfg").maybeSingle(); const d = Date.parse(((cf && cf.value && cf.value.rateFrom) || DEFAULT_CFG.rateFrom) + "T00:00:00Z"); if (!isNaN(d)) rateFrom = d; } catch (_e) { /* keep 0 = the whole 90 days */ }
+  let hier: any = { order: [], off: {} }; try { const { data: hv } = await sb.from("growth_settings").select("value").eq("key", "aa_hierarchy").maybeSingle(); if (hv && hv.value) hier = { order: hv.value.order || [], off: hv.value.off || {} }; } catch (_e) { /* no saved order */ }
   (refs || []).forEach((r: any) => {
     if (r.is_cancelled || r.is_credit) return; const s = stats[r.instructor_id] = stats[r.instructor_id] || { week: 0, today: 0, bookedWeek: 0, total: 0, booked: 0, unmarked: 0 };
+    { const ca0 = new Date(r.created_at).getTime(); if (ca0 >= mon - 7 * 864e5 && ca0 < mon) { s.lwGiven = (s.lwGiven || 0) + 1; if (isBooked(r)) s.lwBooked = (s.lwBooked || 0) + 1; } if (ca0 >= rateFrom) { s.rGiven = (s.rGiven || 0) + 1; if (isBooked(r)) s.rBooked = (s.rBooked || 0) + 1; } }
     { const ca = new Date(r.created_at).getTime(); if (!s.last || ca > s.last) s.last = ca; }
     if (new Date(r.created_at).getTime() >= mon) s.week++;
     if (new Date(r.created_at).getTime() >= midnight) s.today++;
@@ -453,7 +460,7 @@ async function candidateData(sb: any) {
   // an offer waiting for a reply already counts as a student for that instructor (it becomes a real referral when they accept), so nobody is flooded with offers
   const { data: pend } = await sb.from("auto_assign_jobs").select("instructor_id,state").eq("state", "pending_accept");
   (pend || []).forEach((j: any) => { if (!j.instructor_id) return; const s = stats[j.instructor_id] = stats[j.instructor_id] || { week: 0, today: 0, bookedWeek: 0, total: 0, booked: 0, unmarked: 0 }; s.today++; s.week++; s.pending = (s.pending || 0) + 1; });
-  return { instrs: instrs || [], stats, traits, packages, tiers, frStart, refs: refs || [] };
+  return { instrs: instrs || [], stats, traits, packages, tiers, frStart, refs: refs || [], hier };
 }
 
 
@@ -611,6 +618,29 @@ async function rank(sb: any, cfg: any, b: any, cd: any, exclude: string[], reser
   //  7. real distance, then name, then id (so a tie is never left to database order)
   const fpOn = !b.female && cfg.femaleStudentFirst !== false && guessStudentGender(b.name, b.notes).g === "female", fpMi = cfg.femaleStudentMiles > 0 ? cfg.femaleStudentMiles : 5, fp = (x: any) => (fpOn && x.female && x.dist <= fpMi ? 0 : 1);   // a female student: a woman instructor within 5 miles goes first
   out.sort((a, c) => (a.tier - c.tier) || (fp(a) - fp(c)) || (b.female ? (a.female ? 0 : 1) - (c.female ? 0 : 1) : 0) || ((a.owed ? 0 : 1) - (c.owed ? 0 : 1)) || (a.owed && c.owed && cfg.rotateOwed !== false ? a.week - c.week : 0) || ((a.pkgPrio ? 0 : 1) - (c.pkgPrio ? 0 : 1)) || (a.eff - c.eff) || (a.dist - c.dist) || String(a.name || "").localeCompare(String(c.name || "")) || String(a.id).localeCompare(String(c.id)));   // asked for a woman but men allowed by your rule: women first
+  const ALGOS = ["balanced", "nearest", "converters", "fair"], algo = ALGOS.includes(String(cfg.algo || "")) ? String(cfg.algo) : "classic";
+  if (algo !== "classic") {
+    /* ---- the newer ways of choosing. Classic above is untouched; this only RE-ORDERS the same list, so every hard rule (gearbox, female, excluded, paused, hard cap, distance limit) still applies ---- */
+    const SH = { ...DEFAULT_CFG.shares, ...(cfg.shares || {}) }, WT = { ...DEFAULT_CFG.weights, ...(cfg.weights || {}) }, sharesOn = !!SH.on;
+    const hpos: any = {}; ((cd.hier && cd.hier.order) || []).forEach((id: any, k: number) => { hpos[String(id)] = k; });
+    let tg = 0, tb = 0; out.forEach((x) => { const st = cd.stats[x.id] || {}; tg += st.rGiven || 0; tb += st.rBooked || 0; }); const avgRate = tg ? tb / tg : 0.4;
+    const byModel: any = {}; out.slice().sort((a, c) => (hpos[String(a.id)] ?? 9999) - (hpos[String(c.id)] ?? 9999) || String(a.name || "").localeCompare(String(c.name || ""))).forEach((x) => { const m = x.model === "franchise" ? "franchise" : "other"; (byModel[m] = byModel[m] || []).push(x.id); });
+    for (const x of out) {
+      const st = cd.stats[x.id] || {}, fr = x.model === "franchise", grp = byModel[fr ? "franchise" : "other"] || [], pos = grp.indexOf(x.id);
+      x.rGiven = st.rGiven || 0; x.rBooked = st.rBooked || 0; x.rate = x.rGiven >= 5 ? x.rBooked / x.rGiven : avgRate; x.rateKnown = x.rGiven >= 5;
+      x.hier = ((x.prio + 2) / 4) * 0.7 + (grp.length > 1 ? 1 - pos / (grp.length - 1) : 1) * 0.3;   // your priority mark counts for more than the position in the list
+      const lim = x.limit ?? cfg.confirmMiles, inReach = x.dist <= lim, unpaidOver = (x.over || []).some((o: string) => /not paid yet/.test(o));
+      x.catchup = 0; x.target = 0; x.share = 2;
+      if (sharesOn && inReach && !unpaidOver) {
+        if (fr) { x.catchup = (st.lwGiven || 0) > 0 ? Math.min(Math.max(0, +SH.catchupMax || 0), Math.max(0, (+SH.franchiseBooked || 0) - (st.lwBooked || 0))) : 0; x.target = Math.max(0, +SH.franchiseGiven || 0) + x.catchup; if ((x.week || 0) < x.target) x.share = 0; }
+        else if ((x.week || 0) < Math.max(0, +SH.referralFloor || 0)) { x.target = +SH.referralFloor || 0; x.share = 1; }
+      }
+      x.tier2 = x.share === 0 ? (unpaidOver ? 1 : 0) : x.tier;   // a franchise instructor still under their weekly share is not held back by the daily or weekly soft limit
+      x.score = Math.round(((+WT.dist || 0) * Math.max(0, 1 - x.dist / Math.max(1, lim)) + (+WT.rate || 0) * x.rate + (+WT.hier || 0) * x.hier + (+WT.idle || 0) * Math.min(8, x.idle || 0) / 8) * 10) / 10;
+    }
+    const pick = (a: any, c: any) => algo === "nearest" ? a.dist - c.dist : algo === "converters" ? (c.rate - a.rate) || (a.dist - c.dist) : algo === "fair" ? ((a.week || 0) - (c.week || 0)) || (a.dist - c.dist) : (c.score - a.score) || (a.dist - c.dist);
+    out.sort((a, c) => (a.tier2 - c.tier2) || (fp(a) - fp(c)) || (b.female ? (a.female ? 0 : 1) - (c.female ? 0 : 1) : 0) || (a.share - c.share) || (a.share === 0 && c.share === 0 ? ((a.week || 0) - (c.week || 0)) || (a.dist - c.dist) : 0) || (a.share === 1 && c.share === 1 ? (a.dist - c.dist) : 0) || pick(a, c) || (a.dist - c.dist) || String(a.name || "").localeCompare(String(c.name || "")) || String(a.id).localeCompare(String(c.id)));
+  }
   const near = out.filter((x) => x.dist <= (x.limit ?? cfg.confirmMiles));
   // when several bookings are handled at the same time, the chosen instructor is reserved at once (no await in between), so the next booking sees them as already busier
   if (reserve && near[0] && cd.stats) { const sx = cd.stats[near[0].id] = cd.stats[near[0].id] || { week: 0, today: 0, bookedWeek: 0, total: 0, booked: 0, unmarked: 0 }; sx.today++; sx.week++; sx.last = Date.now(); }
@@ -620,7 +650,17 @@ async function rank(sb: any, cfg: any, b: any, cd: any, exclude: string[], reser
     const best = near[0], pn = ["Last", "Low", "Equal", "High", "Top"][best.prio + 2];
     best.why = best.owed ? `${best.name} has ${best.bookedWeek} of ${best.min} confirmed booked this week${cfg.rotateOwed !== false ? ` and has been given ${best.week} this week, the fewest of the instructors still owed students, so it is their turn` : ", so is offered first"}` : best.pkgPrio && closest && closest.id !== best.id ? `${best.name} (${best.dist} mi) is on a ${best.pkgName || "priority package"} and within ${best.pkgRadius} miles, so is offered before ${closest.name} (${closest.dist} mi)` : closest && closest.id !== best.id ? (closest.over.length ? `${closest.name} is closer (${closest.dist} mi) but ${closest.over.join(" and ")}, so asked after others` : (bestFair && !best.prio ? `${best.name} (${best.dist} mi) has had no student for ${best.idle} days, so is ahead of ${closest.name} (${closest.dist} mi)` : `${best.name} (${best.dist} mi) is ahead of ${closest.name} (${closest.dist} mi) because of priority ${pn}`)) : best.tier === 1 ? `everyone close by is over a limit (${best.over.join(" and ")}), so the closest gets it` : (best.prio ? `closest instructor (priority ${pn})` : "closest instructor");
   }
-  return { list: out, geo: sg, skipped };
+  if (algo !== "classic" && near[0]) {
+    const z = near[0], pct = Math.round((z.rate || 0) * 100), rt = z.rateKnown ? `books ${pct}% of students (${z.rBooked} of ${z.rGiven})` : "has too few students yet for a booked rate";
+    z.why = z.share === 0 ? `${z.name} is a franchise instructor with ${z.week || 0} of ${z.target} students given this week${z.catchup ? ` (${z.catchup} extra because fewer booked last week)` : ""}, so goes first (${z.dist} mi)`
+      : z.share === 1 ? `${z.name} is a referral instructor who has had ${z.week || 0} of their ${z.target} student${z.target === 1 ? "" : "s"} this week, so goes next (${z.dist} mi)`
+      : algo === "nearest" ? `${z.name} is the closest (${z.dist} mi)`
+      : algo === "converters" ? `${z.name} ${rt}, the best of those in reach (${z.dist} mi)`
+      : algo === "fair" ? `${z.name} has been given ${z.week || 0} this week, the fewest of those in reach (${z.dist} mi)`
+      : `${z.name} has the best overall score (${z.score}): ${z.dist} mi away, ${rt}, ${z.idle || 0} days since their last student`;
+    if (z.tier2 === 1) z.why += `. Everyone in reach is over a limit (${(z.over || []).join(" and ")})`;
+  }
+  return { list: out, geo: sg, skipped, algo };
 }
 
 /* ---------- assigning a student to an instructor (same records as Find & Assign) ---------- */
@@ -879,14 +919,15 @@ async function decide(sb: any, cfg: any, b: any, cd: any, job: any, tried: strin
 
 /* "what would happen to a booking like THIS?" Nothing is saved or sent. Shows every instructor: who is in the running (and why in that order) and who is left out (and why). */
 async function simulate(sb: any, body: any) {
-  const cfg = await loadCfg(sb), pc = fmtPc(body.postcode || ""); if (!pc) return { ok: false, error: "Enter a postcode" };
+  const cfg0 = await loadCfg(sb), pc = fmtPc(body.postcode || ""); if (!pc) return { ok: false, error: "Enter a postcode" };
+  const cfg = body.algo ? { ...cfg0, algo: String(body.algo), shares: { ...DEFAULT_CFG.shares, ...(cfg0.shares || {}), ...(body.shares === true || body.shares === false ? { on: body.shares } : {}) } } : cfg0;   // try an option without saving it
   const b: any = { id: "sim", name: String(body.name || "Test student").slice(0, 60), notes: String(body.notes || "").slice(0, 400), phone: "", postcode: pc, type: /auto/i.test(body.type || "") ? "Automatic" : "Manual", female: body.female === "require" ? "require" : body.female === "prefer" ? "prefer" : "" };
   const cd = await candidateData(sb), rk = await rank(sb, cfg, b, cd, [], false);
   if (rk.error) return { ok: true, error: rk.error, list: [], skipped: [] };
   const near = rk.list.filter((x: any) => x.dist <= (x.limit ?? cfg.confirmMiles)), best = near[0];
-  const list = rk.list.map((x: any, k: number) => ({ name: x.name, dist: x.dist, within: x.dist <= (x.limit ?? cfg.confirmMiles), order: k + 1, owed: !!x.owed, short: x.short, min: x.min, over: x.over, prio: x.prio, idle: x.idle, boost: x.boost, eff: x.eff, pkgPrio: !!x.pkgPrio, bookedWeek: x.bookedWeek, today: x.today, why: x.why || "" }));
+  const list = rk.list.map((x: any, k: number) => ({ name: x.name, dist: x.dist, within: x.dist <= (x.limit ?? cfg.confirmMiles), order: k + 1, owed: !!x.owed, short: x.short, min: x.min, over: x.over, prio: x.prio, idle: x.idle, boost: x.boost, eff: x.eff, pkgPrio: !!x.pkgPrio, bookedWeek: x.bookedWeek, today: x.today, why: x.why || "", model: x.model, week: x.week, score: x.score, rate: x.rate, rateKnown: x.rateKnown, share: x.share, target: x.target, catchup: x.catchup }));
   const covered = best ? covers(cd.instrs.find((i: any) => String(i.id) === String(best.id)) || {}, pc) : false;
-  return { ok: true, postcode: pc, type: b.type, female: b.female, limit: cfg.confirmMiles, mode: cfg.mode, best: best ? { name: best.name, dist: best.dist, why: best.why, direct: autoNow(cfg, best) || !!best.sendDirect, covered } : null, list, skipped: rk.skipped || [], nearestOver: !best && list[0] ? { name: list[0].name, dist: list[0].dist } : null };
+  return { ok: true, postcode: pc, type: b.type, female: b.female, limit: cfg.confirmMiles, mode: cfg.mode, algo: rk.algo || "classic", best: best ? { name: best.name, dist: best.dist, why: best.why, direct: autoNow(cfg, best) || !!best.sendDirect, covered } : null, list, skipped: rk.skipped || [], nearestOver: !best && list[0] ? { name: list[0].name, dist: list[0].dist } : null };
 }
 /* the 13 message templates this system sends (same wording as the admin WhatsApp settings). "Create the missing templates" submits these to Meta in the account that owns your number. */
 const TEMPLATE_DEFS: any[] = [

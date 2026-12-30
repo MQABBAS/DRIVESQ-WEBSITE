@@ -224,3 +224,17 @@ Undo: switch the setting off, or redeploy the previous function file (2026-11-28
 - Opening an instructor's referrals now starts with **Students given and booked**: Assigned, Booked, Not booked yet, Left / not going ahead and Booked %, for All time, This month and This week (Mon–Sun). "Booked" uses the same rule as auto-assign (✅ confirmed booked and not removed later). Cancelled and credit referrals are not counted (it says how many).
 - Under each student's name only what people said or decided is shown, in plain words (for example "Instructor: will book later: waiting until payday on the 5th"). How the system did its job (auto-assigned, welcome sent, terms sent, offered) is kept out of the short view. Nothing is deleted.
 - **Full details of booking** (per student): how the booking came in (website form / WhatsApp / by hand), every detail compared across the booking, the referral and the roster (with a ⚠️ where they disagree), the status, and a timeline of everything: the notes and the WhatsApp messages with the student and the instructor, plus buttons to open both chats.
+
+## How the next instructor is chosen (function version `2026-12-31-algorithms`)
+
+Control centre → Settings → Auto-assign → **How the next instructor is chosen**.
+
+- **Classic** is the default and is the original order, unchanged.
+- **Balanced, Nearest first, Best converters, Fair share** re-order the same list, so every hard rule (gearbox, distance limit, female rule, excluded, paused, hard cap) still applies.
+- **Weekly shares** (not used with Classic): each franchise instructor is given `franchiseGiven` students a week (default 4) before anyone else; fewer than `franchiseBooked` (2) booked last week adds that many extra this week, at most `catchupMax` (2). Each referral instructor is then given at least `referralFloor` (1). Nobody is sent a student outside their distance limit to reach a number, and a referral instructor over the unpaid-fees limit loses the floor.
+- **Instructor hierarchy** (same screen): order inside each group, priority level and Exclude. Excluding there sets the instructor's "Never auto-assign" mark.
+- **Try a booking** shows who each option would pick, without sending or saving anything.
+
+Needs the `whatsapp` function redeployed with the code in `supabase/functions/whatsapp/index.ts` (Verify JWT off). Until then the settings are saved but the live engine keeps using Classic, and the screen says so.
+
+Tests: `sh tools/tests/whatsapp_engine/run_algo.sh`. Undo: choose Classic, or redeploy the previous function file.
