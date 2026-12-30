@@ -225,13 +225,14 @@ Undo: switch the setting off, or redeploy the previous function file (2026-11-28
 - Under each student's name only what people said or decided is shown, in plain words (for example "Instructor: will book later: waiting until payday on the 5th"). How the system did its job (auto-assigned, welcome sent, terms sent, offered) is kept out of the short view. Nothing is deleted.
 - **Full details of booking** (per student): how the booking came in (website form / WhatsApp / by hand), every detail compared across the booking, the referral and the roster (with a ⚠️ where they disagree), the status, and a timeline of everything: the notes and the WhatsApp messages with the student and the instructor, plus buttons to open both chats.
 
-## How the next instructor is chosen (function version `2026-12-31-algorithms`)
+## How the next instructor is chosen (function version `2026-12-31-ai-agent`)
 
 Control centre → Settings → Auto-assign → **How the next instructor is chosen**.
 
 - **Classic** is the default and is the original order, unchanged.
 - **Balanced, Nearest first, Best converters, Fair share** re-order the same list, so every hard rule (gearbox, distance limit, female rule, excluded, paused, hard cap) still applies.
 - **Weekly shares** (not used with Classic): each franchise instructor is given `franchiseGiven` students a week (default 4) before anyone else; fewer than `franchiseBooked` (2) booked last week adds that many extra this week, at most `catchupMax` (2). Each referral instructor is then given at least `referralFloor` (1). Nobody is sent a student outside their distance limit to reach a number, and a referral instructor over the unpaid-fees limit loses the floor.
+- **AI agent**: Claude chooses among the leading group of instructors (those level with the first one on every fixed rule, at most 6). It is sent totals per instructor and the student's postcode area and gearbox, never a name or phone number. **Suggest only** (default) keeps the Balanced order and writes the AI's choice next to it; **Live** puts its choice first. No key, no answer within 7 seconds or an answer that is not on the list = Balanced.
 - **Instructor hierarchy** (same screen): order inside each group, priority level and Exclude. Excluding there sets the instructor's "Never auto-assign" mark.
 - **Try a booking** shows who each option would pick, without sending or saving anything.
 

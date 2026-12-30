@@ -75,3 +75,28 @@ DB.instructors = [A, B, C]; DB.referrals = [...many("b", 6, old(), true, "x"), .
 r = await sim({ algo: "converters" }); const saved = DB.growth_settings.find((g) => g.key === "auto_assign_cfg").value;
 ok(r.algo === "converters" && r.list[0].name === "Bob Mid" && saved.algo === undefined, "simulate with algo=converters picks Bob and the saved setting is still classic");
 r = await sim(); ok(r.algo === "classic" && r.list[0].name === "Ann Near", "the next plain simulate is classic again");
+
+console.log("== 6. AI agent ==");
+const pickQ = (id, reason) => { globalThis.CLASSIFY_Q = [{ content: [{ type: "tool_use", name: "pick_instructor", input: { id, reason } }] }]; };
+const lastPick = () => { const c = (globalThis.CALLS || []).filter((x) => x.classify && /pick_instructor/.test(JSON.stringify(x.classify.tools || []))).pop(); return c ? JSON.stringify(c.classify) : ""; };
+DB.instructors = [A, B, C]; DB.referrals = [...many("b", 6, old(), true, "x"), ...many("a", 6, old(), false, "y")]; setKv("instructor_traits", {});
+setCfg({ algo: "balanced" }); const bal = await sim(); const balNames = names(bal);
+setCfg({ algo: "ai" }); pickQ("I2", "Closer to the student and free this week."); r = await sim();
+ok(r.algo === "ai" && names(r) === balNames && r.best.name === bal.best.name, "suggest only (default): the order stays exactly Balanced: " + names(r));
+ok(r.best.ai && r.best.ai.mode === "suggest" && r.best.ai.pick && !r.best.ai.agreed && /would pick/.test(r.best.why), "…and the AI's different choice is written next to it: " + r.best.why.slice(-110));
+const sent = lastPick();
+ok(sent && !/Test student|Ann Near|Bob Mid|Cy Far|077\d{8}|M13 9AA/.test(sent) && /area\\?":\\?"M13\\?"/.test(sent), "Claude is sent totals only: no student name, no instructor names, no phone numbers, only the postcode area");
+pickQ("I1", "Best booked rate and close by."); r = await sim(); ok(r.best.ai.agreed && /agrees/.test(r.best.why), "when it picks the same instructor it says it agrees");
+setCfg({ algo: "ai", aiPick: "live" }); pickQ("I2", "Closer to the student and free this week."); r = await sim();
+ok(r.best.name !== bal.best.name && r.list[0].name === r.best.name && /^AI agent chose/.test(r.best.why), "live: the AI's choice goes first: " + r.best.why);
+globalThis.CLASSIFY_Q = []; r = await sim(); ok(r.best.name === bal.best.name && /gave no choice/.test(r.best.why), "no usable answer = Balanced is used: " + r.best.why.slice(-90));
+pickQ("I9", "x"); r = await sim(); ok(r.best.name === bal.best.name, "an id that is not on the list is ignored");
+globalThis.CLAUDE_FAIL = true; r = await sim(); ok(r.best.name === bal.best.name && r.ok, "Claude failing (bad key / down) = Balanced, no error for the booking"); globalThis.CLAUDE_FAIL = false;
+console.log("-- the AI cannot break the fixed rules --");
+DB.instructors = [A, B, F]; DB.referrals = []; setCfg({ algo: "ai", aiPick: "live", shares: { on: true } }); const before = (globalThis.CALLS || []).length; pickQ("I1", "x"); r = await sim();
+ok(r.best.name === "Fay Franchise" && r.best.ai && /only one/.test(r.best.ai.error), "a franchise instructor under their weekly share still goes first; Claude is not even asked when only one is in the leading group");
+ok((globalThis.CALLS || []).length === before, "no Claude call was made for it"); globalThis.CLASSIFY_Q = [];
+setKv("instructor_traits", { b: { noAuto: true } }); DB.instructors = [A, B, C]; setCfg({ algo: "ai", aiPick: "live" }); pickQ("I2", "x"); r = await sim();
+ok(!r.list.some((x) => x.name === "Bob Mid") && !/Bob/.test(lastPick()), "an excluded instructor is never offered to Claude or chosen"); setKv("instructor_traits", {});
+setCfg({ algo: "ai", aiPick: "live", confirmMiles: 3 }); pickQ("I3", "x"); r = await sim(); ok(r.best.name !== "Cy Far", "an instructor outside the distance limit is not in Claude's list, so cannot be chosen");
+setCfg(); pickQ("I2", "x"); const b4 = (globalThis.CALLS || []).length; r = await sim(); ok(r.algo === "classic" && (globalThis.CALLS || []).length === b4, "classic never calls Claude"); globalThis.CLASSIFY_Q = [];

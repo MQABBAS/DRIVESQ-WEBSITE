@@ -18,7 +18,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 /* bump this whenever the function changes: the admin screen compares it and warns when the copy deployed in Supabase is out of date */
-const FN_VERSION = "2026-12-31-algorithms";
+const FN_VERSION = "2026-12-31-ai-agent";
 const env = (k: string) => Deno.env.get(k) || "";
 const SUPABASE_URL = env("SUPABASE_URL") || "https://vwvbfqrlumvoabzkjxoa.supabase.co";
 const SERVICE_KEY = env("SUPABASE_SERVICE_ROLE_KEY") || env("SERVICE_ROLE_KEY");
@@ -195,7 +195,8 @@ async function sendButtons(to: string, text: string, buttons: { id: string; titl
 /* ---------- settings ---------- */
 const DEFAULT_CFG = {
   enabled: false,                  // master switch
-  algo: "classic",                 // how the next instructor is chosen: "classic" (the original order, unchanged), "balanced", "nearest", "converters", "fair". Anything else = classic
+  algo: "classic",                 // how the next instructor is chosen: "classic" (the original order, unchanged), "balanced", "nearest", "converters", "fair", "ai". Anything else = classic
+  aiPick: "suggest",               // with algo "ai": "suggest" = the Balanced order is used and Claude's choice is only written next to it; "live" = Claude's choice goes first. Claude can only choose from the leading group of instructors who already passed every rule; no answer in time = Balanced
   weights: { dist: 40, rate: 30, hier: 20, idle: 10 },   // balanced: points for distance, booked rate, your hierarchy and idle days
   shares: { on: false, franchiseGiven: 4, franchiseBooked: 2, catchupMax: 2, referralFloor: 1 },   // weekly shares (only when on AND algo is not classic): each franchise instructor is GIVEN franchiseGiven students a week; fewer than franchiseBooked booked last week = that many extra this week (never more than catchupMax); each referral instructor is given at least referralFloor a week
   rateFrom: "2026-11-01",          // booked rates are counted from this day (and never further back than 90 days)
@@ -618,7 +619,7 @@ async function rank(sb: any, cfg: any, b: any, cd: any, exclude: string[], reser
   //  7. real distance, then name, then id (so a tie is never left to database order)
   const fpOn = !b.female && cfg.femaleStudentFirst !== false && guessStudentGender(b.name, b.notes).g === "female", fpMi = cfg.femaleStudentMiles > 0 ? cfg.femaleStudentMiles : 5, fp = (x: any) => (fpOn && x.female && x.dist <= fpMi ? 0 : 1);   // a female student: a woman instructor within 5 miles goes first
   out.sort((a, c) => (a.tier - c.tier) || (fp(a) - fp(c)) || (b.female ? (a.female ? 0 : 1) - (c.female ? 0 : 1) : 0) || ((a.owed ? 0 : 1) - (c.owed ? 0 : 1)) || (a.owed && c.owed && cfg.rotateOwed !== false ? a.week - c.week : 0) || ((a.pkgPrio ? 0 : 1) - (c.pkgPrio ? 0 : 1)) || (a.eff - c.eff) || (a.dist - c.dist) || String(a.name || "").localeCompare(String(c.name || "")) || String(a.id).localeCompare(String(c.id)));   // asked for a woman but men allowed by your rule: women first
-  const ALGOS = ["balanced", "nearest", "converters", "fair"], algo = ALGOS.includes(String(cfg.algo || "")) ? String(cfg.algo) : "classic";
+  const ALGOS = ["balanced", "nearest", "converters", "fair", "ai"], algo = ALGOS.includes(String(cfg.algo || "")) ? String(cfg.algo) : "classic";
   if (algo !== "classic") {
     /* ---- the newer ways of choosing. Classic above is untouched; this only RE-ORDERS the same list, so every hard rule (gearbox, female, excluded, paused, hard cap, distance limit) still applies ---- */
     const SH = { ...DEFAULT_CFG.shares, ...(cfg.shares || {}) }, WT = { ...DEFAULT_CFG.weights, ...(cfg.weights || {}) }, sharesOn = !!SH.on;
@@ -644,6 +645,23 @@ async function rank(sb: any, cfg: any, b: any, cd: any, exclude: string[], reser
   const near = out.filter((x) => x.dist <= (x.limit ?? cfg.confirmMiles));
   // when several bookings are handled at the same time, the chosen instructor is reserved at once (no await in between), so the next booking sees them as already busier
   if (reserve && near[0] && cd.stats) { const sx = cd.stats[near[0].id] = cd.stats[near[0].id] || { week: 0, today: 0, bookedWeek: 0, total: 0, booked: 0, unmarked: 0 }; sx.today++; sx.week++; sx.last = Date.now(); }
+  if (algo === "ai" && near.length > 1) {
+    /* Claude chooses among the leading group only: the instructors in reach who are level with the first one on every fixed rule (soft limits, female rules, weekly shares). It sees totals, never a student's name or number. */
+    const k0 = (x: any) => [x.tier2, fp(x), b.female ? (x.female ? 0 : 1) : 0, x.share].join("/"), grp = near.filter((x) => k0(x) === k0(near[0])).slice(0, 6), live = cfg.aiPick === "live";
+    const ai: any = { mode: live ? "live" : "suggest", balanced: near[0].name };
+    if (grp.length < 2) ai.note = "only one instructor to choose from";
+    else {
+      const got = await aiChoose(b, grp, cfg);
+      if (!got.ok) ai.error = got.error;
+      else { const ch = grp.find((x) => String(x.id) === String(got.id)); if (!ch) ai.error = "Claude named an instructor who is not on the list"; else { ai.pick = ch.name; ai.pickId = ch.id; ai.reason = got.reason; ai.agreed = ch.id === near[0].id; } }
+      if (live && ai.pickId && !ai.agreed) {
+        const first = near[0], ch = near.find((x) => x.id === ai.pickId)!;
+        near.splice(near.indexOf(ch), 1); near.unshift(ch); out.splice(out.indexOf(ch), 1); out.splice(out.indexOf(first), 0, ch);
+        if (reserve && cd.stats) { const o = cd.stats[first.id], n = cd.stats[ch.id] = cd.stats[ch.id] || { week: 0, today: 0, bookedWeek: 0, total: 0, booked: 0, unmarked: 0 }; if (o) { o.today = Math.max(0, o.today - 1); o.week = Math.max(0, o.week - 1); } n.today++; n.week++; n.last = Date.now(); }   // the reservation follows the choice
+      }
+    }
+    near[0].ai = ai;
+  }
   const closest = near.slice().sort((a, c) => a.dist - c.dist)[0];
   if (near[0]) {
     const bestFair = near[0].boost > 0 && !near[0].owed && closest && closest.id !== near[0].id && !closest.over.length;
@@ -659,6 +677,13 @@ async function rank(sb: any, cfg: any, b: any, cd: any, exclude: string[], reser
       : algo === "fair" ? `${z.name} has been given ${z.week || 0} this week, the fewest of those in reach (${z.dist} mi)`
       : `${z.name} has the best overall score (${z.score}): ${z.dist} mi away, ${rt}, ${z.idle || 0} days since their last student`;
     if (z.tier2 === 1) z.why += `. Everyone in reach is over a limit (${(z.over || []).join(" and ")})`;
+    if (z.ai) {
+      const A = z.ai;
+      if (A.mode === "live" && A.pick && !A.agreed) z.why = `AI agent chose ${z.name} (${z.dist} mi) over ${A.balanced}: ${A.reason}`;
+      else if (A.mode === "live" && A.pick) z.why += `. AI agent agrees: ${A.reason}`;
+      else if (A.pick) z.why += A.agreed ? `. AI agent (suggest only) agrees: ${A.reason}` : `. AI agent (suggest only) would pick ${A.pick}: ${A.reason}`;
+      else z.why += `. AI agent gave no choice (${A.error || A.note || "no answer"}), so the Balanced order is used`;
+    }
   }
   return { list: out, geo: sg, skipped, algo };
 }
@@ -920,14 +945,14 @@ async function decide(sb: any, cfg: any, b: any, cd: any, job: any, tried: strin
 /* "what would happen to a booking like THIS?" Nothing is saved or sent. Shows every instructor: who is in the running (and why in that order) and who is left out (and why). */
 async function simulate(sb: any, body: any) {
   const cfg0 = await loadCfg(sb), pc = fmtPc(body.postcode || ""); if (!pc) return { ok: false, error: "Enter a postcode" };
-  const cfg = body.algo ? { ...cfg0, algo: String(body.algo), shares: { ...DEFAULT_CFG.shares, ...(cfg0.shares || {}), ...(body.shares === true || body.shares === false ? { on: body.shares } : {}) } } : cfg0;   // try an option without saving it
+  const cfg = body.algo ? { ...cfg0, algo: String(body.algo), aiPick: body.aiPick === "live" ? "live" : body.aiPick === "suggest" ? "suggest" : cfg0.aiPick, shares: { ...DEFAULT_CFG.shares, ...(cfg0.shares || {}), ...(body.shares === true || body.shares === false ? { on: body.shares } : {}) } } : cfg0;   // try an option without saving it
   const b: any = { id: "sim", name: String(body.name || "Test student").slice(0, 60), notes: String(body.notes || "").slice(0, 400), phone: "", postcode: pc, type: /auto/i.test(body.type || "") ? "Automatic" : "Manual", female: body.female === "require" ? "require" : body.female === "prefer" ? "prefer" : "" };
   const cd = await candidateData(sb), rk = await rank(sb, cfg, b, cd, [], false);
   if (rk.error) return { ok: true, error: rk.error, list: [], skipped: [] };
   const near = rk.list.filter((x: any) => x.dist <= (x.limit ?? cfg.confirmMiles)), best = near[0];
   const list = rk.list.map((x: any, k: number) => ({ name: x.name, dist: x.dist, within: x.dist <= (x.limit ?? cfg.confirmMiles), order: k + 1, owed: !!x.owed, short: x.short, min: x.min, over: x.over, prio: x.prio, idle: x.idle, boost: x.boost, eff: x.eff, pkgPrio: !!x.pkgPrio, bookedWeek: x.bookedWeek, today: x.today, why: x.why || "", model: x.model, week: x.week, score: x.score, rate: x.rate, rateKnown: x.rateKnown, share: x.share, target: x.target, catchup: x.catchup }));
   const covered = best ? covers(cd.instrs.find((i: any) => String(i.id) === String(best.id)) || {}, pc) : false;
-  return { ok: true, postcode: pc, type: b.type, female: b.female, limit: cfg.confirmMiles, mode: cfg.mode, algo: rk.algo || "classic", best: best ? { name: best.name, dist: best.dist, why: best.why, direct: autoNow(cfg, best) || !!best.sendDirect, covered } : null, list, skipped: rk.skipped || [], nearestOver: !best && list[0] ? { name: list[0].name, dist: list[0].dist } : null };
+  return { ok: true, postcode: pc, type: b.type, female: b.female, limit: cfg.confirmMiles, mode: cfg.mode, algo: rk.algo || "classic", best: best ? { ai: best.ai ? { mode: best.ai.mode, pick: best.ai.pick || "", reason: best.ai.reason || "", agreed: !!best.ai.agreed, error: best.ai.error || best.ai.note || "" } : null, name: best.name, dist: best.dist, why: best.why, direct: autoNow(cfg, best) || !!best.sendDirect, covered } : null, list, skipped: rk.skipped || [], nearestOver: !best && list[0] ? { name: list[0].name, dist: list[0].dist } : null };
 }
 /* the 13 message templates this system sends (same wording as the admin WhatsApp settings). "Create the missing templates" submits these to Meta in the account that owns your number. */
 const TEMPLATE_DEFS: any[] = [
@@ -1941,6 +1966,28 @@ async function claudeCall(body: any, tries = 2, kind = "other") {   // one retry
     await new Promise((res) => setTimeout(res, 800));
   }
   return last || { ok: false, error: "no answer" };
+}
+/* ---------- AI agent: which of these instructors should get this student? Totals only; one short call; any problem = { ok:false } and the caller keeps the Balanced order ---------- */
+const PICK_SYSTEM = `You help a UK driving school decide which driving instructor should be offered a new student. Every instructor in the list already passed the fixed rules, so any of them is allowed. Choose the one that is best for the school AND fair to the instructors:
+- A student who books a lesson earns the school a fee from a referral instructor, so an instructor who books a high share of the students they are given is valuable.
+- Franchise instructors pay a weekly fee whatever happens, so they must not be starved of students.
+- Instructors want students close to home, so shorter distances are better.
+- An instructor who has had few students recently should get some, but do not send them a student far away or pick a much weaker match just for that.
+- A booked rate marked "too few to judge" is unknown, not bad.
+Pick exactly one id from the list. Give the reason in one plain sentence of at most 25 words, using figures from the list. Do not mention ids in the reason.`;
+const PICK_TOOL = { name: "pick_instructor", description: "Name the chosen instructor.", input_schema: { type: "object", properties: { id: { type: "string" }, reason: { type: "string" } }, required: ["id", "reason"] } };
+async function aiChoose(b: any, grp: any[], cfg: any): Promise<any> {
+  if (!ANTHROPIC_KEY) return { ok: false, error: "the Anthropic key is not set" };
+  const lab = (k: number) => "I" + (k + 1), rows = grp.map((x, k) => ({ id: lab(k), model: x.model === "franchise" ? "franchise (pays weekly)" : "referral (pays per booked student)", miles: x.dist, given_this_week: x.week || 0, weekly_target: x.target || null, booked_rate: x.rateKnown ? Math.round((x.rate || 0) * 100) + "% (" + x.rBooked + " of " + x.rGiven + " since " + (cfg.rateFrom || DEFAULT_CFG.rateFrom) + ")" : "too few to judge (" + (x.rGiven || 0) + " given)", days_since_last_student: x.idle || 0, your_priority: ["Last", "Low", "Equal", "High", "Top"][(x.prio || 0) + 2], balanced_score: x.score }));
+  const student = { area: outward(b.postcode) || "", gearbox: b.type, wants_female_instructor: b.female || "no" };
+  try {
+    const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": ANTHROPIC_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: JSON.stringify({ model: AI_MODEL, max_tokens: 200, system: PICK_SYSTEM, tools: [PICK_TOOL], tool_choice: { type: "tool", name: "pick_instructor" }, messages: [{ role: "user", content: "STUDENT: " + JSON.stringify(student) + "\nINSTRUCTORS: " + JSON.stringify(rows) }] }), signal: AbortSignal.timeout(7000) });
+    const j: any = await r.json().catch(() => ({})); if (!r.ok) return { ok: false, error: "Claude answered " + r.status };
+    noteUsage("pick", j.usage);
+    const t = (j.content || []).find((c: any) => c.type === "tool_use" && c.name === "pick_instructor"), k = t && t.input ? rows.findIndex((x) => x.id === String(t.input.id || "").trim().toUpperCase()) : -1;
+    if (k < 0) return { ok: false, error: "Claude gave no usable choice" };
+    return { ok: true, id: grp[k].id, reason: String(t.input.reason || "").replace(/\s+/g, " ").replace(/\bI\d\b/g, "").trim().slice(0, 220) || "best overall match" };
+  } catch (e) { return { ok: false, error: /timeout|abort/i.test(String(e)) ? "Claude did not answer in time" : "Claude could not be reached" }; }
 }
 /* returns a checked label, or null when Claude is unreachable or answers something that does not fit the rules (then the keyword rules are used) */
 async function understand(text: string, recent: string) {
