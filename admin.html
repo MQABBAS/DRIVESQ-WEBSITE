@@ -1573,7 +1573,7 @@ body.day-mode .dsqd-note{color:#92400e}
         </div>
         <button id="newCustomerTopBtn" onclick="adminNewCustomer()" title="New customer — enter their details and find the closest instructor (shortcut: Alt+N)" style="display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,#D10A11,#ff3b3b);border:none;color:#fff;border-radius:9px;padding:6px 13px;font-family:'Oswald',sans-serif;font-weight:700;font-size:.78rem;letter-spacing:.3px;cursor:pointer;box-shadow:0 6px 16px -6px rgba(209,10,17,.6);white-space:nowrap"><i class="bi bi-person-plus-fill"></i><span>New Customer</span></button>
         <button id="waApiBtn" type="button" onclick="DSQWA.openSettings()" title="WhatsApp automation" style="display:inline-flex;align-items:center;gap:6px;background:transparent;border:1px solid rgba(148,163,184,.4);color:var(--txt);border-radius:9px;padding:6px 11px;font-size:.76rem;font-weight:700;cursor:pointer;white-space:nowrap"><i class="bi bi-whatsapp" style="color:#25d366"></i><span class="d-none d-md-inline">WhatsApp</span><i class="wa-dot" style="width:8px;height:8px;border-radius:50%;background:#94a3b8;display:inline-block"></i></button>
-        <button id="webBookingsBtn" onclick="openWebBookingsPanel()" title="Website Booking Requests — students who filled in the booking form on drivesq.co.uk" style="position:relative;background:rgba(245,197,24,.1);border:1px solid rgba(245,197,24,.35);border-radius:9px;padding:5px 10px;font-size:.72rem;font-weight:700;color:var(--gold);cursor:pointer;display:flex;align-items:center;gap:5px"><i class="bi bi-calendar-check-fill"></i><span id="webBookingsBtnLabel">Website Bookings</span><span id="webBookingsBadge" style="display:none;background:var(--red);color:#fff;border-radius:50%;width:18px;height:18px;font-size:.62rem;font-weight:900;line-height:18px;text-align:center;margin-left:2px;flex-shrink:0">0</span></button>
+        <button id="webBookingsBtn" onclick="openWebBookingsPanel()" title="Website Booking Requests — students who filled in the booking form on drivesq.co.uk" style="position:relative;background:rgba(245,197,24,.1);border:1px solid rgba(245,197,24,.35);border-radius:9px;padding:5px 10px;font-size:.72rem;font-weight:700;color:var(--gold);cursor:pointer;display:flex;align-items:center;gap:5px"><i class="bi bi-calendar-check-fill"></i><span id="webBookingsBtnLabel">Website Bookings</span><span id="webBookingsBadge" title="New today and not opened yet" style="display:none;background:var(--red);color:#fff;border-radius:50%;width:18px;height:18px;font-size:.62rem;font-weight:900;line-height:18px;text-align:center;margin-left:2px;flex-shrink:0">0</span><span id="webBookingsOlder" title="Still waiting for an instructor (older, or already opened)" style="display:none;background:#f59e0b;color:#111;border-radius:9px;min-width:18px;height:18px;padding:0 4px;font-size:.62rem;font-weight:900;line-height:18px;text-align:center;flex-shrink:0">0</span></button>
         <button class="search-trigger-btn" onclick="openGlobalSearch()" title="Global Search (Ctrl+K)"><i class="bi bi-search"></i><span>Search</span><kbd>⌘K</kbd></button>
         <button class="theme-toggle" id="adminNotifToggle" onclick="adminManualEnableNotifs()" title="Enable push notifications — get alerted on this device when lessons are booked or students register" style="position:relative"><i class="bi bi-bell-fill" id="adminNotifIcon"></i><span id="adminNotifDot" style="display:none;position:absolute;top:4px;right:4px;width:7px;height:7px;border-radius:50%;background:var(--gold)"></span></button>
         <button class="theme-toggle" id="waAppBtn" onclick="toggleWaApp()" title="Which WhatsApp opens when you tap a WhatsApp button" style="font-size:.66rem;font-weight:700;width:auto;padding:0 8px;gap:4px"><i class="bi bi-whatsapp"></i><span id="waAppLbl">Business</span></button>
@@ -2361,6 +2361,9 @@ body.day-mode .dsqd-note{color:#92400e}
 
   <!-- Students in the chosen dates: the same counts as Enquiries & Bookings -->
   <div id="refPeriodSummary" class="mb-3"></div>
+
+  <!-- Where the students came from: tap an emoji to show only those -->
+  <div id="refSrcBar" class="mb-2" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:.74rem"></div>
 
   <!-- Search + sort + model filter -->
   <div class="d-flex gap-2 mb-3 flex-wrap align-items-center">
@@ -3918,7 +3921,7 @@ alter table lessons add column if not exists instructor_pay_settled boolean defa
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script>/* if the chart library is blocked or fails to download, charts stay empty but the admin keeps working */if(typeof Chart==='undefined'){window.Chart=function(){this.destroy=function(){};this.update=function(){};};window.Chart.register=function(){};window.Chart.defaults={};}</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="/admin-numbers.js?v=20261228e"></script>
+<script src="/admin-numbers.js?v=20261230a"></script>
 <script src="/dsq-block.js?v=20261122"></script>
 <script src="/admin-packages.js?v=20261123"></script>
 <script src="/admin-fees.js?v=20261124"></script>
@@ -11840,13 +11843,23 @@ async function updateWaitlistStatus(id,status,instrId=null){
 let _webBookingsData=[];
 async function loadWebBookingsBadge(){
   try{
-    const{data}=await sb.from('waiting_list').select('id').or('notes.ilike.%[WEB]%,notes.ilike.%[WHATSAPP]%,notes.ilike.%[CALL]%,notes.ilike.%[OTHER]%,notes.ilike.%[SQ DRIVING SCHOOL]%').eq('status','waiting');
-    const count=(data||[]).length;
+    const{data}=await sb.from('waiting_list').select('id,created_at').or('notes.ilike.%[WEB]%,notes.ilike.%[WHATSAPP]%,notes.ilike.%[CALL]%,notes.ilike.%[OTHER]%,notes.ilike.%[SQ DRIVING SCHOOL]%').eq('status','waiting');
+    /* red = came in today (UK) and you have not opened the list since; amber = everything else still waiting */
+    const today=_wbUkDay(Date.now()),seen=_wbSeen(),all=data||[];
+    _wbWaitingIds=all.map(r=>String(r.id));
+    const count=all.filter(r=>_wbUkDay(r.created_at)===today&&!seen[String(r.id)]).length,older=all.length-count;
     const badge=document.getElementById('webBookingsBadge');
-    if(badge){badge.textContent=count;badge.style.display=count>0?'inline-flex':'none';}
+    if(badge){if(badge.textContent!==String(count))badge.textContent=count;badge.style.display=count>0?'inline-flex':'none';}
+    const ob=document.getElementById('webBookingsOlder');
+    if(ob){ob.textContent=older;ob.style.display=older>0?'inline-block':'none';}
   }catch(e){}
 }
+let _wbWaitingIds=[];
+function _wbUkDay(t){try{return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London'}).format(new Date(t));}catch(e){return '';}}
+function _wbSeen(){try{const o=JSON.parse(localStorage.getItem('dsq_wb_seen')||'{}');return o&&o.day===_wbUkDay(Date.now())?(o.ids||{}):{};}catch(e){return {};}}
+function _wbMarkSeen(){try{const ids=_wbSeen();_wbWaitingIds.forEach(i=>{ids[i]=1;});localStorage.setItem('dsq_wb_seen',JSON.stringify({day:_wbUkDay(Date.now()),ids}));}catch(e){}}
 async function openWebBookingsPanel(){
+  try{await loadWebBookingsBadge();_wbMarkSeen();loadWebBookingsBadge();}catch(e){}
   openModal('webBookingsModal');
   await loadWebBookings();
   refreshAutoAssignBtn();
@@ -11919,7 +11932,7 @@ function renderWebBookings(){
     return `<div style="background:${_isAssigned?'rgba(74,222,128,.07)':_isNewOpen?'rgba(245,197,24,.09)':'var(--card-bg)'};border:1px solid ${_isAssigned?'rgba(74,222,128,.45)':_isNewOpen?'rgba(245,197,24,.55)':isUrgent?'rgba(248,113,113,.4)':'var(--bdr)'};box-shadow:${_isNewOpen?'0 0 0 2px rgba(245,197,24,.15)':'none'};border-left:${_isAssigned?'4px solid #4ade80':isUrgent?'4px solid #f87171':'4px solid #fbbf24'};border-radius:12px;padding:14px 16px;cursor:pointer;transition:border-color .2s" onclick="openWbDetail('${_rid}')" data-wb-id="${_rid}">
       <div class="d-flex align-items-start gap-2 flex-wrap">
         <div style="flex:1;min-width:160px">
-          ${(()=>{let _s='',_c='other';try{_s=window.DSQNumbers.sourceOf(r);_c=window.DSQNumbers.channelOf(r);}catch(e){}if(!_s||/^Not recorded$/i.test(_s))_s='Not recorded';const _col={g:'#4285f4',ig:'#e1306c',seo:'#16a34a',wa:'#0d9488',other:'#6b7280'}[_c]||'#6b7280';return `<div title="Where this enquiry came from" style="display:inline-flex;align-items:center;gap:6px;background:${_col}1f;border:1px solid ${_col}66;border-radius:8px;font-size:.72rem;font-weight:700;color:${_col};padding:3px 10px;margin-bottom:6px"><i class="bi bi-signpost-split-fill"></i>Came from: ${esc(_s)}</div>`;})()}
+          ${(()=>{let _s='',_c='other';try{_s=window.DSQNumbers.sourceOf(r);_c=window.DSQNumbers.channelOf(r);}catch(e){}if(!_s||/^Not recorded$/i.test(_s))_s='Not recorded';const _col={g:'#4285f4',ig:'#e1306c',seo:'#16a34a',wa:'#0d9488',other:'#6b7280'}[_c]||'#6b7280';return `<div title="Where this enquiry came from" style="display:inline-flex;align-items:center;gap:6px;background:${_col}1f;border:1px solid ${_col}66;border-radius:8px;font-size:.72rem;font-weight:700;color:${_col};padding:3px 10px;margin-bottom:6px"><span>${(()=>{try{return window.DSQNumbers.sourceEmoji(r);}catch(e){return '';}})()}</span>Came from: ${esc(_s)}</div>`;})()}
           <div class="d-flex align-items-center gap-2 mb-1">
             ${_isNewOpen?'<span style="background:#F5C518;border-radius:20px;font-size:.62rem;font-weight:800;color:#1a1200;padding:2px 9px;letter-spacing:.3px">★ NEW BOOKING</span>':isNew?'<span style="background:rgba(37,211,102,.15);border:1px solid rgba(37,211,102,.4);border-radius:20px;font-size:.6rem;font-weight:700;color:#4ade80;padding:1px 7px">NEW</span>':''}
             ${(r.status==='waiting'||r.first_contact_at)?`<span class="wb-timer" data-since="${esc(r.created_at)}" data-done="${esc(r.first_contact_at||'')}" data-known="${('first_contact_at' in r)?'1':'0'}" style="border-radius:20px;font-size:.6rem;font-weight:800;padding:1px 8px"></span>`:''}
@@ -12243,9 +12256,32 @@ async function loadReferrals(){
   }
 }
 
+/* Where a referral's student came from: the source of their enquiry (matched by phone, else name). One emoji per source, same as the website's WhatsApp codes. */
+let _refSrcIdx=null,_refSrcSel='',_refSrcLoading=false;
+async function _refSrcLoad(){
+  if(_refSrcIdx||_refSrcLoading)return;_refSrcLoading=true;
+  try{const rows=await _fetchAllRows('waiting_list','created_at',true);const ix={p:{},n:{}};
+    (rows||[]).forEach(w=>{const p=String(w.student_phone||'').replace(/\D/g,'').slice(-10),n=String(w.student_name||'').trim().toLowerCase();const v={notes:w.notes,created_at:w.created_at};if(p.length===10&&!ix.p[p])ix.p[p]=v;if(n&&!ix.n[n])ix.n[n]=v;});
+    _refSrcIdx=ix;renderReferrals();
+  }catch(e){console.warn('ref sources',e);}finally{_refSrcLoading=false;}
+}
+function _refSrcEnq(r){if(!_refSrcIdx)return null;const p=String(r.student_phone||'').replace(/\D/g,'').slice(-10),n=String(r.student_name||'').trim().toLowerCase();return(p.length===10&&_refSrcIdx.p[p])||(n&&_refSrcIdx.n[n])||null;}
+function _refSrcKey(r){try{const w=_refSrcEnq(r);return w?window.DSQNumbers.sourceKeyOf(w):'unknown';}catch(e){return 'unknown';}}
+function _refSrcEmoji(r){try{const k=_refSrcKey(r),x=window.DSQNumbers.SOURCE_KEYS.find(y=>y[0]===k);return x?`<span title="Came from: ${esc(x[2])}" style="margin-right:4px">${x[1]}</span>`:'';}catch(e){return '';}}
+function _refSrcPick(k){_refSrcSel=_refSrcSel===k?'':k;renderReferrals();}
+function _refSrcBar(rows){
+  const el=document.getElementById('refSrcBar');if(!el)return;
+  if(!_refSrcIdx){el.innerHTML='<span style="color:var(--txt4)">Loading where students came from…</span>';return;}
+  const c={};rows.forEach(r=>{if(r.is_credit)return;const k=_refSrcKey(r);c[k]=(c[k]||0)+1;});
+  let keys=[];try{keys=window.DSQNumbers.SOURCE_KEYS;}catch(e){}
+  el.innerHTML='<span style="color:var(--txt4);font-weight:700">Came from:</span>'+keys.map(k=>`<button type="button" onclick="_refSrcPick('${k[0]}')" title="Show only ${esc(k[2])}" style="background:${_refSrcSel===k[0]?'rgba(245,197,24,.18)':'var(--dk3)'};border:1px solid ${_refSrcSel===k[0]?'var(--gold)':'var(--bdr)'};color:var(--txt2);border-radius:999px;padding:3px 10px;font-size:.72rem;font-weight:700;cursor:pointer;font-family:inherit">${k[1]} ${esc(k[2])} <b style="color:var(--txt)">${c[k[0]]||0}</b></button>`).join('')+(_refSrcSel?`<button type="button" onclick="_refSrcPick('')" style="background:none;border:none;color:var(--gold);font-size:.72rem;font-weight:700;cursor:pointer;text-decoration:underline">Show all</button>`:'');
+}
 function renderReferrals(){
   try{_renderFlagMonitor();}catch(e){console.warn('flag monitor',e);}
-  const _rg=_refRange(),start=_rg.s,rows=_refData.filter(r=>{const d=new Date(r.created_at);return d>=_rg.s&&d<=_rg.e;});
+  _refSrcLoad();
+  const _rg=_refRange(),start=_rg.s,_rowsAll=_refData.filter(r=>{const d=new Date(r.created_at);return d>=_rg.s&&d<=_rg.e;});
+  try{_refSrcBar(_rowsAll);}catch(e){console.warn('ref source bar',e);}
+  const rows=_refSrcSel&&_refSrcIdx?_rowsAll.filter(r=>_refSrcKey(r)===_refSrcSel):_rowsAll;
   const _pl=document.getElementById('refPeriodLabel');if(_pl)_pl.innerHTML='Showing <b style="color:var(--gold)">'+esc(_rg.label)+'</b> · '+rows.length+' referral'+(rows.length===1?'':'s')+(rows.length?'':' — nothing in this period. Try <a href="javascript:void(0)" onclick="setRefPeriod(\'all\')" style="color:#60a5fa">All time</a>')+' · '+_refData.length+' in total';
   try{_renderRefPeriodSummary(_rg);}catch(e){console.warn('ref period summary',e);}
 
@@ -12711,7 +12747,7 @@ async function openRefDetail(instrId,allTime){
         const waFollowUpMsg=`Hi ${(r.student_name||'').split(' ')[0]}! 👋 This is DriveSQ. We wanted to check in — has your driving instructor ${_instrFirst} been in touch with you to book your first lesson? If not, please let us know and we'll sort it out for you straight away. 🚗 Just reply here or call us. — DriveSQ`;
         return`<tr style="border-bottom:1px solid var(--bdr);${isCancelled?'opacity:.5;':''}${fc&&fcStyles[fc]?fcStyles[fc]+';':rowBg}">
           <td style="padding:8px 8px">
-            <div style="font-weight:700;color:var(--txt);${isCancelled?'text-decoration:line-through;':'text-decoration:underline;text-decoration-color:rgba(245,197,24,.5);text-underline-offset:2px;'}cursor:pointer;transition:color .15s" onmouseover="this.style.color='var(--gold)'" onmouseout="this.style.color='var(--txt)'" onclick="openRefStudentDetail('${jsEsc(r.student_name)}','${r.instructor_id}')" title="Click to view student details">${esc(r.student_name)}${fc?`<span style="margin-left:5px;font-size:.75rem">${fcEmoji[fc]}</span>`:''} <i class="bi bi-person-lines-fill" style="font-size:.65rem;color:var(--gold);opacity:.7"></i></div>
+            <div style="font-weight:700;color:var(--txt);${isCancelled?'text-decoration:line-through;':'text-decoration:underline;text-decoration-color:rgba(245,197,24,.5);text-underline-offset:2px;'}cursor:pointer;transition:color .15s" onmouseover="this.style.color='var(--gold)'" onmouseout="this.style.color='var(--txt)'" onclick="openRefStudentDetail('${jsEsc(r.student_name)}','${r.instructor_id}')" title="Click to view student details">${_refSrcEmoji(r)}${esc(r.student_name)}${fc?`<span style="margin-left:5px;font-size:.75rem">${fcEmoji[fc]}</span>`:''} <i class="bi bi-person-lines-fill" style="font-size:.65rem;color:var(--gold);opacity:.7"></i></div>
             <div style="font-size:.58rem;color:var(--txt4);margin-top:1px;cursor:pointer" onclick="openRefStudentDetail('${jsEsc(r.student_name)}','${r.instructor_id}')"><i class="bi bi-info-circle me-1" style="opacity:.6"></i>Tap for details &amp; login history</div>
             ${r.student_phone?`<div style="font-size:.68rem;color:var(--txt4);margin-top:2px">${esc(r.student_phone)} <button type="button" onclick="openWaChat('${jsEsc(r.student_phone)}','${jsEsc(r.student_name||'')}')" style="background:rgba(37,211,102,.1);border:1px solid rgba(37,211,102,.4);color:#4ade80;border-radius:6px;padding:0 7px;font-size:.6rem;cursor:pointer;font-weight:700;margin-left:4px" title="Read the WhatsApp messages with this student">💬 Messages</button></div>`:''}
             ${_replyChip(r)}
@@ -19534,7 +19570,7 @@ document.addEventListener('click',e=>{
     try { localStorage.setItem("dsqe_spend_months", JSON.stringify(S.spend.months)); } catch (e) {}
     try { const r = await db().from("growth_settings").upsert({ key: "ad_spend_months", value: S.spend.months, updated_at: new Date().toISOString() }, { onConflict: "key" }); if (r && r.error) toast("Saved on this computer only: " + r.error.message, "warn", 6000); } catch (e) {}
   }
-  const spendCfg = () => ({ months: S.spend.months, days: S.spend.gdays || null, daily: { g: parseFloat(CC.cfg.g) || 0, ig: parseFloat(CC.cfg.ig) || 0 } });
+  const spendCfg = () => ({ months: S.spend.months, days: S.spend.gdays || null, daily: { g: parseFloat(CC.cfg.g) || 0, ig: parseFloat(CC.cfg.ig) || 0, start: CC.cfg.start || "" } });
   async function load(force) {
     const c = db(); if (!c) return;
     if (!S.loaded || force) {
@@ -19896,10 +19932,25 @@ document.addEventListener('click',e=>{
     if (st.length < 10) return { v: 0.9, n: st.length, learned: false };
     return { v: st.filter(s => s.refs.some(f => f.is_paid)).length / st.length, n: st.length, learned: true };
   }
+  /* The referral fee used in the estimate is worked out, not typed: the average fee on referrals given in the last 30 days
+     (franchise £0 referrals left out). For a month on or after the fee rise it is the new standard fee until 10 referrals
+     have been given at the new rate, then the real average again. */
+  function estFee(forMonth) {
+    let std = 30; try { if (typeof _refFeeDefault === "function") std = _refFeeDefault() || std; } catch (e) {}
+    let rise = "2027-01-01", nf = 30; try { if (typeof REF_FEE_RISE_ON !== "undefined") { rise = REF_FEE_RISE_ON; nf = REF_FEE_NEW; } } catch (e) {}
+    const paid = (S.refs || []).filter(f => N().isGiven(f) && parseFloat(f.amount) > 0);
+    const after = forMonth + "-01" >= rise, since = after ? paid.filter(f => N().ukDay(f.created_at) >= rise) : paid;
+    const cut = N().addDays(N().ukDay(Date.now()), -30), recent = since.filter(f => N().ukDay(f.created_at) >= cut);
+    if (after && since.length < 10) return { v: nf, n: since.length, why: "the standard fee from " + rise.split("-").reverse().join("/") };
+    if (recent.length < 5) return { v: std, n: recent.length, why: "the standard fee (too few recent referrals to average)" };
+    const avg = recent.reduce((a, f) => a + parseFloat(f.amount), 0) / recent.length;
+    return { v: Math.round(avg * 100) / 100, n: recent.length, why: "average of the last " + recent.length + " referrals" };
+  }
   function estimate() {
     const hist = history(), ps = payShare(), ig = parseFloat(CC.cfg.ig) || 0, cur = parseFloat(CC.cfg.g) || 0;
     const nm = nextMonthKey(N().ukDay(Date.now()).slice(0, 7)), days = N().daysIn({ from: nm + "-01", to: N().addDays(nextMonthKey(nm) + "-01", -1) });
     const budgets = Array.from(new Set([40, 53, 60, 70, 80, 100, cur].filter(x => x > 0))).sort((a, b) => a - b);
+    const ef = estFee(nm); EST.fee = ef.v; EST.feeWhy = ef.why;
     const fc = N().forecast(hist.filter(x => x.days >= 10), { fee: EST.fee, payShare: ps.v, days, budgets: budgets.map(b => b + ig), fixedIncome: (parseFloat(EST.frWeek) || 0) * days / 7 });
     return { hist, ps, ig, cur, nm, days, budgets, fc };
   }
@@ -19914,7 +19965,7 @@ document.addEventListener('click',e=>{
       <p class="muted" style="font-size:.76rem;margin:0 0 8px">Type the real spend from your Google Ads and Meta bills for each month (it's saved). For the month you are in, type the spend so far: it is counted up to the day you typed it, and the days after are estimated at the same daily rate until you update it. Empty months use your £/day from the chart settings. Every time you open this page it re-learns cost per booking from all months, with recent months counting more.</p>
       <div class="dsqe-scroll"><table class="t4"><thead><tr><th>Month</th><th class="num">Enquiries</th><th class="num">Booked</th><th class="num">Rate</th><th class="num">Google £</th><th class="num">Insta/FB £</th><th class="num">Ad cost per booking</th></tr></thead><tbody>${histRows}</tbody></table></div>
       <div class="dsqe-row" style="margin:10px 0 6px;font-size:.76rem;gap:12px">
-        <label class="muted">Referral fee £ <input type="number" min="0" step="1" class="dsq-inp" id="dsqeFee" value="${h(EST.fee)}" style="display:inline-block;width:70px;padding:3px 6px"></label>
+        <label class="muted">Referral fee £ <input type="number" class="dsq-inp" id="dsqeFee" value="${h(EST.fee)}" readonly title="Worked out for you: ${h(EST.feeWhy || "")}" style="display:inline-block;width:70px;padding:3px 6px;opacity:.85"> <span style="font-size:.7rem">(${h(EST.feeWhy || "")})</span></label>
         <label class="muted">Franchise income £/week <input type="number" min="0" step="1" class="dsq-inp" id="dsqeFr" value="${h(EST.frWeek)}" style="display:inline-block;width:80px;padding:3px 6px"></label>
         <span class="muted">Instagram & Facebook £${ig}/day included · fees actually paid: <b>${Math.round(ps.v * 100)}%</b> ${ps.learned ? `(learned from ${ps.n} booked students)` : "(assumed — not enough history yet)"}</span>
       </div>
@@ -19960,7 +20011,7 @@ document.addEventListener('click',e=>{
       await spendSave(); render(); toast("Saved " + monthName(m) + " spend", "success");
     }));
     const fee = $("#dsqeFee", card), fr = $("#dsqeFr", card);
-    if (fee) fee.addEventListener("change", () => { EST.fee = parseFloat(fee.value) || 0; estSave(); render(); });
+
     if (fr) fr.addEventListener("change", () => { EST.frWeek = parseFloat(fr.value) || 0; estSave(); render(); });
     const go = $("#dsqeAiGo", card); if (go) go.addEventListener("click", askAi);
   }

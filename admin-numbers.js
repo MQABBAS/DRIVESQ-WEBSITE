@@ -76,6 +76,9 @@
     const ga = all.find((v) => /^google ads/i.test(v));
     if (ga) return ga;
     if (/(?:^|\n)\s*Google click:\s*\S/i.test(n)) return "Google Ads (ad click saved)";
+    /* a WhatsApp enquiry whose message carried a website code ("🟢 Ref: S-7K2Q"): the database adds "Source: Google search (website WhatsApp button)" */
+    const tagged = all.find((v) => /\(website WhatsApp button/i.test(v));
+    if (tagged) return tagged;
     /* Owner's rule for 2026: a WhatsApp enquiry where nobody recorded how they found DriveSQ is counted as Google Ads.
        From 1 January 2027 these are counted separately again, so the figures are exact from then on. */
     if (all[0] && /^whatsapp/i.test(all[0]) && r && r.created_at) { const until = waAssumeUntil(); if (until && ukDay(r.created_at) < until) return "Google Ads (assumed: came by WhatsApp, source not asked)"; }
@@ -96,6 +99,20 @@
     if (/^direct/i.test(s)) return "Direct (typed the address or a saved link)";
     return "SQ Driving School website (other)";
   }
+  /** One emoji per source, the same ones the website puts in the WhatsApp message. Used everywhere a source is shown. */
+  const SOURCE_KEYS = [["ads", "🔵", "Google Ads"], ["search", "🟢", "Google and other search (free)"], ["ai", "🟣", "AI assistant"], ["insta", "🟡", "Instagram and Facebook"], ["sister", "🟠", "PullAway or SQ Driving School"],
+    ["direct", "⚪", "Direct, friend or other"], ["unknown", "⚫", "Unknown"]];
+  function sourceKeyOf(r) {
+    const s = sourceOf(r), n = String((r && r.notes) || "");
+    if (/^google ads/i.test(s)) return "ads";
+    if (/instagram|facebook|meta ads|^social/i.test(s)) return "insta";
+    if (/^ai assistant/i.test(s)) return "ai";
+    if (/^(google search|other search|google maps)/i.test(s)) return "search";
+    if (/^pullaway|sq driving school/i.test(s) || /\[SQ DRIVING SCHOOL\]/i.test(n)) return "sister";
+    if (/^(whatsapp|not recorded|website \(before tracking\))/i.test(s)) return "unknown";
+    return "direct";
+  }
+  const sourceEmoji = (r) => { const k = sourceKeyOf(r), x = SOURCE_KEYS.find((y) => y[0] === k); return x ? x[1] : "⚫"; };
   function channelOf(r) {
     const s = sourceOf(r);
     if (/(instagram|facebook|meta) ads/i.test(s)) return "ig";
@@ -218,7 +235,9 @@
   /* ---------- ad spend: real monthly figures where entered, otherwise the daily budget ---------- */
   /** spend = { months: { "2026-09": { g: 691.56, ig: 0 }, "2026-12": { g: 1369.78, asof: "2026-12-27" } }, daily: { g: 53, ig: 6 } } */
   function spendFor(r, spend) {
-    spend = spend || {}; const months = spend.months || {}, daily = spend.daily || {};
+    spend = spend || {}; const months = spend.months || {}, daily0 = spend.daily || {};
+    /* your £/day figures count only from the day you say they started (daily.start); earlier days use that month's own figures or nothing */
+    const dStart = /^\d{4}-\d{2}-\d{2}$/.test(daily0.start || "") ? daily0.start : "";
     const out = { g: 0, ig: 0, estimated: false };
     for (let d = r.from; d <= r.to; d = addDays(d, 1)) {
       const mk = d.slice(0, 7), mo = months[mk];
@@ -227,6 +246,7 @@
       const asof = mo && /^\d{4}-\d{2}-\d{2}$/.test(mo.asof || "") && mo.asof.slice(0, 7) === mk && +mo.asof.slice(8, 10) < dim ? mo.asof : "";
       /* real Google Ads spend for that exact day (spend.days, loaded from the Google Ads account) beats any typed or estimated figure */
       const gd = spend.days && spend.days[d];
+      const daily = dStart && d < dStart ? {} : daily0;
       ["g", "ig"].forEach((k) => {
         if (k === "g" && gd) { out.g += +(Array.isArray(gd) ? gd[0] : gd) || 0; return; }
         /* days after the last figure you have (asof): your current £/day if you set one, else the month's own daily rate; both are estimates */
@@ -266,7 +286,7 @@
     return { costPerBooking: Math.round(cpb * 100) / 100, costPerEnquiry: Math.round(cpe * 100) / 100, bookingRate: rate, months: hist.length, cpbMin: Math.round(cpbMin * 100) / 100, cpbMax: Math.round(cpbMax * 100) / 100, baseDaily: Math.round(baseDaily * 100) / 100, plans, best };
   }
 
-  const api = { range, ukDay, addDays, inRange, daysIn, niceDay, normPhone, normName, sourceOf, channelOf, freeKindOf, CHANNELS, isGiven, isBooked, isUnconfirmedGreen, wasMovedPaid, studentKey, students, uniqueEnquiries, link, summarise, spendFor, forecast };
+  const api = { range, ukDay, addDays, inRange, daysIn, niceDay, normPhone, normName, sourceOf, sourceKeyOf, sourceEmoji, SOURCE_KEYS, channelOf, freeKindOf, CHANNELS, isGiven, isBooked, isUnconfirmedGreen, wasMovedPaid, studentKey, students, uniqueEnquiries, link, summarise, spendFor, forecast };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root) root.DSQNumbers = api;
 })(typeof window !== "undefined" ? window : null);

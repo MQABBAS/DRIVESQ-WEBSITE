@@ -663,13 +663,61 @@
     } catch (e) { waSaved[r] = 0; }
   }
   /* the line to add to a WhatsApp message built in code ('' for visitors with no ad click) */
-  function adRefLine() { var r = waRef(); if (!r) return ''; saveWaRef(r); return '\nRef: ' + r; }
+  /* Everyone else: a code that says how they found DriveSQ ("🟢 Ref: S-7K2Q": letter = source, then 4 random characters).
+     The page they first landed on is saved with the code (save_wa_src_ref). Nothing about the visitor is stored.
+     Letters must match public.wa_src_label in the database. */
+  var SREF = 'dsq_sref_v1';
+  function srcLetter(s) {
+    s = String(s || '');
+    if (/^Google search/.test(s)) return ['S', '\uD83D\uDFE2'];
+    if (/^Google Maps/.test(s)) return ['M', '\uD83D\uDFE2'];
+    if (/^Other search/.test(s)) return ['O', '\uD83D\uDFE2'];
+    if (/^AI assistant/.test(s)) return ['C', '\uD83D\uDFE3'];
+    if (/ Ads$/.test(s) && !/^Google/.test(s)) return ['I', '\uD83D\uDFE1'];
+    if (/^Social/.test(s)) return ['X', '\uD83D\uDFE1'];
+    if (/^Referral: (.*\.)?pullaway\.co\.uk$/.test(s)) return ['P', '\uD83D\uDFE0'];
+    if (/^Referral: (.*\.)?sqdrivingschool\.com$/.test(s)) return ['Q', '\uD83D\uDFE0'];
+    if (/^(Referral|Campaign): /.test(s)) return ['R', '\u26AA'];
+    if (/^Direct/.test(s)) return ['D', '\u26AA'];
+    if (/^Google Ads/.test(s)) return ['A', '\uD83D\uDD35'];   /* an ad visit with no saved click (cookies not accepted): the source only, no click ID */
+    return null;
+  }
+  function srcRef() {
+    try {
+      var L = srcLetter(current && current.s); if (!L) return null;
+      var k = JSON.parse(localStorage.getItem(SREF) || 'null');
+      if (k && k.t === current.t && k.r && k.r.charAt(0) === L[0] && /^[ASMOCDIXRPQ]-[A-HJ-NP-Z2-9]{4}$/.test(k.r)) return [k.r, L[1]];
+      var A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = L[0] + '-', b = new Uint8Array(4);
+      (window.crypto || window.msCrypto).getRandomValues(b);
+      for (var i = 0; i < 4; i++) r += A.charAt(b[i] % 32);
+      localStorage.setItem(SREF, JSON.stringify({ t: current.t, r: r }));
+      return [r, L[1]];
+    } catch (e) { return null; }
+  }
+  function saveSrcRef(r) {
+    var sb = window.__dsqSb; if (!r || !sb || waSaved[r]) return;
+    waSaved[r] = 1;
+    try {
+      var pg = String((current && current.l) || location.pathname || '/'); if (!/^\/[A-Za-z0-9\/_.\-]{0,120}$/.test(pg)) pg = '/';
+      fetch(sb.u + '/rest/v1/rpc/save_wa_src_ref', {
+        method: 'POST', keepalive: true,
+        headers: { 'Content-Type': 'application/json', apikey: sb.k, Authorization: 'Bearer ' + sb.k },
+        body: JSON.stringify({ p_ref: r, p_page: pg })
+      }).catch(function () { waSaved[r] = 0; });
+    } catch (e) { waSaved[r] = 0; }
+  }
+  /* the line to add to a WhatsApp message: the Google ad code if they clicked an ad, else the source code, else '' */
+  function adRefLine() {
+    var r = waRef(); if (r) { saveWaRef(r); return '\n\uD83D\uDD35 Ref: ' + r; }
+    var s = srcRef(); if (!s) return '';
+    saveSrcRef(s[0]); return '\n' + s[1] + ' Ref: ' + s[0];
+  }
   window.DSQAdRefLine = function () { try { return adRefLine(); } catch (err) { return ''; } };
   function tagWaUrl(href) {
     try {
       if (!/^https:\/\/(wa\.me\/|api\.whatsapp\.com\/send)/i.test(href) || href.indexOf(WA_NUM) < 0) return href;
       var u = new URL(href), t = u.searchParams.get('text') || '';
-      if (/Ref: G-/.test(t)) return href;
+      if (/Ref: [A-Z]-[A-Z0-9]{4,6}(?![A-Z0-9])/.test(t)) return href;
       var line = adRefLine(); if (!line) return href;
       u.searchParams.set('text', (t || 'Hi. I want to book a driving lesson.') + line);
       return u.toString();
