@@ -82,6 +82,9 @@ if (Wd.type === 'road') { const z0 = -90, z1 = 640; roads.push([-hw - 1.6, z0, h
   mark(-hw + 0.18, z0, -hw + 0.32, z1); mark(hw - 0.32, z0, hw - 0.18, z1);
   if (Wd.doubleWhite) { mark(-0.22, z0, -0.08, z1); mark(0.08, z0, 0.22, z1); } else dashZ(0, z0, z1);
   if (Wd.dyl) for (const s of [-1, 1]) for (const o of [0.5, 0.75]) mark(s * (hw - o) - 0.05, z0, s * (hw - o) + 0.05, z1, YL);
+  if (Wd.syl) for (const sd of [-1, 1]) mark(sd * (hw - 0.6) - 0.05, z0, sd * (hw - 0.6) + 0.05, z1, YL);
+  if (Wd.drive != null) { const z = Wd.drive; roads.push([-hw - 12, z - 3, -hw, z + 3]); rect(-hw - 11, z - 1.7, -hw, z + 1.7, '#5a5d64', 0.03, 0.15); rect(-hw - 0.25, z - 2.3, -hw + 0.05, z + 2.3, '#9b9b95', 0.03, 0.16); }
+  if (Wd.zig != null) { const z = Wd.zig; for (const sd of [-1, 1]) for (const dir of [-1, 1]) for (let k = 0; k < 8; k++) { const za = z + dir * (3.2 + k * 2), o = k % 2 ? 0.75 : 0.45; mark(sd * (hw - o) - 0.07, Math.min(za, za + dir * 1.8), sd * (hw - o) + 0.07, Math.max(za, za + dir * 1.8)); } }
   if (Wd.zebra != null) { const z = Wd.zebra; mark(-hw, z - 1.6, hw, z + 1.6, ROAD); for (let x = -hw + 0.25; x < hw - 0.3; x += 1.2) mark(x, z - 1.5, x + 0.6, z + 1.5); dashX(z - 2.6, -hw, 0); dashX(z + 2.6, 0, hw);
     for (const s of [-1, 1]) { const g = new T.Group(); g.add(bx(0.14, 2.6, 0.14, '#111', 0, 1.3, 0)); for (let y = 0.4; y < 2.6; y += 0.8) g.add(bx(0.16, 0.4, 0.16, '#fff', 0, y, 0)); const o = new T.Mesh(new T.SphereGeometry(0.26, 10, 10), B('#ffae1a')); o.position.y = 2.8; g.add(o); g.position.set(s * (hw + 0.6), 0, z - 2); sc.add(g); } }
   if (Wd.lights) { const z = Wd.lights.z; mark(-hw, z - 0.3, 0, z); tlight(-hw - 0.7, z + 0.4, Math.PI, Wd.lights.phases); tlight(hw + 0.7, z + 9, 0, Wd.lights.phases); if (Wd.lights.ped) mark(-hw, z + 1, hw, z + 5, '#474b52');
